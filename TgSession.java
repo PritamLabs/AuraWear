@@ -147,7 +147,7 @@ final class TgSession {
   render();
   if(!write(0x27f6,request)){data.done("Request unavailable");advance();return;}
   ui.postDelayed(()->{
-   if(live()&&syncing&&serial==tag){data.done(data.packets==0?"No reply":"Incomplete • "+data.packets+" packets");advance();}
+   if(live()&&syncing&&serial==tag){data.done(data.packets==0?"No matching reply within 12 s":"Incomplete • "+data.packets+" packets");advance();}
   },12000);
  }
  String androidTime(){return new java.text.SimpleDateFormat("HH:mm",Locale.getDefault()).format(new Date());}

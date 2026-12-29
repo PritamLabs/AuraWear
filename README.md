@@ -1,4 +1,4 @@
-# Aura Wear 0.1.14 • Experimental Android build
+# Aura Wear 0.1.15 • Experimental Android build
 
 Use only with your own Fastrack Optimus 2 Pro. This project does not redistribute the Fastrack APK. No original companion app is required to run the test. Firmware 6.2.17 has not been tested with this build.
 
@@ -23,6 +23,6 @@ Run python3 tests/session.py for simulated GATT tests. After building, run the f
     java -cp out/classes:out/tests in.aurawear.lab.TgTest
 
 ## Alert test
-For model 564 and protocol 801, test the generic alert without granting notification access. The new encoder uses the notification layout observed in z9i, l2a and hcm. Watch rendering and reply codes require device testing. After a successful display test, optional Android notification access and All apps or individual selection allow generic app alerts only. All apps includes future apps in the same user profile. Ongoing, non-clearable, foreground service, group summary and Aura notifications are excluded. If Android hides an app label, Aura uses its package name. No notification text is read or stored. Selections last until manual disconnect or service loss. Updates within 10 seconds per app and duplicates are skipped. Up to 12 different app alerts wait for up to 30 seconds while busy. Disconnect in the service notification to stop automatic BLE retries. Reboot and force-stop require starting Aura manually. The audio profile remains Android-managed.
+For model 564 and protocol 801, test the generic alert without granting notification access. The new encoder uses the notification layout observed in z9i, l2a and hcm. Watch rendering and reply codes require device testing. After a successful display test, optional Android notification access and All apps or individual selection allow generic app alerts only. All apps includes future apps in the same user profile. Ongoing, non-clearable, foreground service, group summary and Aura notifications are excluded. If Android hides an app label, Aura uses its package name. No notification text is read or stored. Selections are saved per BLE address. Disconnect clears pending alerts. Same-address pairing restores choices. A different watch starts with forwarding off. Updates within 10 seconds per app and duplicates are skipped. Up to 12 different app alerts wait for up to 30 seconds while busy. Disconnect in the service notification to stop automatic BLE retries. Reboot and force-stop require starting Aura manually. The audio profile remains Android-managed.
 
 Run java -cp out/classes:out/tests in.aurawear.lab.AlertTest for retry and notification framing tests.

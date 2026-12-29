@@ -114,7 +114,7 @@ public class Main extends Activity {
    WatchLink w=WatchLink.current;
    if(w==null||!w.sendAlert(null))Toast.makeText(this,"Wait for watch setup or finish other tests",Toast.LENGTH_SHORT).show();
   });
-  txt(box,"Optional • Android grants broad notification access. Only app names go to your watch. No message text. Ongoing alerts and group summaries are skipped. Manual disconnect clears selections.",14,gray);
+  txt(box,"Optional • Android grants broad notification access. Only app names go to your watch. No message text. Ongoing alerts and group summaries are skipped. Choices are saved on this phone for each watch.",14,gray);
   button(box,"Notification access settings",()->{
    try{startActivity(new android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
    catch(RuntimeException ex){alertText.setText("Open Notification access in phone settings");}
@@ -123,14 +123,14 @@ public class Main extends Activity {
   allApps.setSaveEnabled(false);box.addView(allApps,-1,dp(54));
   allApps.setOnClickListener(v->{
    WatchLink w=WatchLink.current;
-   if(w!=null){w.alerts.all=allApps.isChecked();w.alerts.pending.clear();}
+   if(w!=null){w.alerts.all=allApps.isChecked();w.alerts.pending.clear();w.choices.save(w.alerts);}
    refreshAlerts();
   });
   txt(box,"Includes newly installed apps. Turn off to use the individual choices below.",14,gray);
   for(int i=0;i<apps.length;i++){
    int index=i;CheckBox check=apps[i]=new CheckBox(this);check.setText(Alerts.labels[i]);check.setTextColor(-1);
    check.setSaveEnabled(false);box.addView(check,-1,dp(46));
-   check.setOnClickListener(v->{WatchLink w=WatchLink.current;if(w!=null)w.alerts.picks[index]=check.isChecked();refreshAlerts();});
+   check.setOnClickListener(v->{WatchLink w=WatchLink.current;if(w!=null){w.alerts.picks[index]=check.isChecked();w.choices.save(w.alerts);}refreshAlerts();});
   }
   refreshAlerts();
  }
@@ -139,13 +139,15 @@ public class Main extends Activity {
   if(alertText==null)return;
   WatchLink w=WatchLink.current;
   boolean ready=w!=null&&w.compatible();
-  alertText.setText((Relay.bound?"Access active":"Access off • test works without permission")+"\n"+(ready?w.alertStatus:"Waiting for paired Optimus 2 Pro"));
-  boolean all=w!=null&&w.alerts.all;
-  allApps.setChecked(all);allApps.setEnabled(all||(ready&&Relay.bound));
+  AlertQueue shown=w==null?new AlertQueue():w.alerts;
+  if(w==null)new AlertStore(this,null).load(shown);
+  alertText.setText((Relay.bound?"Access active":"Access off • test works without permission")+"\n"+(ready?w.alertStatus:w==null?"Disconnected • last saved choices shown":"Waiting for paired Optimus 2 Pro"));
+  boolean all=shown.all;
+  allApps.setChecked(all);allApps.setEnabled(w!=null&&(all||(ready&&Relay.bound)));
   testWatch.setEnabled(ready&&!w.tg.active&&w.frame==null);
   for(int i=0;i<apps.length;i++){
-   boolean enabled=w!=null&&w.alerts.picks[i];apps[i].setChecked(all||enabled);
-   apps[i].setEnabled(!all&&(enabled||(ready&&Relay.bound)));
+   boolean enabled=shown.picks[i];apps[i].setChecked(all||enabled);
+   apps[i].setEnabled(w!=null&&!all&&(enabled||(ready&&Relay.bound)));
   }
  }
  TextView tgText;
@@ -269,7 +271,7 @@ public class Main extends Activity {
   super.onCreate(b);getWindow().setStatusBarColor(0xff090e18);
   ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(0xff090e18);
   page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(16),dp(18),dp(24));scroll.addView(page);setContentView(scroll);
-  txt(page,"A U R A    /    WEAR      •      0.1.14",13,mint);
+  txt(page,"A U R A    /    WEAR      •      0.1.15",13,mint);
   txt(page,"Watch diagnostics",29,-1);
   tgPanel();healthPanel();finderPanel();alertPanel();
   audio=new AudioPanel(this);
@@ -284,7 +286,7 @@ public class Main extends Activity {
   listen=button(card,"Start 40 s comparison",this::subscribe);
   listen.setVisibility(View.GONE);
   copy=button(card,"Copy BLE report",()->{
-   String text="Aura Wear 0.1.14\n"+tgText.getText()+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
+   String text="Aura Wear 0.1.15\n"+tgText.getText()+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("BLE report",text));
    Toast.makeText(this,"Report copied",Toast.LENGTH_SHORT).show();
   });

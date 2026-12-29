@@ -46,6 +46,7 @@ public final class WatchLink extends Service {
    }
   });
  }
+ AlertStore choices;
  final AlertQueue alerts=new AlertQueue();
  byte[] frame;
  int seq=2,offset;
@@ -123,9 +124,10 @@ public final class WatchLink extends Service {
   }
   long requested=i.getLongExtra("token",-1);
   if(requested!=generation){if(current==null)stopSelf(id);return START_NOT_STICKY;}
-  release();token=requested;current=this;retries=0;restore=finderOff=false;alerts.reset();
+  release();token=requested;current=this;retries=0;restore=finderOff=false;
   watch=i.getParcelableExtra("device");label=i.getStringExtra("name");
   try{
+   choices=new AlertStore(this,watch.getAddress());choices.load(alerts);
    getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CHANNEL,"Watch connection",NotificationManager.IMPORTANCE_LOW));
    startForeground(18,notice("Connecting…"),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
    connect();

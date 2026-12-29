@@ -35,7 +35,9 @@ final class Health {
   if((b[1]&255)==238){
    if(index==0&&totals!=null)return done(totals);
    if(index==1&&hr>0)return done(day+"  •  "+hr+" bpm (last stored)");
-   return done("No usable record");
+   if(index==1&&day!=null&&expected==0)return done(day+"  •  No saved samples reported");
+   if(index==1&&day!=null)return done("No usable sample • "+count+"/"+expected+" received");
+   return done("No usable record • "+packets+" data packets");
   }
   if(b[1]!=(index==0?3:7)||b.length<4)return false;
   packets++;

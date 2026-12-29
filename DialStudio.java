@@ -30,6 +30,11 @@ final class DialStudio {
   box.addView(view,-1,a.dp(218));
   a.txt(box,"Phone preview • send Orbit or Stack as a digital face. Classic is preview only.",14,a.gray);
   a.button(box,"Check watch faces",this::inspect);
+  a.button(box,"Last install report",()->{
+   WatchLink w=WatchLink.current;
+   if(w==null||!w.compatible()||w.syncPrefs==null){note("Connect the watch to read its last report");return;}
+   new AlertDialog.Builder(a).setTitle("Last install report").setMessage(w.syncPrefs.getString("dialReport","No report recorded since this update.")).setPositiveButton("Close",null).show();
+  });
   a.button(box,"Send to watch",this::transfer);
   WatchLink lastLink=WatchLink.current;
   if(lastLink!=null&&!"No transfer yet".equals(lastLink.dial.status))a.txt(box,lastLink.dial.status,13,a.gray);
@@ -83,7 +88,7 @@ final class DialStudio {
   preview.setContentDescription("Digital watch preview");body.addView(preview,-1,a.dp(200));
   a.txt(body,"Optimus 2 Pro  ·  466 × 466",18,a.paper);
   a.txt(body,"The watch supplies the time. Only your artwork, signature and digital digits are included.",14,a.gray);
-  a.txt(body,"Experimental • untested on this model. May replace your custom face or leave it blank. Keep the watch nearby and charged. Do not disconnect while sending.",14,a.accent);
+  a.txt(body,"Compact test • one shared digit set. Requires a free slot. The watch may reject this layout or show a blank face. Keep the watch nearby and connected until installation ends.",14,a.accent);
   String why=link==null?"Connect your Optimus 2 Pro first":link.dial.check();
   if(why!=null)a.txt(body,why,15,a.paper);
   AlertDialog prompt=new AlertDialog.Builder(a).setTitle("Watch preview").setView(scroll)
@@ -94,7 +99,7 @@ final class DialStudio {
    send.setEnabled(false);send.setText("Preparing…");
    new Thread(()->{
     try{
-     byte[] data=DialFile.make(design.stack,design);
+     byte[] data=DialFile.compact(design.stack,design);
      a.ui.post(()->{
       if(!prompt.isShowing()||a.isDestroyed())return;
       prompt.dismiss();

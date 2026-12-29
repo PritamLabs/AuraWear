@@ -21,6 +21,10 @@ final class DialDesign implements DialFile.Pixels {
   String name=studio.prefs.getString("label","A U R A");
   if(pen.measureText(name)>238)pen.setTextSize(22*238/pen.measureText(name));
   canvas.drawText(name,233,stack?114:145,pen);
+  // One opaque clock panel keeps the shared numeral backgrounds identical.
+  pen.setColor(Color.BLACK);
+  canvas.drawRoundRect(stack?154:76,stack?124:171,stack?312:390,stack?346:295,24,24,pen);
+  pen.setColor(tint);
   if(!stack){
    canvas.drawCircle(233,218,6,pen);canvas.drawCircle(233,248,6,pen);
   }
@@ -36,7 +40,7 @@ final class DialDesign implements DialFile.Pixels {
   int x=DialFile.x(stack,slot),y=DialFile.y(stack,slot);
   Bitmap tile=Bitmap.createBitmap(DialFile.W,DialFile.H,Bitmap.Config.ARGB_8888);
   Canvas canvas=new Canvas(tile);canvas.drawBitmap(base,-x,-y,null);
-  pen.setColor(slot<2?Color.WHITE:tint);
+  pen.setColor(Color.WHITE);
   canvas.drawText(""+digit,DialFile.W/2f,(DialFile.H-pen.ascent()-pen.descent())/2,pen);
   return tile;
  }

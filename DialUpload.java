@@ -26,6 +26,24 @@ final class DialUpload {
  int mtu,tx;
  long started;
  boolean inspecting;
+ DialFlow completed;
+ void saveReport(String result){
+  if(link.syncPrefs!=null)link.syncPrefs.edit().putString("dialReport",java.time.LocalDateTime.now().withNano(0).toString().replace('T',' ')+"\n"+result).apply();
+ }
+ void checkInstall(){
+  completed=flow;
+  link.h.removeCallbacks(timeout);
+  status="Transfer complete • installation unconfirmed. Waiting to check the face list…";
+  saveReport(status+"\n"+completed.receipt());
+  DialFlow expected=completed;
+  settle=()->{
+   if(completed!=expected||flow!=expected)return;
+   settle=null;
+   if(!link.compatible()){stop("Connection changed • installation unconfirmed");return;}
+   inspecting=true;flow=new DialFlow();pump();
+  };
+  link.h.postDelayed(settle,12000);
+ }
  boolean active(){return inspecting||prepared!=null;}
  DialUpload(WatchLink owner){link=owner;}
  String check(){return check(false);}
@@ -61,7 +79,7 @@ final class DialUpload {
   mtu=size;begin();
  }
  void begin(){
-  flow=inspecting?new DialFlow():new DialFlow(prepared,mtu);pump();
+  flow=inspecting?new DialFlow():new DialFlow(prepared,mtu);flow.freeOnly=true;pump();
  }
  void arm(int ms){
   link.h.removeCallbacks(timeout);link.h.postDelayed(timeout,ms);
@@ -83,12 +101,17 @@ final class DialUpload {
    arm(90000);return;
   }
   if(flow.ended()){
+   if(completed!=null){
+    if(flow==completed)return;
+    stop(flow.error==null?flow.compare(completed):"List unavailable • installation unconfirmed");return;
+   }
    if(inspecting){
     String previous=link.syncPrefs==null?"":link.syncPrefs.getString("dialLastTarget","");
     stop(flow.error!=null?flow.error:flow.report()+(previous.isEmpty()?"":"\n\nLast requested replacement · "+previous)+"\n\nRead only • no faces changed");
     return;
    }
-   stop(flow.error==null?"Watch acknowledged the dial • check its display":flow.error+flow.detail()+" • MTU "+mtu+(flow.stage==DialFlow.Stage.FAILED&&flow.error.startsWith("OPEN • watch code")?" • request declined, no file data sent":" • reconnect before retrying"));return;
+   if(flow.error==null){checkInstall();return;}
+   stop(flow.error+flow.detail()+" • MTU "+mtu+(flow.stage==DialFlow.Stage.FAILED&&flow.error.startsWith("OPEN • watch code")?" • request declined, no file data sent":" • reconnect before retrying"));return;
   }
   if(SystemClock.elapsedRealtime()-started>600000){stop("Transfer exceeded ten minutes");return;}
   if(flow.writing||flow.waitReply)return;
@@ -113,6 +136,7 @@ final class DialUpload {
     link.syncPrefs.edit().putString("dialLastTarget",flow.slotLabel(i)).apply();
   }
   status=inspecting?"Reading watch faces…":flow.stage+"  ·  "+(100*flow.confirmed/prepared.length)+"% confirmed";
+  if(flow.stage==DialFlow.Stage.FINISH)status="File verified • waiting for install reply";
   if(flow.stage==DialFlow.Stage.FILE)status="FILE • waiting for watch acknowledgement";
   arm(flow.stage==DialFlow.Stage.FILE?30000:flow.stage==DialFlow.Stage.FINISH?60000:flow.stage==DialFlow.Stage.VERIFY?30000:15000);
   if(!link.tg.write(tx,packet))stop("Bluetooth write failed at "+flow.stage+" • reconnect");
@@ -132,7 +156,13 @@ final class DialUpload {
   if(settle!=null){link.h.removeCallbacks(settle);settle=null;}
   if(flow!=null&&(flow.fileChannel()||flow.stage==DialFlow.Stage.FINISH||flow.stage==DialFlow.Stage.FAILED&&fileReady))
    reconnectRequired=true;
-  status=reason+(inspecting||flow==null?"":" • "+flow.confirmed+" B confirmed");
+  if(completed!=null){
+   status=reason+"\n"+completed.receipt();
+   saveReport(status);completed=null;
+  }else if(!inspecting&&flow!=null&&fileReady){
+   status=reason+"\n"+flow.receipt();
+   saveReport(status);
+  }else status=reason+(inspecting||flow==null?"":" • "+flow.confirmed+" B confirmed");
   inspecting=false;prepared=null;flow=null;link.busy=false;
  }
  void disconnected(){mtu=0;stop("Link lost • dial not confirmed");reconnectRequired=false;}

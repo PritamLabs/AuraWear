@@ -226,3 +226,10 @@ jobs:
           grep -o 'text="[^"]*"' "$RUNNER_TEMP/view.xml"
           grep -q 'All readings' "$RUNNER_TEMP/view.xml"
 
+      - name: Keep clean emulator screens for layout review
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: android-14-screens
+          path: out/screens/*.png
+          retention-days: 1
+          if-no-files-found: error

@@ -1,7 +1,7 @@
 <resources>
- <color name="ink">#0E0916</color>
- <color name="brand">#600080</color>
- <color name="violet">#D2A6FF</color>
+ <color name="ink">#0A0C14</color>
+ <color name="brand">#474588</color>
+ <color name="violet">#B9BAFF</color>
  <style name="Aura" parent="@android:style/Theme.Material.NoActionBar">
   <item name="android:windowBackground">@color/ink</item>
   <item name="android:colorBackground">@color/ink</item>
@@ -9,19 +9,19 @@
   <item name="android:colorPrimaryDark">@color/ink</item>
   <item name="android:colorAccent">@color/violet</item>
   <item name="android:colorControlActivated">@color/violet</item>
-  <item name="android:colorControlNormal">#BCACCE</item>
-  <item name="android:colorControlHighlight">#44C08AFF</item>
-  <item name="android:textColorHighlight">#687F40BB</item>
+  <item name="android:colorControlNormal">#B0B7CA</item>
+  <item name="android:colorControlHighlight">#44AEB8FF</item>
+  <item name="android:textColorHighlight">#68817DF0</item>
   <item name="android:statusBarColor">@color/ink</item>
-  <item name="android:navigationBarColor">#170F22</item>
+  <item name="android:navigationBarColor">#080A12</item>
   <item name="android:alertDialogTheme">@style/AuraDialog</item>
   <item name="android:timePickerDialogTheme">@style/AuraDialog</item>
  </style>
  <style name="AuraDialog" parent="@android:style/Theme.Material.Dialog.Alert">
   <item name="android:colorAccent">@color/violet</item>
   <item name="android:colorPrimary">@color/brand</item>
-  <item name="android:colorBackground">#241732</item>
-  <item name="android:colorBackgroundFloating">#241732</item>
+  <item name="android:colorBackground">#1E2234</item>
+  <item name="android:colorBackgroundFloating">#1E2234</item>
   <item name="android:colorControlActivated">@color/violet</item>
  </style>
 </resources>

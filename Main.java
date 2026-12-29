@@ -12,14 +12,14 @@ import static android.Manifest.permission.*;
 
 public class Main extends Activity {
  final Handler ui=new Handler(Looper.getMainLooper());
- static final int accent=0xffdab5ff, gray=0xffc4b6d4, paper=0xfffbf6ff, ink=0xff0e0916, dock=0xff170f22;
- static final int plum=0xff331947, iris=0xff292042, grape=0xff2d1938, dusk=0xff231a32;
+ static final int accent=0xffb9baff, gray=0xffb0b7ca, paper=0xfff5f7ff, ink=0xff0a0c14;
+ static final int plum=0xff252744, iris=0xff1f2740, grape=0xff192d37, dusk=0xff1c2131;
  final int[] glyphs={R.drawable.watch,R.drawable.fitness,R.drawable.alerts,R.drawable.settings,R.drawable.lab};
  GradientDrawable panel(int start,int end,int border,int radius){
   GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{start,end});
   d.setCornerRadius(dp(radius));d.setStroke(dp(1),border);return d;
  }
- LinearLayout page,list;
+ LinearLayout list;
  TextView status,events,info;
  BluetoothAdapter adapter;
  TextView finderText;
@@ -144,14 +144,15 @@ public class Main extends Activity {
   txt(box,"Daily activity",22,-1);
   syncMessage=txt(box,"Connect your watch first",15,accent);
   for(int i=0;i<3;i++){
-   txt(box,Health.names[i],14,gray);
+   TextView metric=txt(box,Health.names[i],14,new int[]{0xff86e1ce,0xffffa7c0,0xff90ceff}[i]);
+   metric.setPadding(0,dp(13),0,dp(2));
    readings[i]=txt(box,"—",17,-1);
   }
   syncHealth=button(box,"Sync health",()->{
    TgSession s=session();if(s!=null&&s.available())s.sync();
    else Toast.makeText(this,"Wait for watch setup or the current transfer",Toast.LENGTH_SHORT).show();
   });
-  historyPanel(box);
+  historyPanel(section(dusk));
   txt(box,"Calories and distance are raw watch values. Units need confirmation.",14,gray);
   controls.add(button(box,"Read saved SpO₂",()->{TgSession s=session();if(s!=null)s.one(2);}));
   txt(box,"Take an SpO₂ reading on the watch first. If the current request times out, Aura checks history once. Check the displayed date.",14,gray);
@@ -193,28 +194,29 @@ public class Main extends Activity {
  CheckBox[] apps=new CheckBox[Alerts.labels.length];
  void alertPanel(){
   LinearLayout box=section(dusk);
-  txt(box,"Watch alerts • beta",22,-1);
+  txt(box,"Watch alerts",22,-1);
   alertText=txt(box,"Connect watch to test",15,accent);
   testWatch=button(box,"Send test to watch",()->{
    WatchLink w=WatchLink.current;
    if(w==null||!w.sendAlert(null))Toast.makeText(this,"Wait for watch setup or finish other tests",Toast.LENGTH_SHORT).show();
   });
-  txt(box,"Optional • Android grants broad notification access. Only app names go to your watch. No message text. Ongoing alerts and group summaries are skipped. Choices are saved on this phone for each watch.",14,gray);
+  txt(box,"Android grants broad access. Aura sends only app names and skips ongoing alerts and group summaries. Choices are saved per watch.",14,gray);
   button(box,"Notification access settings",()->{
    try{startActivity(new android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
    catch(RuntimeException ex){alertText.setText("Open Notification access in phone settings");}
   });
+  LinearLayout choices=section(iris);txt(choices,"Choose apps",21,-1);
   allApps=new CheckBox(this);allApps.setText("All apps");allApps.setTextColor(accent);allApps.setTextSize(19);
-  allApps.setSaveEnabled(false);box.addView(allApps,-1,dp(54));
+  allApps.setSaveEnabled(false);choices.addView(allApps,-1,dp(54));
   allApps.setOnClickListener(v->{
    WatchLink w=WatchLink.current;
    if(w!=null){w.alerts.all=allApps.isChecked();w.alerts.pending.clear();w.choices.save(w.alerts);}
    refreshAlerts();
   });
-  txt(box,"Includes newly installed apps. Turn off to use the individual choices below.",14,gray);
+  txt(choices,"Includes newly installed apps. Turn off to use the individual choices below.",14,gray);
   for(int i=0;i<apps.length;i++){
    int index=i;CheckBox check=apps[i]=new CheckBox(this);check.setText(Alerts.labels[i]);check.setTextColor(-1);
-   check.setSaveEnabled(false);box.addView(check,-1,dp(46));
+   check.setSaveEnabled(false);choices.addView(check,-1,dp(46));
    check.setOnClickListener(v->{WatchLink w=WatchLink.current;if(w!=null){w.alerts.picks[index]=check.isChecked();w.choices.save(w.alerts);}refreshAlerts();});
   }
   refreshAlerts();
@@ -350,8 +352,10 @@ public class Main extends Activity {
  }
  void tgPanel(){
   LinearLayout box=section(plum);
-  txt(box,"Optimus 2 Pro",22,-1);
-  tgText=txt(box,"Open Lab to scan for your watch, then read its status.",16,accent);
+  TextView device=txt(box,"Optimus 2 Pro",23,-1);
+  device.setCompoundDrawablesWithIntrinsicBounds(R.drawable.watch,0,0,0);
+  device.setCompoundDrawablePadding(dp(10));
+  tgText=txt(box,"Open Lab to scan for your watch, then read its status.",15,accent);
   turnOn=button(box,"Turn on Bluetooth",()->requestPower(false));
   turnOn.setVisibility(View.GONE);
   autoPanel(box);
@@ -391,7 +395,7 @@ public class Main extends Activity {
   bindTg.setVisibility(View.GONE);callTg.setVisibility(View.GONE);
   button(box,"Go to BLE scan",()->{
    ui.removeCallbacks(openWatch);
-   select(4);hint.post(()->((ScrollView)page.getParent()).scrollTo(0,((View)hint.getParent()).getTop()+hint.getTop()-dp(40)));
+   select(4);hint.post(()->pager.screens[4].scrollTo(0,((View)hint.getParent()).getTop()+hint.getTop()-dp(40)));
   });
  }
  void showTg(){
@@ -454,39 +458,54 @@ public class Main extends Activity {
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  int group,tab;
  final String[] tabs={"Watch","Fitness","Alerts","Settings","Lab"};
- final String[] titles={"My watch","My fitness","Notifications","Watch settings","Connection lab"};
+ final String[] titles={"My watch","Fitness","Notifications","Settings","Connection lab"};
  final TextView[] nav=new TextView[5];
- final Map<View,Integer> cards=new LinkedHashMap<>();
- TextView heading,settingText;
+ final LinearLayout[] sheets=new LinearLayout[5];
+ GlassPager pager;
+ TextView settingText;
  final List<Button> controls=new ArrayList<>();
  void select(int index){
-  tab=index;heading.setText(titles[index]);
-  for(Map.Entry<View,Integer> e:cards.entrySet())e.getKey().setVisibility(e.getValue()==index?View.VISIBLE:View.GONE);
+  if(index!=tab&&hint!=null&&hint.hasFocus()){
+   hint.clearFocus();
+   getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(hint.getWindowToken(),0);
+  }
+  tab=index;
   for(int i=0;i<nav.length;i++){
    boolean active=i==index;
-   int tint=active?paper:gray;
+   int tint=active?paper:0xffc2c6da;
    nav[i].setTextColor(tint);
-   android.graphics.drawable.Drawable icon=getDrawable(glyphs[i]).mutate();icon.setTint(tint);
-   nav[i].setCompoundDrawablesWithIntrinsicBounds(null,icon,null,null);
-   nav[i].setCompoundDrawablePadding(dp(3));
-   nav[i].setBackground(active?panel(0xff803bbd,0xff600080,0xffad67dc,17):null);
-   nav[i].setSelected(i==index);
+   nav[i].getCompoundDrawables()[1].setTint(tint);
+   nav[i].setSelected(active);
   }
-  ((ScrollView)page.getParent()).scrollTo(0,0);
+  pager.settle(index);
  }
- void navigation(ScrollView scroll){
-  LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(dock);
-  root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-  LinearLayout bar=new LinearLayout(this);bar.setPadding(dp(6),dp(8),dp(6),dp(8));
+ void navigation(){
+  pager=new GlassPager(this);
+  pager.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{ink,0xff111323,0xff080a12}));
   for(int i=0;i<tabs.length;i++){
    int index=i;
+   LinearLayout sheet=sheets[i]=new LinearLayout(this);
+   sheet.setOrientation(1);sheet.setPadding(dp(17),dp(19),dp(17),dp(110));
+   pager.screens[i].addView(sheet);
+   LinearLayout brand=new LinearLayout(this);brand.setGravity(Gravity.CENTER_VERTICAL);
+   ImageView mark=new ImageView(this);mark.setImageResource(R.drawable.emblem);
+   mark.setBackground(panel(0xff504988,0xff30324d,0x44d5d6ff,12));
+   brand.addView(mark,dp(31),dp(31));
+   TextView logo=txt(brand,"  AURA WEAR",12,accent);logo.setLetterSpacing(.14f);logo.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+   TextView version=txt(brand,"v0.1.21",12,gray);version.setGravity(Gravity.END);
+   version.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+   sheet.addView(brand,-1,-2);
+   TextView heading=txt(sheet,titles[i],32,paper);
+   heading.setLetterSpacing(-.035f);heading.setPadding(dp(1),dp(13),0,dp(18));heading.setAccessibilityHeading(true);
    TextView item=nav[i]=new TextView(this);item.setText(tabs[i]);item.setGravity(Gravity.CENTER);
-   item.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);item.setSingleLine(true);item.setIncludeFontPadding(false);
-   item.setAutoSizeTextTypeUniformWithConfiguration(10,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);
-   item.setOnClickListener(v->select(index));
-   bar.addView(item,new LinearLayout.LayoutParams(0,dp(56),i==4?0.72f:1));
+   item.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));item.setSingleLine(true);item.setIncludeFontPadding(false);
+   item.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+   item.setCompoundDrawablesWithIntrinsicBounds(null,getDrawable(glyphs[i]).mutate(),null,null);
+   item.setCompoundDrawablePadding(dp(4));
+   item.setOnClickListener(v->{if(tab==index)pager.screens[index].smoothScrollTo(0,0);select(index);});
+   pager.dock.addView(item,new LinearLayout.LayoutParams(0,dp(58),1));
   }
-  root.addView(bar,-1,-2);setContentView(root);
+  setContentView(pager);
  }
  String clock(int minutes){return String.format(Locale.ROOT,"%02d:%02d",minutes/60,minutes%60);}
  void edit(WatchSettings option){
@@ -534,35 +553,32 @@ public class Main extends Activity {
  }
  LinearLayout section(int color){
   LinearLayout box=new LinearLayout(this);box.setOrientation(1);
-  box.setBackground(panel(color,0xff191123,0xff473056,22));
-  box.setPadding(dp(17),dp(14),dp(17),dp(14));
-  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(14);page.addView(box,p);cards.put(box,group);return box;
+  box.setBackground(panel(color,0xff141823,0x20bccaff,24));
+  box.setPadding(dp(18),dp(17),dp(18),dp(17));
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(14);sheets[group].addView(box,p);return box;
  }
  TextView txt(LinearLayout box,String s,int size,int color){
-  TextView t=new TextView(this);t.setTextSize(size);t.setTextColor(color==-1?paper:color);if(size>=21)t.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));t.setText(s);t.setPadding(0,dp(4),0,dp(5));box.addView(t);return t;
+  TextView t=new TextView(this);t.setTextSize(size>=21?size-1:size);t.setLineSpacing(dp(1),1.04f);t.setTextColor(color==-1?paper:color);if(size>=21)t.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));t.setText(s);t.setPadding(0,dp(4),0,dp(5));box.addView(t);return t;
  }
  Button button(LinearLayout box,String label,Runnable action){
   Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setStateListAnimator(null);b.setElevation(0);
   boolean primary=label.startsWith("Sync ")||label.startsWith("Connect •")||label.startsWith("Scan for")||label.startsWith("Read watch")||label.startsWith("Send test")||label.startsWith("Pair ")||label.startsWith("Turn on");
   boolean stop=label.startsWith("Stop ")||label.startsWith("Disable ");
   int[][] states={{-android.R.attr.state_enabled},{}};
-  b.setTextColor(new android.content.res.ColorStateList(states,new int[]{0xffb9aaca,stop?0xffffc5dc:paper}));
+  b.setTextColor(new android.content.res.ColorStateList(states,new int[]{0xff939aae,primary?0xff10132b:stop?0xffffa8bb:0xffe2e6ff}));
   android.graphics.drawable.StateListDrawable fill=new android.graphics.drawable.StateListDrawable();
-  fill.addState(states[0],panel(0xff352b41,0xff30263b,0xff483857,15));
-  fill.addState(states[1],primary?panel(0xff8943ce,0xff600080,0xffa564d8,15):
-    stop?panel(0xff48223c,0xff341b32,0xff814562,15):panel(0xff492969,0xff381950,0xff79549b,15));
+  fill.addState(states[0],panel(0x11000000,0x15000000,0x237e83a7,16));
+  fill.addState(states[1],primary?panel(0xffb2bcff,0xffa899ff,0x66ffffff,18):
+    stop?panel(0x18ff8196,0x10ff8196,0x38ff8196,16):panel(0x19d3dbff,0x0cb3bfff,0x2ac1caff,16));
   b.setBackgroundTintList(null);
-  b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x44edceff),fill,null));
+  b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x44bdcbff),fill,null));
   b.setPadding(dp(10),dp(6),dp(10),dp(6));b.setMinimumHeight(dp(48));b.setMinHeight(dp(48));
   LinearLayout.LayoutParams layout=new LinearLayout.LayoutParams(-1,-2);layout.setMargins(0,dp(5),0,dp(5));
   b.setOnClickListener(v->action.run());box.addView(b,layout);return b;
  }
  public void onCreate(Bundle b){
   super.onCreate(b);getWindow().setStatusBarColor(ink);
-  ScrollView scroll=new ScrollView(this);scroll.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{ink,0xff1b0e2a,ink}));
-  page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(16),dp(18),dp(24));scroll.addView(page);navigation(scroll);
-  txt(page,"A U R A    /    WEAR      •      0.1.20",13,accent);
-  heading=txt(page,"My watch",29,-1);
+  navigation();
   tgPanel();group=1;healthPanel();finderPanel();group=2;alertPanel();group=3;settingsPanel();group=0;
   audio=new AudioPanel(this);group=4;
   LinearLayout card=section(dusk);
@@ -576,7 +592,7 @@ public class Main extends Activity {
   listen=button(card,"Start 40 s comparison",this::subscribe);
   listen.setVisibility(View.GONE);
   copy=button(card,"Copy BLE report",()->{
-   String text="Aura Wear 0.1.20\n"+tgText.getText()+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
+   String text="Aura Wear 0.1.21\n"+tgText.getText()+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("BLE report",text));
    Toast.makeText(this,"Report copied",Toast.LENGTH_SHORT).show();
   });
@@ -819,7 +835,7 @@ public class Main extends Activity {
   }
   renderTrial();
   if(!trial.state.containsValue("on")){close();status.setText("No channel enabled • copy report");return;}
-  began=SystemClock.elapsedRealtime();findViewById(android.R.id.content).post(()->{if(link==g)((ScrollView)page.getParent()).scrollTo(0,0);});tick(g);
+  began=SystemClock.elapsedRealtime();findViewById(android.R.id.content).post(()->{if(link==g)pager.screens[4].scrollTo(0,0);});tick(g);
  }
  void renderTrial(){detail.setText(trial.render()+"\n\n"+profile);}
  void tick(BluetoothGatt g){

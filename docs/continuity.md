@@ -24,4 +24,4 @@ The read-only request uses group 4, selector 0x10 and the existing sequenced, CR
 
 ## Recovery
 
-Clone main, read README.md and run bash test.sh. The standalone recovery archive includes an additional Git bundle. Run git clone AuraWear.bundle AuraWear to restore the local snapshot timeline. The historical APKs are in a separate offline archive. Private signing material, the vendor application, local health history and user screenshots are excluded.
+Clone main, read README.md and run bash test.sh. Historical APKs are in the repository under artifacts. The separate recovery bundle is outside this repository. Private signing material, the vendor application, local health history and user screenshots are excluded.

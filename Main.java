@@ -359,76 +359,24 @@ public class Main extends Activity {
   control.setTextSize(16);control.setPadding(dp(4),0,dp(4),0);
   return control;
  }
- Switch allApps,previews;
- Switch[] apps=new Switch[Alerts.labels.length];
  void alertPanel(){
   LinearLayout box=section(dusk);
   txt(box,"Watch alerts",22,-1);
   alertText=txt(box,"Connect watch to test",15,accent);
   testWatch=button(box,"Send test to watch",()->{
    WatchLink w=WatchLink.current;
-   if(w==null||!w.sendAlert(null))Toast.makeText(this,"Wait for watch setup or finish other tests",Toast.LENGTH_SHORT).show();
+   if(w==null||!w.sendTestAlert())Toast.makeText(this,"Wait for watch setup or finish other tests",Toast.LENGTH_SHORT).show();
   });
-  txt(box,"App names only by default. Android grants broad notification access. Choices are saved per watch.",14,gray);
-  button(box,"Notification access settings",()->{
-   try{startActivity(new android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
-   catch(RuntimeException ex){alertText.setText("Open Notification access in phone settings");}
-  });
-  LinearLayout choices=section(iris);txt(choices,"Choose apps",21,-1);
-  allApps=toggle();allApps.setText("All apps");allApps.setTextColor(accent);allApps.setTextSize(19);
-  allApps.setSaveEnabled(false);choices.addView(allApps,-1,dp(54));
-  allApps.setOnClickListener(v->{
-   WatchLink w=WatchLink.current;
-   if(w!=null){w.alerts.all=allApps.isChecked();w.alerts.pending.clear();w.choices.save(w.alerts);}
-   refreshAlerts();
-  });
-  txt(choices,"Includes newly installed apps. Turn off to use the individual choices below.",14,gray);
-  for(int i=0;i<apps.length;i++){
-   int index=i;Switch check=apps[i]=toggle();check.setText(Alerts.labels[i]);check.setTextColor(-1);
-   check.setSaveEnabled(false);choices.addView(check,-1,dp(54));
-   check.setOnClickListener(v->{WatchLink w=WatchLink.current;if(w!=null){w.alerts.picks[index]=check.isChecked();w.choices.save(w.alerts);}refreshAlerts();});
-  }
-  previews=toggle();previews.setText("Message previews");previews.setSaveEnabled(false);
-  choices.addView(previews,-1,dp(54));
-  txt(choices,"Optional • selected apps only, phone unlocked. A short message may stay visible on your watch. Delayed alerts use names only.",14,gray);
-  previews.setOnClickListener(v->{
-   WatchLink w=WatchLink.current;
-   if(w!=null&&w.compatible()&&!w.alerts.all){
-    if(!previews.isChecked())w.syncPrefs.edit().putBoolean("preview",false).apply();
-    else{
-     TgSession owner=w.tg;
-     new AlertDialog.Builder(this).setTitle("Show private text on this watch?")
-      .setMessage("Anyone looking at the watch may see the first part of a message. Filters cannot guarantee removal of sensitive text.")
-      .setNegativeButton("Cancel",null).setPositiveButton("Enable",(dialog,which)->{
-       if(w==WatchLink.current&&owner==w.tg&&w.compatible()&&!w.alerts.all&&Relay.bound)
-        w.syncPrefs.edit().putBoolean("preview",true).apply();
-       refreshAlerts();
-      }).show();
-    }
-   }
-   refreshAlerts();
-  });
+  txt(box,"Core edition • This test sends a fixed sample alert. Aura Wear Core cannot read or forward your phone notifications.",14,gray);
   refreshAlerts();
  }
  void refreshAlerts(){
   refreshHealth();
-  if(alertText==null)return;
+  if(alertText==null||testWatch==null)return;
   WatchLink w=WatchLink.current;
   boolean ready=w!=null&&w.compatible();
-  AlertQueue shown=w==null?new AlertQueue():w.alerts;
-  if(w==null)new AlertStore(this,null).load(shown);
-  alertText.setText((Relay.bound?"Access active":"Access off • test works without permission")+"\n"+(ready?w.alertStatus:w==null?"Disconnected • last saved choices shown":"Waiting for paired Optimus 2 Pro"));
-  boolean all=shown.all;
-  if(previews!=null){
-   previews.setEnabled(ready&&!all&&Relay.bound);
-   previews.setChecked(ready&&!all&&w.syncPrefs.getBoolean("preview",false));
-  }
-  allApps.setChecked(all);allApps.setEnabled(w!=null&&(all||(ready&&Relay.bound)));
+  alertText.setText(ready?w.alertStatus:"Connect your Optimus 2 Pro to send a test");
   testWatch.setEnabled(ready&&!w.tg.active&&w.frame==null);
-  for(int i=0;i<apps.length;i++){
-   boolean enabled=shown.picks[i];apps[i].setChecked(all||enabled);
-   apps[i].setEnabled(w!=null&&!all&&(enabled||(ready&&Relay.bound)));
-  }
  }
  TextView tgText;
  Button syncTg,bindTg,callTg;
@@ -558,7 +506,7 @@ public class Main extends Activity {
   hero.addView(face,dp(side),dp(side));
   hero.setOnClickListener(v->{
    TgSession active=session();
-   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.25")
+   new AlertDialog.Builder(this).setTitle("Aura Wear Core · v0.1.25")
     .setMessage(active==null?tgText.getText():active.summary()).setPositiveButton("Close",null).show();
   });
   tgText=txt(box,"Tap Scan to connect your watch.",14,gray);
@@ -677,7 +625,7 @@ public class Main extends Activity {
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  int group,tab;
  final String[] tabs={"Watch","Fitness","Alerts","Settings","Lab"};
- final String[] titles={"My watch","Fitness","Notifications","Settings","Connection lab"};
+ final String[] titles={"My watch","Fitness","Test alert","Settings","Connection lab"};
  final TextView[] nav=new TextView[5];
  final LinearLayout[] sheets=new LinearLayout[5];
  GlassPager pager;
@@ -717,7 +665,7 @@ public class Main extends Activity {
    heading.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
    ImageView mark=new ImageView(this);mark.setImageResource(R.drawable.emblem);
    mark.setBackground(shape(0xff463560,20));mark.setContentDescription("About Aura Wear");
-   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear Preview").setMessage("Version 0.1.25\nFastrack Optimus 2 Pro").setPositiveButton("Close",null).show());
+   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear Core").setMessage("Version 0.1.25\nFastrack Optimus 2 Pro").setPositiveButton("Close",null).show());
    brand.addView(mark,dp(48),dp(48));brand.setPadding(dp(3),0,dp(3),dp(14));sheet.addView(brand,-1,-2);
    TextView item=nav[i]=new TextView(this);item.setText(tabs[i]);item.setGravity(Gravity.CENTER);
    item.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));item.setSingleLine(true);item.setIncludeFontPadding(false);

@@ -21,7 +21,11 @@ jobs:
           set -eu
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
           bash test.sh
-          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging out/AuraWear-0.1.25.apk | grep "package: name='in.aurawear.preview' versionCode='26'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging out/AuraWear-0.1.25.apk | grep "package: name='in.aurawear.preview' versionCode='27'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump xmltree --file AndroidManifest.xml out/AuraWear-0.1.25.apk > out/manifest.txt
+          if grep -Ei 'NotificationListenerService|BIND_NOTIFICATION_LISTENER_SERVICE|BIND_ACCESSIBILITY_SERVICE|READ_SMS|RECEIVE_SMS' out/manifest.txt; then exit 1; fi
+          unzip -p out/AuraWear-0.1.25.apk classes.dex > out/compiled.dex
+          if grep -aE 'Landroid/service/notification/|Lin/aurawear/lab/(Relay|AlertQueue|AlertStore);' out/compiled.dex; then exit 1; fi
       - name: Boot a clean Android 14 emulator
         run: |
           set -eu
@@ -72,13 +76,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          mkdir -p preview
-          cp out/AuraWear-0.1.25.apk preview/AuraWear-0.1.25-Preview.apk
-          cp out/screens/*.png preview/
-          (cd preview && sha256sum *.apk > SHA256SUMS)
+          mkdir -p preview/core
+          cp out/AuraWear-0.1.25.apk preview/core/AuraWear-0.1.25-Core.apk
+          cp out/screens/*.png preview/core/
+          (cd preview/core && sha256sum *.apk > SHA256SUMS)
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -f preview/*.apk preview/*.png preview/SHA256SUMS
+          git add -f preview/core/*.apk preview/core/*.png preview/core/SHA256SUMS
           git commit -m 'Attach emulator-tested isolated preview and checksum'
           gh auth setup-git
           git push origin HEAD:preview-0.1.25

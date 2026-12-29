@@ -1,3 +1,7 @@
+# 0.1.25 Core
+
+The Core APK excludes the phone notification listener, queue and forwarding controls. The earlier preview and historical releases below have different permissions.
+
 # Security and privacy
 
 Aura Wear 0.1.24 is an experimental build. Older archived APKs are retained for reference. Use the current source when investigating an issue.

@@ -10,7 +10,13 @@ mkdir -p out/classes out/gen
 find out/classes out/gen -type f \( -name '*.class' -o -name 'R.java' \) -delete
 "$B/aapt2" compile --dir res -o out/resources.zip
 "$B/aapt2" link --rename-manifest-package in.aurawear.preview -I "$J" --manifest AndroidManifest.xml --java out/gen out/resources.zip -o out/raw.apk
-java -m jdk.compiler/com.sun.tools.javac.Main -source 11 -target 11 -classpath "$J" -d out/classes *.java out/gen/in/aurawear/lab/R.java
+# Core never compiles the phone notification listener or forwarding queue.
+sources=()
+for src in *.java; do
+ case "$src" in Relay.java|AlertQueue.java|AlertStore.java) continue;; esac
+ sources+=("$src")
+done
+java -m jdk.compiler/com.sun.tools.javac.Main -source 11 -target 11 -classpath "$J" -d out/classes "${sources[@]}" out/gen/in/aurawear/lab/R.java
 "$B/d8" --min-api 31 --lib "$J" --output out out/classes/in/aurawear/lab/*.class
 zip -qj out/raw.apk out/classes.dex
 "$B/zipalign" -f 4 out/raw.apk out/aligned.apk

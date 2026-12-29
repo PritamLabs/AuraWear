@@ -8,7 +8,6 @@
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 <uses-permission android:name="android.permission.VIBRATE"/>
 <application android:label="Aura Wear" android:allowBackup="false" android:theme="@style/Aura" android:icon="@mipmap/aura">
-<service android:name=".Relay" android:label="Aura Wear alerts" android:exported="false" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"><intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter></service>
 <service android:name=".WatchLink" android:exported="false" android:foregroundServiceType="connectedDevice"/>
 <activity android:name=".Main" android:exported="true" android:screenOrientation="portrait">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>

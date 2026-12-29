@@ -1,8 +1,12 @@
 # Release checklist
 
+## Release series starting at 0.1.25
+
+The new signing certificate SHA-256 is `0e0626183455f10bc34eddafbdbb48c922022d9fee25c52787535b56a9818a11`. This build keeps in.aurawear.lab and excludes phone notification reading. It cannot update the old test installation in place. Uninstalling erases private data. Keep release credentials outside the repository and CI. The test certificate below applies only to archived builds.
+
 ## 0.1.25 update
 
-Run `bash build.sh update` with the original key configured locally. Only a matching single signer can produce the update. Verify the standalone APK with `cd out && sha256sum -c AuraWear-0.1.25.apk.sha256`. Do not install a source ZIP, CI archive, or HTML download page. Respect Play Protect warnings and submit incorrect detections to Google for review.
+Run `bash build.sh update` with the new release key configured locally. Only a matching single signer can produce the update. Verify the standalone APK with `cd out && sha256sum -c AuraWear-0.1.25.apk.sha256`. Do not install a source ZIP, CI archive, or HTML download page. Respect Play Protect warnings and submit incorrect detections to Google for review.
 
 ## Existing 0.1.24 test builds
 

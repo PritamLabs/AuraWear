@@ -11,7 +11,12 @@ mkdir -p out/classes out/gen
 find out/classes out/gen -type f \( -name '*.class' -o -name 'R.java' \) -delete
 "$B/aapt2" compile --dir res -o out/resources.zip
 "$B/aapt2" link -I "$J" --manifest AndroidManifest.xml --java out/gen out/resources.zip -o out/raw.apk
-java -m jdk.compiler/com.sun.tools.javac.Main -source 11 -target 11 -classpath "$J" -d out/classes *.java out/gen/in/aurawear/lab/R.java
+sources=()
+for src in *.java; do
+ case "$src" in Relay.java|AlertQueue.java|AlertStore.java) continue;; esac
+ sources+=("$src")
+done
+java -m jdk.compiler/com.sun.tools.javac.Main -source 11 -target 11 -classpath "$J" -d out/classes "${sources[@]}" out/gen/in/aurawear/lab/R.java
 "$B/d8" --min-api 31 --lib "$J" --output out out/classes/in/aurawear/lab/*.class
 zip -qj out/raw.apk out/classes.dex
 "$B/zipalign" -f 4 out/raw.apk out/aligned.apk
@@ -27,7 +32,7 @@ case "${1:-test}" in
   export AURA_STORE_PASS=android
   ;;
  update)
-  : "${AURA_KEYSTORE:?Original keystore required}"
+  : "${AURA_KEYSTORE:?Release keystore required}"
   : "${AURA_STORE_PASS:?Supply password privately}"
   export AURA_STORE_PASS
   ;;
@@ -43,9 +48,9 @@ unzip -tq "$apk"
 "$B/aapt2" dump badging "$apk" > "$tmp/package"
 grep -F "package: name='in.aurawear.lab' versionCode='30' versionName='0.1.25'" "$tmp/package"
 if [ "${1:-test}" = update ]; then
- expected=8ebd96e6075e051db3368db5d29e80cba25f3c54bb7fe1d927d9fd8a8850388e
+ expected=0e0626183455f10bc34eddafbdbb48c922022d9fee25c52787535b56a9818a11
  if ! grep -Fxq "Signer #1 certificate SHA-256 digest: $expected" "$tmp/cert" || ! grep -Fxq 'Number of signers: 1' "$tmp/cert"; then
-  echo "Signer mismatch with original 0.1.24. No update created." >&2
+  echo "Signer mismatch with the 0.1.25 release identity. No update created." >&2
   exit 1
  fi
  mv "$apk" "$update"

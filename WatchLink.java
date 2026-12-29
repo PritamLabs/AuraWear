@@ -47,8 +47,6 @@ public final class WatchLink extends Service {
    }
   });
  }
- AlertStore choices;
- final AlertQueue alerts=new AlertQueue();
  byte[] frame;
  int seq=2,offset;
  BluetoothGattCharacteristic alertTx;
@@ -56,25 +54,7 @@ public final class WatchLink extends Service {
  void alertNote(String text){alertStatus=text;if(screen!=null)screen.refreshAlerts();}
  void endAlert(String text){frame=null;alertTx=null;alertNote(text);}
  boolean compatible(){return tg!=null&&tg.pair==1&&tg.model==564&&tg.protocol==801&&tg.ready&&gatt!=null;}
- final Runnable drainTask=this::drainAlerts;
- void drainAlerts(){
-  h.removeCallbacks(drainTask);
-  if(current!=this||!Relay.bound||alerts.pending.isEmpty()||!compatible())return;
-  if(frame!=null||tg.active||busy){h.postDelayed(drainTask,500);return;}
-  long now=SystemClock.elapsedRealtime();
-  String pkg=alerts.poll(now);
-  if(pkg==null)return;
-  String label=pkg;
-  try{
-   android.content.pm.PackageManager pm=getPackageManager();
-   label=pm.getApplicationLabel(pm.getApplicationInfo(pkg,0)).toString();
-  }catch(Exception ignored){
-   for(int i=0;i<Alerts.packages.length;i++)if(Alerts.packages[i].equals(pkg))label=Alerts.labels[i];
-  }
-  if(sendAlert(label))alerts.mark(pkg,now);
-  if(!alerts.pending.isEmpty())h.postDelayed(drainTask,500);
- }
- boolean sendAlert(String app){
+ boolean sendTestAlert(){
   if(!compatible()||tg.active||busy||frame!=null)return false;
   try{
    if(watch.getBondState()!=BluetoothDevice.BOND_BONDED)return false;
@@ -82,8 +62,8 @@ public final class WatchLink extends Service {
    if(alertTx==null||(alertTx.getProperties()&4)==0){alertNote("Alert channel unavailable");return false;}
   }catch(RuntimeException e){alertNote("Check Bluetooth access");return false;}
   seq=seq%65534+1;offset=0;
-  byte[] currentFrame=frame=Alerts.encode(seq,app);
-  alertNote("Sending "+(app==null?"test":"app alert")+"…");
+  byte[] currentFrame=frame=Alerts.encode(seq,null);
+  alertNote("Sending test…");
   h.postDelayed(()->{if(frame==currentFrame)endAlert(offset==frame.length?"No watch reply • check display":"Transfer timed out");},5000);
   part();return frame!=null;
  }
@@ -130,7 +110,6 @@ public final class WatchLink extends Service {
   try{
    setupFailures=0;requireBond=i.getBooleanExtra("automatic",false);
    remembered=watch.getAddress().equals(getSharedPreferences("link",0).getString("device",""));
-   choices=new AlertStore(this,watch.getAddress());choices.load(alerts);
    automation=new Automation();
    syncPrefs=getSharedPreferences("automation."+watch.getAddress(),0);
    applySchedule();
@@ -195,7 +174,6 @@ public final class WatchLink extends Service {
   }catch(RuntimeException e){finishLink("Check Nearby devices and Bluetooth");}
  }
  void release(){
-  alerts.pending.clear();
   frame=null;alertTx=null;alertStatus="Send a test first. Check the watch display.";
   if(tg!=null){tg.cancel();tg=null;}
   clearFinder();

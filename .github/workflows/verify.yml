@@ -23,6 +23,21 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
       - name: Build and verify with a disposable test key
         run: bash build.sh
+      - name: Inspect compiled permissions and aligned build
+        run: |
+          set -eu
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump xmltree --file AndroidManifest.xml out/aligned.apk > out/tree.txt
+          if grep -Ei 'NotificationListenerService|BIND_NOTIFICATION_LISTENER_SERVICE|READ_SMS|RECEIVE_SMS|android.permission.INTERNET' out/tree.txt; then exit 1; fi
+          unzip -p out/aligned.apk classes.dex > out/compiled.dex
+          if grep -aE 'Landroid/service/notification/|Lin/aurawear/lab/(Relay|AlertQueue|AlertStore);' out/compiled.dex; then exit 1; fi
+          sha256sum out/aligned.apk
+      - name: Stage unsigned package for offline signing
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: unsigned
+          path: out/aligned.apk
+          retention-days: 1
+          if-no-files-found: error
       - name: Check the published test certificate
         run: |
           set -eo pipefail
@@ -125,3 +140,21 @@ jobs:
           adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
           grep -o 'text="[^"]*"' "$RUNNER_TEMP/view.xml"
           grep -q 'All readings' "$RUNNER_TEMP/view.xml"
+
+  tooling:
+    if: github.ref == 'refs/heads/integrate-0.1.25'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Obtain Ubuntu packages for local offline APK checks
+        run: |
+          sudo apt-get update -qq
+          apt-get download apksigner libapksig-java
+          sha256sum *.deb
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: offline-tools
+          path: '*.deb'
+          retention-days: 1
+          if-no-files-found: error

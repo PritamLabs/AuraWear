@@ -2,7 +2,7 @@
 
 [![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.25
 
-Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and choose which apps can send alerts to your wrist. PritamLabs develops Aura Wear independently of the manufacturer.
+Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and send a fixed test alert. PritamLabs develops Aura Wear independently of the manufacturer.
 
 **[Archived 0.1.24 test APK](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk)** · [Checksums](docs/APK-SHA256SUMS) · [Verify the signature](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
 
@@ -10,9 +10,9 @@ Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetoo
 
 ## 0.1.25 source update
 
-The original Aura Wear package now includes Auto steps & stress, full sync scheduling, battery refresh, reconnect handling and daily, weekly and monthly trends. Enable tracking in Fitness after connecting. Steps and saved stress are checked about every 20 seconds and 1 minute while open, or 2 and 5 minutes in the background. Android scheduling and watch availability affect timing. Device verification is pending. Original app-name alerts remain optional.
+The original Aura Wear package now includes Auto steps & stress, full sync scheduling, battery refresh, reconnect handling and daily, weekly and monthly trends. Enable tracking in Fitness after connecting. Steps and saved stress are checked about every 20 seconds and 1 minute while open, or 2 and 5 minutes in the background. Android scheduling and watch availability affect timing. Device verification is pending. This build excludes phone notification access.
 
-No signed 0.1.25 update is published. Keep the original installation and its storage. Preview app histories are separate. Screens below show 0.1.24.
+The 0.1.25 series starts with a new signing identity and cannot update archived 0.1.24 in place. Keep the original installation and its storage. Preview app histories are separate. Screens below show 0.1.24.
 
 ## Compare saved records
 
@@ -33,7 +33,7 @@ Captured on an Android 14 emulator without a paired watch. [Settings](docs/scree
 | --- | --- |
 | Watch | Check battery and connection status, locate the watch and inspect calling setup. |
 | Fitness | Sync stored readings and browse per-watch history. Sleep duration has a separate read command. |
-| Alerts | Choose apps for name-only alerts. Android notification access is optional. |
+| Alerts | Send a fixed test alert. |
 | Settings | Adjust supported watch controls after pairing. |
 | Lab | Find your watch, confirm its identity and diagnose the Bluetooth connection. |
 
@@ -66,13 +66,13 @@ bash test.sh
 
 This runs the local tests, compiles Java and resources, packages the APK and verifies its signature. No Gradle or vendor APK is needed. The local test output is out/emulator-only.apk. Never distribute it. To build without running tests, use bash build.sh.
 
-**Signing matters.** Fresh builds generate a new local test key. A different signing certificate cannot update the installed test app. Run `bash build.sh update` to produce `out/AuraWear-0.1.25.apk` and its checksum. A certificate mismatch stops the build. Use a protected copy of the original PKCS12 with AURA_KEYSTORE and AURA_STORE_PASS in your local environment for compatible updates. Do not commit the key or password. Check the installed-build signer fingerprint against docs/continuity.md before distributing. This test identity is unsuitable for a public production release.
+**Signing matters.** Fresh builds generate a new local test key. A different signing certificate cannot update the installed test app. Run `bash build.sh update` to produce `out/AuraWear-0.1.25.apk` and its checksum. A certificate mismatch stops the build. Use a protected copy of the 0.1.25 release PKCS12 with AURA_KEYSTORE and AURA_STORE_PASS in your local environment for compatible updates. Do not commit the key or password. Check the installed-build signer fingerprint against docs/continuity.md before distributing. The old test certificate is archived for reference.
 
 ## Project map
 
 - Main, Face, GlassPager and Swipe implement the interface. AudioPanel monitors Android call profiles.
 - WatchLink owns the foreground connection, retries and notification delivery. TgSession serializes requests. Health and Metric parse and format readings. HealthLog stores successful snapshots.
-- WatchSettings contains the user-confirmed controls. Relay and AlertStore implement opt-in app-name forwarding.
+- WatchSettings contains the user-confirmed controls. Relay and AlertStore are historical sources excluded from the current APK.
 - tests contains Java fixtures, simulated GATT tests and a SQLite reopen test. See [continuity notes](docs/continuity.md) and [historical notes](docs/earlier-notes.md).
 
 ## Known limits

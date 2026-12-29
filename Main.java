@@ -440,52 +440,24 @@ public class Main extends Activity {
   control.setTextSize(16);control.setPadding(dp(4),0,dp(4),0);
   return control;
  }
- Switch allApps;
- Switch[] apps=new Switch[Alerts.labels.length];
  void alertPanel(){
   LinearLayout box=section(dusk);
   txt(box,"Watch alerts",22,-1);
   alertText=txt(box,"Connect watch to test",15,accent);
   testWatch=button(box,"Send test to watch",()->{
    WatchLink w=WatchLink.current;
-   if(w==null||!w.sendAlert(null))Toast.makeText(this,"Wait for watch setup or finish other tests",Toast.LENGTH_SHORT).show();
+   if(w==null||!w.sendTestAlert())Toast.makeText(this,"Wait for watch setup or finish other tests",Toast.LENGTH_SHORT).show();
   });
-  txt(box,"Android grants broad access. Aura sends only app names and skips ongoing alerts and group summaries. Choices are saved per watch.",14,gray);
-  button(box,"Notification access settings",()->{
-   try{startActivity(new android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
-   catch(RuntimeException ex){alertText.setText("Open Notification access in phone settings");}
-  });
-  LinearLayout choices=section(iris);txt(choices,"Choose apps",21,-1);
-  allApps=toggle();allApps.setText("All apps");allApps.setTextColor(accent);allApps.setTextSize(19);
-  allApps.setSaveEnabled(false);choices.addView(allApps,-1,dp(54));
-  allApps.setOnClickListener(v->{
-   WatchLink w=WatchLink.current;
-   if(w!=null){w.alerts.all=allApps.isChecked();w.alerts.pending.clear();w.choices.save(w.alerts);}
-   refreshAlerts();
-  });
-  txt(choices,"Includes newly installed apps. Turn off to use the individual choices below.",14,gray);
-  for(int i=0;i<apps.length;i++){
-   int index=i;Switch check=apps[i]=toggle();check.setText(Alerts.labels[i]);check.setTextColor(-1);
-   check.setSaveEnabled(false);choices.addView(check,-1,dp(54));
-   check.setOnClickListener(v->{WatchLink w=WatchLink.current;if(w!=null){w.alerts.picks[index]=check.isChecked();w.choices.save(w.alerts);}refreshAlerts();});
-  }
+  txt(box,"Send a fixed test alert to your paired watch. Aura Wear does not read or forward phone notifications.",14,gray);
   refreshAlerts();
  }
  void refreshAlerts(){
   refreshHealth();
-  if(alertText==null)return;
+  if(alertText==null||testWatch==null)return;
   WatchLink w=WatchLink.current;
   boolean ready=w!=null&&w.compatible();
-  AlertQueue shown=w==null?new AlertQueue():w.alerts;
-  if(w==null)new AlertStore(this,null).load(shown);
-  alertText.setText((Relay.bound?"Access active":"Access off • test works without permission")+"\n"+(ready?w.alertStatus:w==null?"Disconnected • last saved choices shown":"Waiting for paired Optimus 2 Pro"));
-  boolean all=shown.all;
-  allApps.setChecked(all);allApps.setEnabled(w!=null&&(all||(ready&&Relay.bound)));
+  alertText.setText(ready?w.alertStatus:"Connect your Optimus 2 Pro to send a test");
   testWatch.setEnabled(ready&&!w.tg.active&&w.frame==null);
-  for(int i=0;i<apps.length;i++){
-   boolean enabled=shown.picks[i];apps[i].setChecked(all||enabled);
-   apps[i].setEnabled(w!=null&&!all&&(enabled||(ready&&Relay.bound)));
-  }
  }
  TextView tgText;
  Button syncTg,bindTg,callTg;
@@ -844,7 +816,7 @@ public class Main extends Activity {
   txt(box,"Clock, games & weather",16,accent);
   txt(box,"Open these from the watch menu. Weather updates from Aura are unavailable.",14,gray);
   button(box,"Phone & calling",()->select(0));
-  button(box,"Notification preferences",()->select(2));
+  button(box,"Test watch alert",()->select(2));
  }
  LinearLayout section(int color){
   LinearLayout box=new LinearLayout(this);box.setOrientation(1);

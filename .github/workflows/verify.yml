@@ -79,6 +79,7 @@ jobs:
           sleep 3
           before=$(adb shell pm list packages -U in.aurawear.lab)
           test -n "$before"
+          adb shell am force-stop in.aurawear.lab
           adb install -r out/emulator-only.apk
           test "$before" = "$(adb shell pm list packages -U in.aurawear.lab)"
           adb shell dumpsys package in.aurawear.lab | grep 'versionCode=30 '
@@ -97,12 +98,18 @@ jobs:
       - name: Open trends without inserting sample measurements
         run: |
           set -eu
-          for item in Fitness "Health trends"; do
+          for attempt in 1 2 3; do
             adb shell uiautomator dump /sdcard/view.xml
             adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
-            python3 tests/tap.py "$RUNNER_TEMP/view.xml" "$item"
-            sleep 1
+            python3 tests/tap.py "$RUNNER_TEMP/view.xml" Fitness
+            sleep 2
+            adb shell uiautomator dump /sdcard/view.xml
+            adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
+            if grep -q 'Health trends' "$RUNNER_TEMP/view.xml"; then break; fi
+            grep -o 'text="[^"]*"' "$RUNNER_TEMP/view.xml" | head -40
           done
+          python3 tests/tap.py "$RUNNER_TEMP/view.xml" 'Health trends'
+          sleep 2
           adb shell uiautomator dump /sdcard/view.xml
           adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
           grep -q "records yet" "$RUNNER_TEMP/view.xml"

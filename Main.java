@@ -356,7 +356,7 @@ public class Main extends Activity {
  void healthPanel(){
   LinearLayout box=section(0xff253222);
   metric(box,0);
-  txt(box,"Saved readings stay visible during sync. Check the watch date.",14,gray);
+  txt(box,"Last saved values stay visible while syncing.",13,gray);
   syncMessage=statusLine(box,syncRing=new MotionRing(this),"Connect your watch first",0xffccef98);
   syncHealth=button(box,"Sync health",()->{
    TgSession s=session();if(s!=null&&s.available())s.sync();
@@ -390,7 +390,7 @@ public class Main extends Activity {
   goalBar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
   goalBar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffccef98));
   box.addView(goalBar,-1,dp(12));
-  txt(box,"Calories and distance use unconfirmed watch units.",13,gray);
+
   LinearLayout pair=new LinearLayout(this);
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);
   sheets[group].addView(pair,lp);
@@ -402,18 +402,18 @@ public class Main extends Activity {
   LinearLayout snapshot=actions(oxygen);
   controls.add(button(snapshot,"Read saved pulse",()->{TgSession s=session();if(s!=null)s.one(1);}));
   controls.add(button(snapshot,"Read saved SpO₂",()->{TgSession s=session();if(s!=null)s.one(2);}));split(snapshot);
-  txt(oxygen,"Measure on the watch first. Aura reads saved values and checks history once if the request times out.",14,gray);
+  txt(oxygen,"Measure on the watch first. Check the date on each card.",13,gray);
   LinearLayout stress=section(0xff36291f);
   metric(stress,4);
-  controls.add(button(stress,"Read saved stress",()->{TgSession s=session();if(s!=null)s.one(4);}));
-  controls.add(button(stress,"Check stress history",()->{TgSession s=session();if(s!=null)s.stressHistory();}));
+  LinearLayout stressActions=actions(stress);
+  controls.add(button(stressActions,"Read saved stress",()->{TgSession s=session();if(s!=null)s.one(4);}));
+  controls.add(button(stressActions,"Check stress history",()->{TgSession s=session();if(s!=null)s.stressHistory();}));split(stressActions);
   txt(stress,"Measure on the watch first. Use history if the watch returns no current score.",14,gray);
-  button(stress,"Blood pressure · manual log",()->PressureNotes.open(this));
+
   LinearLayout sleep=section(plum);
   metric(sleep,3);
   controls.add(button(sleep,"Read sleep duration",()->{TgSession s=session();if(s!=null)s.one(3);}));
   LinearLayout smart=section(plum);
-  sheets[group].removeView(smart);sheets[group].addView(smart,1);
   txt(smart,"Smart automation",21,paper);
   quickReads=toggle();quickReads.setText("Auto steps & stress");quickReads.setSaveEnabled(false);
   smart.addView(quickReads,-1,-2);
@@ -451,6 +451,7 @@ public class Main extends Activity {
   LinearLayout sports=section(grape);
   txt(sports,"Sports & wellbeing",21,-1);
   txt(sports,"Start Sports or Multisport on your watch. Breathing is watch-only. Aura does not import those records yet.",15,gray);
+  button(sports,"Blood pressure · manual log",()->PressureNotes.open(this));
   button(sports,"Monitoring settings",()->select(3));
   group=0;
   LinearLayout locate=section(dusk);
@@ -896,10 +897,18 @@ public class Main extends Activity {
  }
  void settingsPanel(){
   LinearLayout box=section(plum);
-  txt(box,"Style & clock",21,paper);
+  txt(box,"Watch faces",21,paper);
+  LinearLayout samples=horizontal(box);
+  for(int i=0;i<3;i++){
+   ImageView art=new ImageView(this);art.setImageBitmap(FaceStore.draw(512L*i+i,250,true));
+   art.setContentDescription("Browse watch faces • "+FaceStore.names[i]);
+   art.setOnClickListener(v->new FaceStore(this).open());
+   samples.addView(art,new LinearLayout.LayoutParams(0,dp(92),1));
+  }
   LinearLayout design=actions(box);
   button(design,"Watch face studio",studio::open);
   button(design,"Face store",()->new FaceStore(this).open());split(design);
+  box=section(dusk);txt(box,"Style & clock",20,paper);
   button(box,"Watch date & time",this::confirmClock);
   button(box,"Preview animation",()->{
    MotionRing demo=new MotionRing(this);

@@ -23,7 +23,8 @@ final class QrSetup {
   if(a.launching||a.checking!=null||a.scan!=null||scanning||WatchLink.current!=null&&WatchLink.current.busy){
    note("Finish the current watch task first");return;
   }
-  if(!a.allowed()||a.adapter==null||!a.adapter.isEnabled()){pending=true;a.requestPower(false);return;}
+  if(a.adapter==null){note("Bluetooth unavailable");return;}
+  if(!a.allowed()||!a.adapter.isEnabled()){pending=true;a.requestPower(false);return;}
   pending=false;
   new AlertDialog.Builder(a).setTitle("Set up from QR")
    .setMessage("Use the code shown on your watch. Aura reads it on this phone and looks for a matching nearby watch. No links open.")
@@ -43,7 +44,7 @@ final class QrSetup {
   },"Aura-QR").start();
  }
  void read(String raw){
-  if(a.isDestroyed()||a.isFinishing()||WatchLink.screen!=a)return;
+  if(a.isDestroyed()||a.isFinishing()||WatchLink.screen!=a||!a.foreground)return;
   if(raw==null){note("No readable QR. Try a closer, sharper image.");return;}
   WatchCode code=WatchCode.parse(raw);
   if(!a.allowed()||a.adapter==null||!a.adapter.isEnabled()){note("Enable Bluetooth and scan again");return;}

@@ -23,6 +23,11 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
       - name: Build and verify with a disposable test key
         run: bash build.sh
+      - name: Decode a synthetic watch QR frame locally
+        run: |
+          cp tests/QrRoundTrip.java.fixture out/QrRoundTrip.java
+          javac -d out/qr -cp out/zxing-3.5.3.jar out/QrRoundTrip.java WatchCode.java Fastrack.java
+          java -ea -cp out/qr:out/zxing-3.5.3.jar in.aurawear.lab.QrRoundTrip
       - name: Inspect compiled permissions and aligned build
         run: |
           set -eu
@@ -208,7 +213,6 @@ jobs:
           adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
           python3 tests/tap.py "$RUNNER_TEMP/view.xml" Fitness
           sleep 2
-          adb shell input swipe 360 1040 360 550 650
           sleep 1
           adb shell uiautomator dump /sdcard/view.xml
           adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"

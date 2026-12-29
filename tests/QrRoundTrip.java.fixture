@@ -1,0 +1,16 @@
+package in.aurawear.lab;
+import com.google.zxing.*;
+import com.google.zxing.common.*;
+import com.google.zxing.qrcode.*;
+public class QrRoundTrip {
+ public static void main(String[] args)throws Exception {
+  String input="https://example.invalid/setup?mac=12%3A34%3A56%3A78%3AAB%3ACD";
+  BitMatrix code=new QRCodeWriter().encode(input,BarcodeFormat.QR_CODE,480,480);
+  byte[] frame=new byte[480*480];
+  for(int y=0;y<480;y++)for(int x=0;x<480;x++)frame[y*480+x]=(byte)(code.get(x,y)?0:255);
+  LuminanceSource src=new PlanarYUVLuminanceSource(frame,480,480,0,0,480,480,false);
+  String value=new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(src))).getText();
+  assert WatchCode.parse(value).matches("12:34:56:78:AB:CD","FT_A9504_ABCD");
+  System.out.println("QR frame, decoder and watch matching passed");
+ }
+}

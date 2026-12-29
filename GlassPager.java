@@ -32,20 +32,21 @@ final class GlassPager extends FrameLayout {
     float step=(getWidth()-2*host.dp(5))/(float)screens.length;
     float x=host.dp(5)+step*position;
     float stretch=host.dp(4)*(float)Math.abs(Math.sin(position*Math.PI));
-    bounds.set(x-stretch,host.dp(5),x+step+stretch,getHeight()-host.dp(5));
+    float inset=Math.max(host.dp(3),(step-host.dp(60))/2);
+    bounds.set(x+inset-stretch,host.dp(6),x+step-inset+stretch,host.dp(40));
     c.drawRoundRect(bounds,host.dp(28),host.dp(28),lens);
     c.drawRoundRect(bounds,host.dp(28),host.dp(28),rim);
     super.dispatchDraw(c);
    }
   };
   dock.setPadding(a.dp(5),a.dp(5),a.dp(5),a.dp(5));
-  dock.setBackground(a.panel(0xd22c3049,0xe0121422,0x55eef2ff,36));
+  dock.setBackground(a.panel(0xd4373044,0xe51f1b26,0x35f6edff,36));
   dock.setClickable(true);
   LayoutParams lp=new LayoutParams(-1,a.dp(68),Gravity.BOTTOM);
   lp.setMargins(a.dp(13),0,a.dp(13),a.dp(12));addView(dock,lp);
-  lens.setShader(new LinearGradient(0,0,0,a.dp(65),0x90a098ff,0x505563cc,Shader.TileMode.CLAMP));
+  lens.setShader(new LinearGradient(0,0,0,a.dp(65),0xed805bb0,0xc2452d6a,Shader.TileMode.CLAMP));
   rim.setStyle(Paint.Style.STROKE);rim.setStrokeWidth(a.dp(1));
-  rim.setShader(new LinearGradient(0,0,0,a.dp(65),0xb0ffffff,0x3359c7ff,Shader.TileMode.CLAMP));
+  rim.setShader(new LinearGradient(0,0,0,a.dp(65),0x50ffffff,0x12d6b5ff,Shader.TileMode.CLAMP));
   frost.setRenderEffect(RenderEffect.createBlurEffect(a.dp(12),a.dp(12),Shader.TileMode.CLAMP));
  }
  @Override protected void onLayout(boolean changed,int l,int t,int r,int b){

@@ -217,7 +217,7 @@ public class Main extends Activity {
   logSummary=txt(box,"",14,gray);
   historyToggle=button(box,"View saved readings",()->{
    boolean opening=logBody.getVisibility()!=View.VISIBLE;
-   logBody.setVisibility(opening?View.GONE:View.VISIBLE);
+   logBody.setVisibility(opening?View.VISIBLE:View.GONE);
    historyToggle.setText(opening?"Hide saved readings":"View saved readings");
    if(opening){
     pages.clear();logRevision=-1;refreshHealth();

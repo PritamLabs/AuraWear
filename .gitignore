@@ -1,0 +1,17 @@
+out/
+*.apk
+*.aab
+*.jks
+*.p12
+*.keystore
+*.pem
+*.key
+*.db*
+*.sqlite*
+*.idsig
+*.aar
+*.dex
+.env*
+local.properties
+__pycache__/
+.DS_Store

@@ -19,20 +19,21 @@ public class Main extends Activity {
  TextView finderText;
  Button learn;
  Finder learning;
- final PhoneTone preview=new PhoneTone();
+ final PhoneTone preview=new PhoneTone(this);
  void finderPanel(){
   LinearLayout box=section(0xff163135);
   txt(box,"Find Phone",22,-1);
   finderText=txt(box,"Connect BLE first. Keep this screen open during setup.",15,mint);
-  txt(box,"Uses phone alarm volume. Keep the phone away from your ear. Setup compares two watch taps with idle periods.",14,gray);
+  txt(box,"Uses alarm volume. If muted, Aura tries vibration. Keep the phone away from your ear.",14,gray);
   button(box,"Test phone sound • 2 s",()->{
-   int level=getSystemService(android.media.AudioManager.class).getStreamVolume(android.media.AudioManager.STREAM_ALARM);
-   Toast.makeText(this,level==0?"Alarm volume is zero":preview.play(2)?"Test started • alarm level "+level:"Sound unavailable",Toast.LENGTH_LONG).show();
+   preview.play(2);
+   Toast.makeText(this,preview.result,Toast.LENGTH_LONG).show();
   });
+  button(box,"Alarm volume settings",()->startActivity(new android.content.Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)));
   learn=button(box,"Learn Find Phone",()->{
    WatchLink w=WatchLink.current;
-   if(link==null||w==null||stats==null||checking!=null||trial!=null){finderText.setText("Connect BLE and finish any other test first.");return;}
-   if(w.tg!=null&&w.tg.find){w.tg.find=false;w.clearFinder();showTg();finderReady();return;}
+   if(link==null||w==null||w.frame!=null||stats==null||checking!=null||trial!=null){finderText.setText("Connect BLE and finish any other test first.");return;}
+   if(w.tg!=null&&w.tg.pair==1){w.finderOff=w.tg.find;w.tg.find=!w.finderOff;w.clearFinder();showTg();return;}
    if(w.findKey!=null){w.clearFinder();finderText.setText("Watch alert off");learn.setText("Learn Find Phone");return;}
    learning=new Finder();learn.setEnabled(false);finderText.setText("Preparing notifications…");subscribe();
   });
@@ -63,6 +64,51 @@ public class Main extends Activity {
   learning=null;began=-1;trial=null;w.busy=false;listen.setVisibility(View.VISIBLE);
   getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
  }
+ TextView alertText;
+ Button testWatch;
+ CheckBox allApps;
+ CheckBox[] apps=new CheckBox[Alerts.labels.length];
+ void alertPanel(){
+  LinearLayout box=section(0xff19213a);
+  txt(box,"Watch alerts • beta",22,-1);
+  alertText=txt(box,"Connect watch to test",15,mint);
+  testWatch=button(box,"Send test to watch",()->{
+   WatchLink w=WatchLink.current;
+   if(w==null||!w.sendAlert(null))Toast.makeText(this,"Wait for watch setup or finish other tests",Toast.LENGTH_SHORT).show();
+  });
+  txt(box,"Optional • Android grants broad notification access. Only app names go to your watch. No message text. Ongoing alerts and group summaries are skipped. Manual disconnect clears selections.",14,gray);
+  button(box,"Notification access settings",()->{
+   try{startActivity(new android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
+   catch(RuntimeException ex){alertText.setText("Open Notification access in phone settings");}
+  });
+  allApps=new CheckBox(this);allApps.setText("All apps");allApps.setTextColor(mint);allApps.setTextSize(19);
+  allApps.setSaveEnabled(false);box.addView(allApps,-1,dp(54));
+  allApps.setOnClickListener(v->{
+   WatchLink w=WatchLink.current;
+   if(w!=null){w.alerts.all=allApps.isChecked();w.alerts.pending.clear();}
+   refreshAlerts();
+  });
+  txt(box,"Includes newly installed apps. Turn off to use the individual choices below.",14,gray);
+  for(int i=0;i<apps.length;i++){
+   int index=i;CheckBox check=apps[i]=new CheckBox(this);check.setText(Alerts.labels[i]);check.setTextColor(-1);
+   check.setSaveEnabled(false);box.addView(check,-1,dp(46));
+   check.setOnClickListener(v->{WatchLink w=WatchLink.current;if(w!=null)w.alerts.picks[index]=check.isChecked();refreshAlerts();});
+  }
+  refreshAlerts();
+ }
+ void refreshAlerts(){
+  if(alertText==null)return;
+  WatchLink w=WatchLink.current;
+  boolean ready=w!=null&&w.compatible();
+  alertText.setText((Relay.bound?"Access active":"Access off • test works without permission")+"\n"+(ready?w.alertStatus:"Waiting for paired Optimus 2 Pro"));
+  boolean all=w!=null&&w.alerts.all;
+  allApps.setChecked(all);allApps.setEnabled(all||(ready&&Relay.bound));
+  testWatch.setEnabled(ready&&!w.tg.active&&w.frame==null);
+  for(int i=0;i<apps.length;i++){
+   boolean enabled=w!=null&&w.alerts.picks[i];apps[i].setChecked(all||enabled);
+   apps[i].setEnabled(!all&&(enabled||(ready&&Relay.bound)));
+  }
+ }
  TextView tgText;
  Button syncTg,bindTg,callTg;
  TgSession session(){WatchLink w=WatchLink.current;return w!=null&&w.gatt==link?w.tg:null;}
@@ -72,7 +118,7 @@ public class Main extends Activity {
   tgText=txt(box,"Connect your paired watch below, then read its status.",16,mint);
   syncTg=button(box,"Read watch battery & status",()->{
    WatchLink w=WatchLink.current;
-   if(link==null||stats==null||w==null||w.gatt!=link||checking!=null||trial!=null){
+   if(link==null||stats==null||w==null||w.frame!=null||w.gatt!=link||checking!=null||trial!=null){
     Toast.makeText(this,"Connect BLE and finish other tests first",Toast.LENGTH_SHORT).show();return;
    }
    if(w.tg!=null){
@@ -110,17 +156,20 @@ public class Main extends Activity {
   });
  }
  void showTg(){
+  refreshAlerts();
   TgSession s=session();
   boolean running=s!=null&&s.active;
-  if(s!=null)tgText.setText(s.summary());
-  else tgText.setText(link==null?"Connect your paired watch below.":"BLE ready • read status to start TouchGUI setup.");
+  if(s!=null)tgText.setText(s.summary()+(s.owner.restore?"\nAuto-reconnect on • until disconnected":""));
+  else tgText.setText(link==null?(WatchLink.current==null?"Connect your paired watch below.":WatchLink.current.message):"BLE ready • checking paired watch…");
   syncTg.setEnabled(!running&&(s==null||!s.blocked));
   bindTg.setVisibility(s!=null&&s.canBind&&!running?View.VISIBLE:View.GONE);
   callTg.setVisibility(s!=null&&s.address!=null&&!running?View.VISIBLE:View.GONE);
   listen.setEnabled(!running);
   learn.setEnabled(!running);
-  if(s!=null&&s.find){
-   finderText.setText("TouchGUI listener ready • try Find Phone on the watch.");
+  if(s!=null&&s.pair==1&&!s.find){
+   finderText.setText("Find Phone off");learn.setText("Enable Find Phone");
+  }else if(s!=null&&s.find){
+   finderText.setText(getSystemService(android.media.AudioManager.class).getStreamVolume(4)==0?"Alarm muted • vibration only. Raise alarm volume for sound.":"Ready • tap Find Phone on your watch.");
    learn.setText("Disable Find Phone");
   }
  }
@@ -181,9 +230,9 @@ public class Main extends Activity {
   super.onCreate(b);getWindow().setStatusBarColor(0xff090e18);
   ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(0xff090e18);
   page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(16),dp(18),dp(24));scroll.addView(page);setContentView(scroll);
-  txt(page,"A U R A    /    WEAR      •      0.1.11",13,mint);
+  txt(page,"A U R A    /    WEAR      •      0.1.13",13,mint);
   txt(page,"Watch diagnostics",29,-1);
-  tgPanel();finderPanel();
+  tgPanel();finderPanel();alertPanel();
   audio=new AudioPanel(this);
   LinearLayout card=section(0xff132834);
   txt(card,"Watch data • BLE",21,-1);
@@ -196,7 +245,7 @@ public class Main extends Activity {
   listen=button(card,"Start 40 s comparison",this::subscribe);
   listen.setVisibility(View.GONE);
   copy=button(card,"Copy BLE report",()->{
-   String text="Aura Wear 0.1.11\n"+tgText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
+   String text="Aura Wear 0.1.13\n"+tgText.getText()+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("BLE report",text));
    Toast.makeText(this,"Report copied",Toast.LENGTH_SHORT).show();
   });
@@ -389,7 +438,7 @@ public class Main extends Activity {
  BluetoothGattDescriptor pending;
  void subscribe(){
   BluetoothGatt g=link;
-  if(g==null||(session()!=null&&session().active))return;
+  if(g==null||WatchLink.current==null||WatchLink.current.frame!=null||(session()!=null&&session().active))return;
   pair.setVisibility(View.GONE);listen.setVisibility(View.GONE);
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   WatchLink.current.busy=true;trial=new Trial();

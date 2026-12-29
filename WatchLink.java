@@ -15,11 +15,11 @@ public final class WatchLink extends Service {
  BluetoothDevice watch;
  LinkStats stats;
  String label, message;
- int retries;
+ int retries; boolean restore, finderOff;
  long token;
  boolean busy;
  TgSession tg;
- final PhoneTone ring=new PhoneTone();
+ final PhoneTone ring=new PhoneTone(this);
  String findKey;
  long lastRing=-10000;
  void clearFinder(){findKey=null;ring.stop();lastRing=-10000;}
@@ -30,6 +30,10 @@ public final class WatchLink extends Service {
   byte[] frame=value==null?null:value.clone();
   h.post(()->{
    if(g!=gatt)return;
+   if(this.frame!=null&&id.equals("27F7")){
+    int result=Alerts.reply(frame,seq);
+    if(result>=0)endAlert("Watch replied • code "+result+" • check display");
+   }
    if(tg!=null)tg.incoming(id,frame);
    String event=(findKey!=null||(screen!=null&&screen.learning!=null))?Finder.signature(id,frame):null;
    if(screen!=null){
@@ -38,9 +42,60 @@ public final class WatchLink extends Service {
    }
    if(findKey!=null&&findKey.equals(event)&&t-lastRing>10000){
     lastRing=t;boolean sound=ring.play(8);
-    if(screen!=null)screen.finderText.setText(sound?"Watch signal matched • alert started":"Signal matched • audio unavailable");
+    if(screen!=null)screen.finderText.setText("Watch signal matched • "+ring.result);
    }
   });
+ }
+ final AlertQueue alerts=new AlertQueue();
+ byte[] frame;
+ int seq=2,offset;
+ BluetoothGattCharacteristic alertTx;
+ String alertStatus="Send a test first. Check the watch display.";
+ void alertNote(String text){alertStatus=text;if(screen!=null)screen.refreshAlerts();}
+ void endAlert(String text){frame=null;alertTx=null;alertNote(text);}
+ boolean compatible(){return tg!=null&&tg.pair==1&&tg.model==564&&tg.protocol==801&&tg.ready&&gatt!=null;}
+ final Runnable drainTask=this::drainAlerts;
+ void drainAlerts(){
+  h.removeCallbacks(drainTask);
+  if(current!=this||!Relay.bound||alerts.pending.isEmpty()||!compatible())return;
+  if(frame!=null||tg.active||busy){h.postDelayed(drainTask,500);return;}
+  long now=SystemClock.elapsedRealtime();
+  String pkg=alerts.poll(now);
+  if(pkg==null)return;
+  String label=pkg;
+  try{
+   android.content.pm.PackageManager pm=getPackageManager();
+   label=pm.getApplicationLabel(pm.getApplicationInfo(pkg,0)).toString();
+  }catch(Exception ignored){
+   for(int i=0;i<Alerts.packages.length;i++)if(Alerts.packages[i].equals(pkg))label=Alerts.labels[i];
+  }
+  if(sendAlert(label))alerts.mark(pkg,now);
+  if(!alerts.pending.isEmpty())h.postDelayed(drainTask,500);
+ }
+ boolean sendAlert(String app){
+  if(!compatible()||tg.active||busy||frame!=null)return false;
+  try{
+   if(watch.getBondState()!=BluetoothDevice.BOND_BONDED)return false;
+   alertTx=gatt.getService(TgSession.uuid(0x27f0)).getCharacteristic(TgSession.uuid(0x27f6));
+   if(alertTx==null||(alertTx.getProperties()&4)==0){alertNote("Alert channel unavailable");return false;}
+  }catch(RuntimeException e){alertNote("Check Bluetooth access");return false;}
+  seq=seq%65534+1;offset=0;
+  byte[] currentFrame=frame=Alerts.encode(seq,app);
+  alertNote("Sending "+(app==null?"test":"app alert")+"…");
+  h.postDelayed(()->{if(frame==currentFrame)endAlert(offset==frame.length?"No watch reply • check display":"Transfer timed out");},5000);
+  part();return frame!=null;
+ }
+ void part(){
+  if(frame==null)return;
+  if(offset==frame.length){alertNote("Sent • waiting for watch reply");return;}
+  byte[] packet=Alerts.chunk(frame,offset);
+  try{
+   boolean ok;
+   if(Build.VERSION.SDK_INT>=33)ok=gatt.writeCharacteristic(alertTx,packet,1)==0;
+   else{alertTx.setWriteType(1);ok=alertTx.setValue(packet)&&gatt.writeCharacteristic(alertTx);}
+   if(ok){offset+=packet.length-1;return;}
+  }catch(RuntimeException ignored){}
+  endAlert("Alert write unavailable");
  }
  static final String CHANNEL="aura_link";
  static final int FLAGS=PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT;
@@ -68,7 +123,7 @@ public final class WatchLink extends Service {
   }
   long requested=i.getLongExtra("token",-1);
   if(requested!=generation){if(current==null)stopSelf(id);return START_NOT_STICKY;}
-  release();token=requested;current=this;retries=0;
+  release();token=requested;current=this;retries=0;restore=finderOff=false;alerts.reset();
   watch=i.getParcelableExtra("device");label=i.getStringExtra("name");
   try{
    getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CHANNEL,"Watch connection",NotificationManager.IMPORTANCE_LOW));
@@ -84,6 +139,8 @@ public final class WatchLink extends Service {
  }
  void connect(){
   if(current!=this||token!=generation)return;
+  if(checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT)!=0){finishLink("Nearby devices access required");return;}
+  if(!getSystemService(BluetoothManager.class).getAdapter().isEnabled()){retry("Bluetooth off");return;}
   publish("Connecting to watch…");
   try{
    BluetoothGatt g=watch.connectGatt(getApplicationContext(),false,cb,BluetoothDevice.TRANSPORT_LE);
@@ -93,6 +150,8 @@ public final class WatchLink extends Service {
   }catch(RuntimeException e){finishLink("Check Nearby devices and Bluetooth");}
  }
  void release(){
+  alerts.pending.clear();
+  frame=null;alertTx=null;alertStatus="Send a test first. Check the watch display.";
   if(tg!=null){tg.cancel();tg=null;}
   clearFinder();
   h.removeCallbacksAndMessages(null);
@@ -101,9 +160,9 @@ public final class WatchLink extends Service {
  }
  void retry(String reason){
   release();
-  if(retries>=3){finishLink(reason+" • retries ended");return;}
-  int delay=3<<retries++;
-  publish(reason+" • retry "+retries+"/3 in "+delay+" s");
+  int delay=Retry.seconds(restore,retries);if(delay<0){finishLink(reason+" • retries ended");return;}
+  retries++;
+  publish(reason+" • retry "+retries+(restore?" in ":"/3 in ")+delay+" s");
   h.postDelayed(this::connect,delay*1000L);
  }
  void finishLink(String reason){
@@ -118,7 +177,7 @@ public final class WatchLink extends Service {
  final Runnable sample=new Runnable(){
   public void run(){
    if(gatt==null||stats==null)return;
-   if(!busy&&(tg==null||!tg.active))try{gatt.readRemoteRssi();}catch(RuntimeException ignored){}
+   if(frame==null&&!busy&&(tg==null||!tg.active))try{gatt.readRemoteRssi();}catch(RuntimeException ignored){}
    h.postDelayed(this,screen==null?15000:5000);
   }
  };
@@ -135,10 +194,21 @@ public final class WatchLink extends Service {
    if(g.getService(UUID.fromString("000027f0"+base))==null||g.getService(UUID.fromString("00002760"+base))==null){finishLink("Profile mismatch");return;}
    stats=new LinkStats(SystemClock.elapsedRealtime());
    publish("BLE connected • background active");
-   h.postDelayed(sample,1200);
+   h.postDelayed(sample,3000);
+   h.postDelayed(()->{if(gatt==g)retries=0;},30000);
+   h.postDelayed(()->{
+    try{if(gatt==g&&!busy&&tg==null&&watch.getBondState()==BluetoothDevice.BOND_BONDED&&Fastrack.matches(watch.getName())){
+     tg=new TgSession(WatchLink.this);tg.begin();
+    }}catch(SecurityException ex){finishLink("Nearby devices access required");}
+   },900);
   });}
   public void onReadRemoteRssi(BluetoothGatt g,int r,int c){h.post(()->{if(g==gatt&&stats!=null)stats.sample(SystemClock.elapsedRealtime(),r,c,screen==null);});}
   public void onDescriptorWrite(BluetoothGatt g,BluetoothGattDescriptor d,int c){h.post(()->{if(g==gatt&&tg!=null&&tg.pending==d){tg.descriptor(d,c);return;}if(g==gatt&&screen!=null&&screen.pending==d)screen.callback.onDescriptorWrite(g,d,c);});}
+  public void onCharacteristicWrite(BluetoothGatt g,BluetoothGattCharacteristic ch,int status){h.post(()->{
+   if(g!=gatt||frame==null||ch!=alertTx)return;
+   if(status!=0){endAlert("Watch write error "+status);return;}
+   byte[] sent=frame;h.postDelayed(()->{if(frame==sent)part();},70);
+  });}
   public void onCharacteristicChanged(BluetoothGatt g,BluetoothGattCharacteristic ch){incoming(g,ch,ch.getValue());}
   public void onCharacteristicChanged(BluetoothGatt g,BluetoothGattCharacteristic ch,byte[] v){incoming(g,ch,v);}
   public void onCharacteristicRead(BluetoothGatt g,BluetoothGattCharacteristic ch,int c){onCharacteristicRead(g,ch,ch.getValue(),c);}

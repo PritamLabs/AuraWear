@@ -101,7 +101,7 @@ final class TgSession {
    if(b[2]==1){owner.ring.stop();owner.lastRing=-10000;}
    else if(SystemClock.elapsedRealtime()-owner.lastRing>9000){
     owner.lastRing=SystemClock.elapsedRealtime();boolean played=owner.ring.play(8);
-    if(WatchLink.screen!=null)WatchLink.screen.finderText.setText(played?"Find Phone received • alert started":"Find Phone received • audio error");
+    if(WatchLink.screen!=null)WatchLink.screen.finderText.setText("Find Phone received • "+owner.ring.result);
    }
    return;
   }
@@ -114,7 +114,7 @@ final class TgSession {
     if(b.length>=16)protocol=(b[14]&255)|((b[15]&255)<<8);
     if(b.length>=17)bt=b[16]&255;
     canBind=pair==0&&!afterBind&&model>1&&model<65535&&b[5]==0;
-    if(pair==1){find=true;owner.clearFinder();}
+    if(pair==1){owner.restore=true;find=!owner.finderOff;owner.clearFinder();}
     later(Request.BATTERY);break;
    case BATTERY:
     level=TgFrames.battery(b);

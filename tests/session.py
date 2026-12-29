@@ -1,0 +1,75 @@
+"""Exercise the real session class against a small in-memory GATT fixture."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from subprocess import run
+root=Path(__file__).resolve().parent.parent
+files={
+'android/os/Looper.java':'package android.os; public class Looper {public static Looper getMainLooper(){return new Looper();}}',
+'android/os/Handler.java':'''package android.os;
+public class Handler { public Handler(Looper l){} public Runnable timeout;
+public void postDelayed(Runnable r,long ms){if(ms<1000) r.run();else timeout=r;}
+public void removeCallbacksAndMessages(Object x){timeout=null;} }''',
+'android/os/SystemClock.java':'package android.os; public class SystemClock { public static long elapsedRealtime(){return 50000;} }',
+'android/os/Build.java':'package android.os; public class Build { public static class VERSION {public static int SDK_INT=34;} }',
+'android/bluetooth/BluetoothDevice.java':'''package android.bluetooth;public class BluetoothDevice {
+public static int BOND_BONDED=12;public int getBondState(){return 12;}
+public String getName(){return "FT_A9504_TEST";}public String getAddress(){return "00:00:00:00:00:10";}}''',
+'android/bluetooth/BluetoothGatt.java':'''package android.bluetooth;public class BluetoothGatt {
+public byte[] last;public BluetoothGattService getService(java.util.UUID u){return new BluetoothGattService();}
+public boolean setCharacteristicNotification(BluetoothGattCharacteristic c,boolean b){return true;}
+public boolean writeDescriptor(BluetoothGattDescriptor d){return true;}
+public int writeDescriptor(BluetoothGattDescriptor d,byte[] v){return 0;}
+public int writeCharacteristic(BluetoothGattCharacteristic c,byte[] b,int t){last=b;return 0;}
+public boolean writeCharacteristic(BluetoothGattCharacteristic c){return true;}}''',
+'android/bluetooth/BluetoothGattService.java':'''package android.bluetooth;public class BluetoothGattService{
+public BluetoothGattCharacteristic getCharacteristic(java.util.UUID u){return new BluetoothGattCharacteristic(u);}}''',
+'android/bluetooth/BluetoothGattCharacteristic.java':'''package android.bluetooth;public class BluetoothGattCharacteristic{
+java.util.UUID id;public BluetoothGattCharacteristic(java.util.UUID u){id=u;}
+public java.util.UUID getUuid(){return id;} public int getProperties(){return 20;}
+public BluetoothGattDescriptor getDescriptor(java.util.UUID u){return new BluetoothGattDescriptor(this);}
+public static int WRITE_TYPE_NO_RESPONSE=1;public boolean setValue(byte[] b){return true;}public void setWriteType(int t){} }''',
+'android/bluetooth/BluetoothGattDescriptor.java':'''package android.bluetooth;public class BluetoothGattDescriptor {
+BluetoothGattCharacteristic c;public BluetoothGattDescriptor(BluetoothGattCharacteristic ch){c=ch;}
+public BluetoothGattCharacteristic getCharacteristic(){return c;}
+public boolean setValue(byte[] b){return true;}public static byte[] ENABLE_NOTIFICATION_VALUE={1,0};}''',
+'WatchLink.java':'''package in.aurawear.lab;
+import android.bluetooth.*;
+class WatchLink{
+ TgSession tg; BluetoothGatt gatt=new BluetoothGatt(); BluetoothDevice watch=new BluetoothDevice();
+ String result="";boolean restore,finderOff,busy;long lastRing=-10000;static WatchLink screen;WatchLink finderText=this,ring=this;
+ void showTg(){}void setText(String a){}void clearFinder(){}boolean sounding;
+ boolean play(int s){return sounding=true;}void stop(){sounding=false;}
+}''',
+'Run.java':'''package in.aurawear.lab;
+import static in.aurawear.lab.TgFrames.Request.*;
+class Run {
+ static void check(boolean v){if(!v)throw new AssertionError();}
+ static TgSession begin(){
+  WatchLink w=new WatchLink();TgSession s=w.tg=new TgSession(w);s.begin();
+  for(int i=0;i<4;i++){check(s.pending!=null);s.descriptor(s.pending,0);}
+  check(INFO.matches(w.gatt.last));return s;
+ }
+ static void reads(TgSession s,int pair){
+  byte[] info=new byte[20];info[0]=2;info[1]=1;info[2]=42;info[8]=(byte)pair;
+  s.incoming("27F2",info);check(BATTERY.matches(s.g.last));
+  byte[] b=new byte[14];b[0]=2;b[1]=5;b[6]=46;s.incoming("27F2",b);check(s.level==46);
+ }
+ public static void main(String[] args){
+  TgSession s=begin();s.ui.timeout.run();check(!s.active&&!s.canBind);
+  s=begin();reads(s,0);check(s.canBind&&!s.active&&BATTERY.matches(s.g.last));
+  s.bind();check(PAIR.matches(s.g.last));s.incoming("27F2",new byte[]{4,1,0,1});check(s.blocked&&!s.active);
+  s=begin();reads(s,0);s.bind();s.incoming("27F2",new byte[]{4,1,0,0});check(INFO.matches(s.g.last));
+  reads(s,1);check(CALL_ADDRESS.matches(s.g.last));byte[] mac=new byte[14];mac[0]=2;mac[1]=4;mac[13]=16;s.incoming("27F2",mac);
+  check(!s.active&&s.address.equals(s.owner.watch.getAddress()));s.incoming("27F7",new byte[]{7,2,0});check(s.owner.sounding);
+  s.incoming("27F7",new byte[]{7,2,1});check(!s.owner.sounding);
+  s=begin();reads(s,1);check(!s.canBind&&s.find);s.ui.timeout.run();check(!s.active);
+  check(s.owner.restore);s=begin();s.owner.finderOff=true;reads(s,1);check(!s.find&&s.owner.restore);
+  System.out.println("Simulated TouchGUI session tests passed");
+ }
+}'''
+}
+with TemporaryDirectory() as tmp:
+ for name,src in files.items():
+  p=Path(tmp)/name;p.parent.mkdir(exist_ok=True,parents=True);p.write_text(src)
+ run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-d',tmp,*files,*[str(root/x) for x in ('TgSession.java','TgFrames.java','Fastrack.java')]],cwd=tmp,check=True)
+ run(['java','-cp',tmp,'in.aurawear.lab.Run'],check=True)

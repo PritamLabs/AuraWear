@@ -7,7 +7,7 @@ import android.os.SystemClock;
 final class DialUpload {
  final WatchLink link;
  final Runnable timeout=()->timedOut();
- void timedOut(){stop((flow==null?"MTU":flow.stage.toString())+" • No reply • reconnect before retrying");}
+ void timedOut(){if(choosing(flow)){stop("Selection expired • no transfer");return;}stop((flow==null?"MTU":flow.stage.toString())+" • No reply • reconnect before retrying");}
  DialFlow flow;
  byte[] prepared;
  String status="No transfer yet";
@@ -49,8 +49,22 @@ final class DialUpload {
  void arm(int ms){
   link.h.removeCallbacks(timeout);link.h.postDelayed(timeout,ms);
  }
+ boolean choosing(DialFlow expected){
+  return expected!=null&&flow==expected&&flow.stage==DialFlow.Stage.CHOOSE;
+ }
+ void replace(DialFlow expected,int slot){
+  if(!choosing(expected))return;
+  if(!link.compatible()||link.tg.level<30||link.tg.level>100||!flow.choose(slot)){
+   stop("Could not verify slot or battery • no transfer");return;
+  }
+  pump();
+ }
  void pump(){
   if(flow==null)return;
+  if(choosing(flow)){
+   status="All "+flow.slots+" slots are listed. Select an inactive, removable face or cancel.";
+   arm(90000);return;
+  }
   if(flow.ended()){
    stop(flow.error==null?"Watch acknowledged the dial • check its display":flow.error+flow.detail()+" • MTU "+mtu+(flow.stage==DialFlow.Stage.FAILED&&flow.error.startsWith("OPEN • watch code")?" • request declined, no file data sent":" • reconnect before retrying"));return;
   }

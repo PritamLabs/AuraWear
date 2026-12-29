@@ -1,12 +1,16 @@
 # Aura Wear
 
-[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.35
+[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.36
 
 Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and send a fixed test alert. PritamLabs develops Aura Wear independently of the manufacturer.
 
 **[Archived 0.1.24 test APK](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk)** · [Checksums](docs/APK-SHA256SUMS) · [Verify the signature](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
 
 > This build uses a test certificate. Saved stress readings still need confirmation on a physical watch. Use it for testing and keep any important records separately.
+
+## 0.1.36 • Full watch face slots
+
+When the list matches the reported capacity, Aura pauses before opening a transfer. On replacement-capable watches, choose a removable inactive face and confirm the specific ID within 90 seconds. The watch list must still match on a second read. No automatic eviction or separate delete command is sent. Cancel if the ID is unfamiliar. Replacement can permanently remove the chosen design. This protocol path is experimental and has only been simulated.
 
 ## 0.1.35 • Settings during background sync
 
@@ -32,7 +36,7 @@ Building requires curl and sha256sum. The build fetches ZXing Core 3.5.3 from Ma
 
 In **Settings → Watch face studio**, choose Orbit or Stack, a photo, font, signature and colour. Tap **Send to watch** to see the exact artwork and sample digits. The phone preview includes extra date and second effects. The installable design has four time digits. Classic stays on the phone. Review the warning before **Send now**. A custom slot may be overwritten or appear blank. Test with a non-sensitive photo.
 
-Transfer requires a paired Optimus 2 Pro (564/801), at least 30% reported charge and an idle connection. Keep the watch nearby. Aura checks the dial list, uses the photo dial operation, checks offsets and acknowledgements, and waits for file verification and completion. It never retries automatically, deletes a face, forces activation or writes firmware. A completion reply cannot confirm correct display or time. Inspect the watch and its face picker. If rejected, capture the stage and status before reconnecting. Do not retry a failed install repeatedly.
+Transfer requires a paired Optimus 2 Pro (564/801), at least 30% reported charge and an idle connection. Keep the watch nearby. Aura checks the dial list, uses the photo dial operation, checks offsets and acknowledgements, and waits for file verification and completion. It never retries automatically, sends a standalone delete command, forces activation or writes firmware. A completion reply cannot confirm correct display or time. Inspect the watch and its face picker. If rejected, capture the stage and status before reconnecting. Do not retry a failed install repeatedly.
 
 This is an experimental 466 × 466 TouchGUI RGB565 layout. The container and protocol are based on [TouchGUI interoperability notes](https://github.com/atoms19/silence-for-noisefit/blob/main/docs/silence-os/08-watch-file-transfer.md) for a different device. The slot, parser, preview size and digit mapping have not been validated on the Optimus 2 Pro. A dial list reply alone does not establish support. The file checksum uses MD5 as required by the device protocol.
 
@@ -134,7 +138,7 @@ bash test.sh
 
 This runs the local tests, compiles Java and resources, packages the APK and verifies its signature. No Gradle or vendor APK is needed. The local test output is out/emulator-only.apk. Never distribute it. To build without running tests, use bash build.sh.
 
-**Signing matters.** Fresh builds generate a new local test key. A different signing certificate cannot update the installed test app. Run `bash build.sh update` to produce `out/AuraWear-0.1.35.apk` and its checksum. A certificate mismatch stops the build. Use a protected copy of the 0.1.25 release PKCS12 with AURA_KEYSTORE and AURA_STORE_PASS in your local environment for compatible updates. Do not commit the key or password. Check the installed-build signer fingerprint against docs/continuity.md before distributing. The old test certificate is archived for reference.
+**Signing matters.** Fresh builds generate a new local test key. A different signing certificate cannot update the installed test app. Run `bash build.sh update` to produce `out/AuraWear-0.1.36.apk` and its checksum. A certificate mismatch stops the build. Use a protected copy of the 0.1.25 release PKCS12 with AURA_KEYSTORE and AURA_STORE_PASS in your local environment for compatible updates. Do not commit the key or password. Check the installed-build signer fingerprint against docs/continuity.md before distributing. The old test certificate is archived for reference.
 
 ## Project map
 

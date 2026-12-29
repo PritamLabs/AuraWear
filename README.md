@@ -1,12 +1,18 @@
 # Aura Wear
 
-[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.30
+[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.31
 
 Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and send a fixed test alert. PritamLabs develops Aura Wear independently of the manufacturer.
 
 **[Archived 0.1.24 test APK](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk)** · [Checksums](docs/APK-SHA256SUMS) · [Verify the signature](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
 
 > This build uses a test certificate. Saved stress readings still need confirmation on a physical watch. Use it for testing and keep any important records separately.
+
+## 0.1.31 • Connection and sync feedback
+
+Original vector rings indicate connection and saved-record reads. A mint check means all requested replies for that operation were accepted. An amber mark indicates missing data or setup needing attention. A saved sample may be older than the phone read. Open **Fitness → Sync details → Retry missing** after an incomplete group read. **Settings → Reduce motion** disables status and navigation animations.
+
+History comparisons load only when opened. The app samples signal strength less often outside Lab and keeps health scheduling separate. Existing watch profiles, local records and lower button diagnostics remain available. Physical watch validation is pending.
 
 ## 0.1.30 • Lower button test
 

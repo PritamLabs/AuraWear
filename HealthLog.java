@@ -64,7 +64,7 @@ final class HealthLog extends SQLiteOpenHelper {
  static final String LIST="SELECT id,metric,synced,result FROM readings WHERE watch=? AND id<? ORDER BY id DESC LIMIT 13";
  static final String FILTER="SELECT id,metric,synced,result FROM readings WHERE watch=? AND metric=? AND id<? ORDER BY id DESC LIMIT 13";
  static final String PRIOR="SELECT id,metric,synced,result FROM readings WHERE watch=? AND metric=? AND id<? ORDER BY id DESC LIMIT 1";
- void read(String watch,long before,int filter,Consumer<Page> callback){
+ void read(String watch,long before,int filter,boolean expanded,Consumer<Page> callback){
   io.execute(()->{
    Page page=new Page();
    try{
@@ -74,6 +74,7 @@ final class HealthLog extends SQLiteOpenHelper {
       if(c.moveToFirst())page.latest[k]=new Entry(c);
      }
     }
+    if(!expanded){main.post(()->callback.accept(page));return;}
     String[] args=filter<0?new String[]{watch,""+before}:new String[]{watch,""+filter,""+before};
     try(Cursor c=sql.rawQuery(filter<0?LIST:FILTER,args)){
      while(c.moveToNext()){

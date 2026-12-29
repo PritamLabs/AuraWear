@@ -173,7 +173,7 @@ final class TgSession {
  final String[] results=new String[Health.names.length];
  int received;
  static final int FULL=(1<<0)|(1<<1)|(1<<2)|(1<<4);
- int requested,missing;
+ int requested,missing,readState;
  int nextMetric(int start){
   for(int i=start;i<Health.names.length;i++)if((requested&(1<<i))!=0)return i;
   return -1;
@@ -199,6 +199,7 @@ final class TgSession {
   if(part<0){
    active=syncing=false;
    int total=single?1:Integer.bitCount(requested);
+   readState=received==total?2:3;
    syncStatus=(single?Health.names[data.index]+" • ":"")+(automatic?"Auto • ":"")+(received==total?"Read complete":received==0?"No valid reply":"Partial read")+" · "+received+"/"+total+" · "+androidTime();
    if(!single){
     fullReport=syncStatus+(missing==0?"":"\nUnavailable · "+missingNames());
@@ -244,7 +245,7 @@ final class TgSession {
    return;
   }
   results[data.index]=androidTime()+" · "+(data.valid?"Record received":data.values[data.index])+(history?" · retry":"");
-  if(data.valid){if(!single)missing&=~(1<<data.index);received++;owner.saveReading(data.index,data.values[data.index]);}
+  if(data.valid){missing&=~(1<<data.index);received++;owner.saveReading(data.index,data.values[data.index]);}
   gap=true;int tag=++serial;render();
   ui.postDelayed(()->{if(live()&&syncing&&tag==serial){gap=false;history=false;readPart(single?-1:nextMetric(data.index+1));}},500);
  }

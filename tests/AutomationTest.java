@@ -44,6 +44,10 @@ class AutomationTest {
   q.configure(90000,15,false);q.started(2,105000);q.pending=16;q.completed(130000,3);
   q.started(4,163000);assert q.due(166000)==0&&q.delay(166000)>3000;
   assert q.due(190000)==2;
+  q.connected(200000);
+  assert !q.retrying&&q.pending==0&&q.health==215000;
+  q.tracking(200000,true,true);q.started(Automation.STEPS,200000);q.tracking(201000,true,true);
+  assert q.steps==220000;
   System.out.println("Automation opt-in, reconnect, busy deferral and pacing passed");
  }
 }

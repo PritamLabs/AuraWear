@@ -23,7 +23,7 @@ final class GlassPager extends FrameLayout {
   LayoutParams content=new LayoutParams(-1,-1);content.bottomMargin=a.dp(84);addView(deck,content);
   View glow=new View(a);
   glow.setBackground(a.panel(0x804f356c,0x403f4c69,0,32));
-  glow.setRenderEffect(RenderEffect.createBlurEffect(a.dp(16),a.dp(16),Shader.TileMode.CLAMP));
+  glow.setAlpha(.46f);
   LayoutParams light=new LayoutParams(-1,a.dp(76),Gravity.BOTTOM);light.setMargins(a.dp(12),0,a.dp(12),a.dp(6));addView(glow,light);
   for(int i=0;i<screens.length;i++){
    ScrollView sv=screens[i]=new ScrollView(a);
@@ -60,14 +60,17 @@ final class GlassPager extends FrameLayout {
   for(int i=0;i<screens.length;i++){
    ScrollView v=screens[i];float delta=i-p;
    v.setVisibility(Math.abs(delta)<1?VISIBLE:INVISIBLE);
-   if(v.getVisibility()==VISIBLE)v.setTranslationX(delta*getWidth());
+   if(v.getVisibility()==VISIBLE){
+    v.setTranslationX(delta*getWidth());
+    v.setAlpha(host.motion()?1f-.32f*Math.abs(delta):1f);
+   }
    v.setImportantForAccessibility(i==host.tab?IMPORTANT_FOR_ACCESSIBILITY_AUTO:IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
   }
   dock.invalidate();
  }
  void settle(int target){
   if(motion!=null)motion.cancel();
-  if(getWidth()==0||position==target||!ValueAnimator.areAnimatorsEnabled()){move(target);return;}
+  if(getWidth()==0||position==target||!host.motion()){move(target);return;}
   motion=ValueAnimator.ofFloat(position,target);
   motion.setDuration(Math.abs(position-target)>1?300:230);
   motion.setInterpolator(new PathInterpolator(.22f,.75f,.22f,1));

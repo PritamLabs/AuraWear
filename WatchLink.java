@@ -144,8 +144,9 @@ public final class WatchLink extends Service {
  void setupResult(TgSession s){
   if(s!=tg||gatt!=s.g)return;
   if(compatible()){
-   if(wrist.reminder==0)wrist.reset();setupFailures=0;remembered=true;requireBond=true; trackVisible(screen!=null&&screen.foreground);
+   if(wrist.reminder==0)wrist.reset();setupFailures=0;remembered=true;requireBond=true;
    getSharedPreferences("link",0).edit().putString("device",watch.getAddress()).apply();
+   trackVisible(screen!=null&&screen.foreground);
    return;
   }
   if(!AutoTarget.retrySetup(setupFailures,s.pair,s.afterBind,s.blocked))return;
@@ -241,6 +242,10 @@ public final class WatchLink extends Service {
   long now=SystemClock.elapsedRealtime();
   int task=automation.due(now);
   if(task!=0&&tg.available()&&!tg.locating){
+   if(task==Automation.HEALTH&&automation.retrying){
+    automation.pending&=tg.missing;
+    if(automation.pending==0){automation.retrying=false;automation.health=automation.regular;schedule();return;}
+   }
    automation.started(task,now);
    if(task==Automation.HEALTH){
     automation.last="Auto #"+automation.attempts+" started at "+tg.androidTime();
@@ -273,8 +278,8 @@ public final class WatchLink extends Service {
   public void run(){
    if(gatt==null||stats==null||current!=WatchLink.this||token!=generation)return;
    checkDue();
-   if(frame==null&&!busy&&(tg==null||!tg.active))try{gatt.readRemoteRssi();}catch(RuntimeException ignored){}
-   h.postDelayed(this,screen==null?15000:5000);
+   if(probe==null&&frame==null&&!busy&&(tg==null||!tg.active))try{gatt.readRemoteRssi();}catch(RuntimeException ignored){}
+   h.postDelayed(this,screen==null||!screen.foreground?30000:screen.tab==4?5000:15000);
   }
  };
  final BluetoothGattCallback cb=new BluetoothGattCallback(){

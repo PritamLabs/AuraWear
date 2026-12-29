@@ -6,7 +6,7 @@ The new signing certificate SHA-256 is `0e0626183455f10bc34eddafbdbb48c922022d9f
 
 ## 0.1.25 update
 
-Run `bash build.sh update` with the new release key configured locally. Only a matching single signer can produce the update. Verify the standalone APK with `cd out && sha256sum -c AuraWear-0.1.30.apk.sha256`. Do not install a source ZIP, CI archive, or HTML download page. Respect Play Protect warnings and submit incorrect detections to Google for review.
+Run `bash build.sh update` with the new release key configured locally. Only a matching single signer can produce the update. Verify the standalone APK with `cd out && sha256sum -c AuraWear-0.1.31.apk.sha256`. Do not install a source ZIP, CI archive, or HTML download page. Respect Play Protect warnings and submit incorrect detections to Google for review.
 
 ## Existing 0.1.24 test builds
 

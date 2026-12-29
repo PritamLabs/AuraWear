@@ -137,7 +137,7 @@ class Run {
   s.incoming("27F7",new byte[]{8,-18});
   check(s.data.index==1&&s.repeated);s.incoming("27F7",new byte[]{8,-18});
   for(int i=0;i<4;i++)s.ui.timeout.run();
-  check(!s.active&&s.missing==22&&s.owner.automaticCount==1&&s.missingNames().contains("Stress"));
+  check(s.readState==3);check(!s.active&&s.missing==22&&s.owner.automaticCount==1&&s.missingNames().contains("Stress"));
   s.sync(true,s.missing);check(s.data.index==1&&s.data.success[0]);
   s.ui.timeout.run();check(s.data.index==1&&s.repeated);s.ui.timeout.run();check(s.data.index==2);
   Health.le(raw).putShort(9,(short)s.owner.seq).put(12,(byte)1).putShort(16,(short)0).putShort(44,(short)Alerts.crc(raw,0,44));
@@ -149,7 +149,7 @@ class Run {
   s.incoming("27F7",new byte[]{8,7,1,10,-22,7,12,29,0,0,0,1,0,4});
   s.incoming("27F7",new byte[]{8,7,3,2,1,72});
   s.incoming("27F7",new byte[]{8,-18});
-  check(!s.active&&s.data.success[1]&&s.results[1].contains("retry")&&s.fullReport.contains("0/3"));
+  check(s.readState==2&&s.missing==20);check(!s.active&&s.data.success[1]&&s.results[1].contains("retry")&&s.fullReport.contains("0/3"));
   s.syncClock();check(s.active&&s.clockPending&&s.g.last.length==16&&s.g.last[1]==1);
   s.incoming("27F7",new byte[]{3,1});s.incoming("27F2",new byte[]{3,40});check(s.clockPending);
   s.incoming("27F2",new byte[]{3,1,0});check(!s.active&&s.clockStatus.contains("verify"));

@@ -7,6 +7,7 @@ final class Automation {
  boolean quick,visible;
  long steps,stress,lastSteps=-60000,lastStress=-60000;
  void tracking(long now,boolean enabled,boolean front){
+  if(quick==enabled&&visible==front)return;
   quick=enabled;visible=front;
   if(!quick)return;
   if(front){
@@ -39,7 +40,11 @@ final class Automation {
   }
   if(includeSleep!=oldSleep)sleep=now+35000;
  }
- void connected(long now){battery=now+5*MIN;}
+ void connected(long now){
+  battery=now+5*MIN;
+  if(retrying){retrying=false;pending=0;health=now+15000;}
+  if(quick){steps=now;stress=now;}
+ }
  int due(long now){
   if(interval>0&&now>=health)return HEALTH;
   if(includeSleep&&now>=sleep)return SLEEP;

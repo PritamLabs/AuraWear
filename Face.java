@@ -21,6 +21,13 @@ final class Face extends View {
   pen.setTextAlign(Paint.Align.CENTER);pen.setTypeface(Typeface.create("sans-serif-medium",0));
   setContentDescription("Watch battery unavailable");
  }
+ void stopMotion(){
+  if(anim!=null)anim.cancel();
+  sweep=Math.max(0,level)*3.6f;invalidate();
+ }
+ public void onVisibilityAggregated(boolean visible){
+  super.onVisibilityAggregated(visible);if(!visible)stopMotion();
+ }
  void update(int v){
   if(v<0||v>100)v=-1;
   if(level==v)return;
@@ -28,7 +35,7 @@ final class Face extends View {
   setContentDescription(v<0?"Watch battery unavailable":"Watch battery "+v+" percent");
   if(anim!=null)anim.cancel();
   float target=Math.max(v,0)*3.6f;
-  if(v<0||!ValueAnimator.areAnimatorsEnabled()){sweep=target;invalidate();return;}
+  if(v<0||!isShown()||!((Main)getContext()).motion()){sweep=target;invalidate();return;}
   anim=ValueAnimator.ofFloat(sweep,target);anim.setDuration(480);
   anim.addUpdateListener(a->{sweep=(Float)a.getAnimatedValue();invalidate();});anim.start();
  }

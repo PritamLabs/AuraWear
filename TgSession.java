@@ -67,7 +67,7 @@ final class TgSession {
   next();
  }
  void bind(){
-  if(!live()||!canBind||pair!=0||active||owner.busy||blocked)return;
+  if(WatchProfiles.route(model,protocol)!=WatchProfiles.Route.OPTIMUS||!live()||!canBind||pair!=0||active||owner.busy||blocked)return;
   canBind=false;afterBind=true;active=true;send(Request.PAIR);
  }
  void send(Request request){
@@ -99,7 +99,7 @@ final class TgSession {
  boolean syncing,locating,polling;
  String syncStatus="Stored readings • tap Sync health",locateStatus="Watch may vibrate or ring";
  boolean available(){
-  return live()&&ready&&!blocked&&!active&&!owner.busy&&owner.frame==null&&pair==1&&model==564&&protocol==801;
+  return live()&&ready&&!blocked&&!active&&!owner.busy&&owner.frame==null&&WatchProfiles.controls(model,protocol,pair);
  }
  boolean write(int channel,byte[] bytes){
   try{
@@ -252,9 +252,14 @@ final class TgSession {
     if(!TgFrames.info(b)){finish("Short device reply • pairing skipped");return;}
     model=(b[2]&255)|((b[3]&255)<<8);
     pair=b[8]&255;
+    protocol=-1;
     if(b.length>=16)protocol=(b[14]&255)|((b[15]&255)<<8);
     if(b.length>=17)bt=b[16]&255;
-    canBind=pair==0&&!afterBind&&model>1&&model<65535&&b[5]==0;
+    if(WatchProfiles.route(model,protocol)!=WatchProfiles.Route.OPTIMUS){
+     blocked=true;canBind=find=false;address=null;pair=-1;
+     finish("Unsupported model or protocol • use Explore watches in Lab");return;
+    }
+    canBind=pair==0&&!afterBind&&b[5]==0;
     if(pair==1){owner.restore=true;find=!owner.finderOff;owner.clearFinder();}
     later(Request.BATTERY);break;
    case BATTERY:

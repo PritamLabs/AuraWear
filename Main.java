@@ -11,6 +11,7 @@ import java.util.*;
 import static android.Manifest.permission.*;
 
 public class Main extends Activity {
+ final WatchExplorer explorer=new WatchExplorer(this);
  final Handler ui=new Handler(Looper.getMainLooper());
  int accent=0xffd2baff,gray=0xffcac4d2,paper=0xfffaf5ff,ink=0xff121016;
  int plum=0xff30263f,iris=0xff212027,grape=0xff212027,dusk=0xff212027;
@@ -588,7 +589,7 @@ public class Main extends Activity {
   hero.addView(face,dp(side),dp(side));
   hero.setOnClickListener(v->{
    TgSession active=session();
-   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.25")
+   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.26")
     .setMessage(active==null?tgText.getText():active.summary()).setPositiveButton("Close",null).show();
   });
   tgText=txt(box,"Tap Scan to connect your watch.",14,gray);
@@ -749,7 +750,7 @@ public class Main extends Activity {
    heading.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
    ImageView mark=new ImageView(this);mark.setImageResource(R.drawable.emblem);
    mark.setBackground(shape(0xff463560,20));mark.setContentDescription("About Aura Wear");
-   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.25\nFastrack Optimus 2 Pro").setPositiveButton("Close",null).show());
+   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.26\nFastrack Optimus 2 Pro + standard BLE explorer").setPositiveButton("Close",null).show());
    brand.addView(mark,dp(48),dp(48));brand.setPadding(dp(3),0,dp(3),dp(14));sheet.addView(brand,-1,-2);
    TextView item=nav[i]=new TextView(this);item.setText(tabs[i]);item.setGravity(Gravity.CENTER);
    item.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));item.setSingleLine(true);item.setIncludeFontPadding(false);
@@ -856,7 +857,14 @@ public class Main extends Activity {
   tgPanel();group=1;healthPanel();finderPanel();group=2;alertPanel();group=3;settingsPanel();group=0;
   audio=new AudioPanel(this);group=4;
   LinearLayout card=section(dusk);
-  txt(card,"Watch data • BLE",21,-1);
+  txt(card,"Watch compatibility",21,paper);
+  button(card,"Explore watches",()->{
+   if(checking!=null||launching){status.setText("Finish watch setup first");return;}
+   if(scan!=null){stop();status.setText("Scan paused");}
+   explorer.open();
+  });
+  txt(card,"Standard BLE • battery, manufacturer, model and firmware when available",14,gray);
+  txt(card,"Fastrack • full connection",20,paper);
   txt(card,"FT_A9504   /   FT_38153",14,gray);
   status=txt(card,"Ready to scan nearby devices",15,accent);
   signal=txt(card,"",17,-1);signal.setVisibility(View.GONE);
@@ -866,7 +874,7 @@ public class Main extends Activity {
   listen=button(card,"Start 40 s comparison",this::subscribe);
   listen.setVisibility(View.GONE);
   copy=button(card,"Copy BLE report",()->{
-   String text="Aura Wear 0.1.25\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
+   String text="Aura Wear 0.1.26\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("BLE report",text));
    Toast.makeText(this,"Report copied",Toast.LENGTH_SHORT).show();
   });
@@ -1174,7 +1182,7 @@ public class Main extends Activity {
   else if(!WatchLink.last.isEmpty())status.setText(WatchLink.last);
  }
  protected void onStop(){
-  prompt.leave();ui.removeCallbacks(openWatch);preview.stop();audio.stop();
+  explorer.close();prompt.leave();ui.removeCallbacks(openWatch);preview.stop();audio.stop();
   if(WatchLink.screen==this){
    WatchLink.screen=null;
    if(WatchLink.current!=null)WatchLink.current.busy=false;

@@ -48,17 +48,18 @@ jobs:
           set -eu
           if AURA_KEYSTORE=out/test.p12 AURA_STORE_PASS=android bash build.sh update > out/rejection.log 2>&1; then exit 1; fi
           grep -F 'Signer mismatch' out/rejection.log
-          test ! -e out/AuraWear-0.1.25.apk
+          test ! -e out/AuraWear-0.1.26.apk
       - name: Check out the original source for an isolated upgrade test
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: fb0e4ce928efcc1789cade32315f501a2acbbffb
+          ref: a1d8f885e94368a28bb8adaba5c66f83a701bb22
           path: baseline
           persist-credentials: false
       - name: Build both versions with the same disposable identity
         run: |
-          cd baseline
-          AURA_KEYSTORE="$GITHUB_WORKSPACE/out/test.p12" AURA_STORE_PASS=android bash build.sh
+          mkdir -p baseline/out
+          cp out/test.p12 baseline/out/test.p12
+          bash baseline/build.sh
       - name: Boot a clean Android 14 emulator
         run: |
           set -eu
@@ -89,7 +90,7 @@ jobs:
       - name: Test in-place update with disposable keys and check screens
         run: |
           set -eu
-          adb install -g baseline/out/AuraWear-0.1.24.apk
+          adb install -g baseline/out/emulator-only.apk
           adb shell am start -W -n in.aurawear.lab/.Main
           sleep 3
           before=$(adb shell pm list packages -U in.aurawear.lab)
@@ -97,7 +98,7 @@ jobs:
           adb shell am force-stop in.aurawear.lab
           adb install -r out/emulator-only.apk
           test "$before" = "$(adb shell pm list packages -U in.aurawear.lab)"
-          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=30 '
+          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=31 '
           adb shell am start -W -n in.aurawear.lab/.Main
           sleep 3
           mkdir -p out/screens
@@ -110,6 +111,18 @@ jobs:
             adb exec-out screencap -p > "out/screens/$tab.png"
           done
           test "$(sha256sum out/screens/*.png | cut -d' ' -f1 | sort -u | wc -l)" -eq 5
+      - name: Open the standard BLE explorer without contacting a real watch
+        run: |
+          set -eu
+          adb shell uiautomator dump /sdcard/view.xml
+          adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
+          python3 tests/tap.py "$RUNNER_TEMP/view.xml" "Explore watches"
+          sleep 1
+          adb shell uiautomator dump /sdcard/view.xml
+          adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
+          grep -q "Find BLE devices" "$RUNNER_TEMP/view.xml"
+          adb shell input keyevent 4
+          sleep 1
       - name: Open trends without inserting sample measurements
         run: |
           set -eu
@@ -141,20 +154,3 @@ jobs:
           grep -o 'text="[^"]*"' "$RUNNER_TEMP/view.xml"
           grep -q 'All readings' "$RUNNER_TEMP/view.xml"
 
-  tooling:
-    if: github.ref == 'refs/heads/integrate-0.1.25'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-    steps:
-      - name: Obtain Ubuntu packages for local offline APK checks
-        run: |
-          sudo apt-get update -qq
-          apt-get download apksigner libapksig-java
-          sha256sum *.deb
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: offline-tools
-          path: '*.deb'
-          retention-days: 1
-          if-no-files-found: error

@@ -50,7 +50,7 @@ class Run {
   check(INFO.matches(w.gatt.last));return s;
  }
  static void reads(TgSession s,int pair){
-  byte[] info=new byte[20];info[0]=2;info[1]=1;info[2]=42;info[8]=(byte)pair;
+  byte[] info=new byte[20];info[0]=2;info[1]=1;info[2]=52;info[3]=2;info[14]=33;info[15]=3;info[8]=(byte)pair;
   s.incoming("27F2",info);check(BATTERY.matches(s.g.last));
   byte[] b=new byte[14];b[0]=2;b[1]=5;b[6]=46;s.incoming("27F2",b);check(s.level==46);
  }
@@ -64,7 +64,13 @@ class Run {
   s.incoming("27F7",new byte[]{7,2,1});check(!s.owner.sounding);
   s=begin();reads(s,1);check(!s.canBind&&s.find);s.ui.timeout.run();check(!s.active);
   check(s.owner.restore);s=begin();s.owner.finderOff=true;reads(s,1);check(!s.find&&s.owner.restore);
-  s=begin();reads(s,1);s.ui.timeout.run();s.locate(true);check(!s.locating);
+  for(int size:new int[]{14,20}){
+   s=begin();byte[] wrong=new byte[size];wrong[0]=2;wrong[1]=1;wrong[2]=52;wrong[3]=2;
+   if(size==20){wrong[14]=33;wrong[15]=4;}
+   s.incoming("27F2",wrong);s.bind();s.sync();s.locate(true);
+   check(s.blocked&&!s.active&&!s.canBind&&INFO.matches(s.g.last));
+  }
+  s=begin();reads(s,1);s.ui.timeout.run();s.model=42;s.locate(true);check(!s.locating);
   s.model=564;s.protocol=801;s.locate(true);check(s.active&&s.g.last[0]==3&&s.g.last[1]==18&&(s.g.last[2]&255)==170);
   s.ui.timeout.run();check(!s.active&&s.g.last[2]==85);
   s.poll();check(BATTERY.matches(s.g.last));byte[] update=new byte[13];update[0]=2;update[1]=5;update[6]=39;
@@ -145,5 +151,5 @@ class Run {
 with TemporaryDirectory() as tmp:
  for name,src in files.items():
   p=Path(tmp)/name;p.parent.mkdir(exist_ok=True,parents=True);p.write_text(src)
- run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-d',tmp,*files,*[str(root/x) for x in ('TgSession.java','TgFrames.java','Fastrack.java','Health.java','Alerts.java','WatchSettings.java')]],cwd=tmp,check=True)
+ run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-d',tmp,*files,*[str(root/x) for x in ('TgSession.java','TgFrames.java','WatchProfiles.java','Fastrack.java','Health.java','Alerts.java','WatchSettings.java')]],cwd=tmp,check=True)
  run(['java','-cp',tmp,'in.aurawear.lab.Run'],check=True)

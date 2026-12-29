@@ -93,6 +93,30 @@ public final class DialTest {
  }
  public static void main(String[] args)throws Exception{
   inspect();slots();
+  byte[] four=Arrays.copyOf(inventory(),23);four[2]=4;
+  DialFlow before=full(four,true);
+  for(int n=0;n<3;n++){
+   DialFlow after=new DialFlow();profile(after,true);after.next();after.written();
+   byte[] list=n==0?inventory():four.clone();if(n==2)list[3]=9;
+   assert after.reply(false,list);
+   assert after.compare(before).contains(n==0?"New listing":n==1?"No new":"missing");
+  }
+  DialFlow guarded=new DialFlow(new byte[]{1},247);guarded.freeOnly=true;profile(guarded,true);
+  guarded.next();guarded.written();guarded.reply(false,inventory());
+  assert guarded.ended()&&!guarded.choose(4)&&guarded.next()==null;
+  for(boolean stack:new boolean[]{true,false}){
+   byte[] file=DialFile.compact(stack,(id,w,h)->new int[w*h]);
+   ByteBuffer b=ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN);
+   int idx=b.getInt(12)+4,base=b.getInt(20)+4;
+   assert file.length<700000&&b.getInt(idx)==12&&base+b.getInt(24)==file.length;
+   String meta=new String(file,28,b.getInt(8),java.nio.charset.StandardCharsets.US_ASCII);
+   for(int i=1;i<=4;i++)assert meta.contains("id"+i+"_start_time\":2,");
+   for(int i=0;i<12;i++){
+    int row=idx+4+16*i;
+    assert b.getShort(row)==i&&base+b.getInt(row+12)+2*b.getShort(row+2)*b.getShort(row+4)==(i==11?file.length:base+b.getInt(row+28));
+   }
+   System.out.println("Compact "+file.length+" bytes • inventory checks passed");
+  }
   for(String rx:new String[]{"27F7","27F2","2762","2763","2764"}){
    DialFlow f=new DialFlow(new byte[]{1,2,3},247);
    profile(f,true);f.next();ok(f,14,2,0);add(f);command(f,1);ok(f,3,228,1);

@@ -11,7 +11,28 @@ final class DialFlow {
  boolean extended;
  int installed=-1,slots,replacement;
  byte[] inventory;
- boolean confirmedChoice;
+ boolean confirmedChoice,freeOnly;
+ int verifyCode=-1,finishCode=-1;
+ String receipt(){
+  return "Transfer "+confirmed+" / "+file.length+" B · VERIFY "+(verifyCode<0?"—":verifyCode)+" · FINISH "+(finishCode<0?"—":finishCode);
+ }
+ String compare(DialFlow before){
+  if(!inspecting()||stage!=Stage.DONE||before.inventory==null)throw new IllegalStateException();
+  String state="No new face confirmed";
+  int added=0,newIndex=-1,missing=0;
+  Set<Integer> known=new HashSet<>(),now=new HashSet<>();
+  for(int i=0;i<before.installed;i++)known.add(before.id(i));
+  for(int i=0;i<installed;i++){
+   now.add(id(i));
+   if(!known.contains(id(i))){added++;newIndex=i;}
+  }
+  for(int id:known)if(!now.contains(id))missing++;
+  if(known.size()!=before.installed||now.size()!=installed)state="Duplicate IDs • result uncertain";
+  else if(missing!=0)state="Previously listed IDs missing • do not retry";
+  else if(added==1&&installed==before.installed+1)state="New listing · "+slotLabel(newIndex)+"\nCheck the actual clock on the watch";
+  else if(added!=0)state="List changed • result uncertain";
+  return state+"\nFaces "+before.installed+" → "+installed+" / "+slots;
+ }
  boolean inspecting(){return file==null;}
  DialFlow(){file=null;md5=null;chunk=0;}
  boolean room(){return installed>=0&&slots>installed;}
@@ -22,6 +43,7 @@ final class DialFlow {
  String summary(){
   if(slots==0||installed>slots)return "Capacity unclear • sending blocked";
   if(room())return (slots-installed)+" free by count • no replacement needed";
+  if(freeOnly)return "Full • compact test requires a free slot";
   for(int i=0;i<installed;i++)if(eligible(i))return "Full • only inactive removable faces can be replaced";
   return "Full • no safe replacement found";
  }
@@ -66,6 +88,7 @@ final class DialFlow {
   if(inspecting()){stage=Stage.DONE;return;}
   if(slots==0||count>slots){fail(report());return;}
   if(room()){stage=Stage.CHOOSE;return;}
+  if(freeOnly){fail("No free slot • no changes made");return;}
   if(count==slots&&extended){
    for(int i=0;i<count;i++)if(eligible(i)){stage=Stage.CHOOSE;return;}
   }
@@ -158,9 +181,11 @@ final class DialFlow {
     list(b,status);
     break;
    case OPEN:case FINISH:
+    if(stage==Stage.FINISH)finishCode=status;
     if(status!=1)fail("watch code "+status);else stage=stage==Stage.OPEN?Stage.FILE:Stage.DONE;
     break;
    case FILE:case VERIFY:
+    if(stage==Stage.VERIFY)verifyCode=status;
     if(status!=0)fail("watch code "+status);else stage=stage==Stage.FILE?Stage.WINDOW:Stage.FINISH;
     break;
    case WINDOW:

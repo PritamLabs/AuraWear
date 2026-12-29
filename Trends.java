@@ -47,4 +47,16 @@ final class Trends {
  String label(int i){
   return start(i).format(DateTimeFormatter.ofPattern(period==2?"MMM yy":"d MMM",Locale.getDefault()));
  }
+
+ String format(int value){
+  if(metric==3)return value/60+" h "+value%60+" min";
+  return value+(metric==2?"%":" "+units[metric]);
+ }
+ String summary(){
+  if(days.isEmpty())return "No saved days";
+  int low=Collections.min(days.values()), high=Collections.max(days.values());
+  long sum=0;for(int v:days.values())sum+=v;
+  return days.size()+" recorded day"+(days.size()==1?"":"s")+"  ·  Daily mean "+format((int)Math.round((double)sum/days.size()))
+    +"\nLow "+format(low)+"   ·   High "+format(high);
+ }
 }

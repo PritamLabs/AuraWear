@@ -208,6 +208,16 @@ public final class WatchLink extends Service {
   if(current==this&&token==generation&&compatible()&&!tg.blocked)
    h.postDelayed(autoTask,automation.delay(SystemClock.elapsedRealtime()));
  }
+ void autoFinished(int count){
+  if(automation.interval==0)return;
+  automation.completed(SystemClock.elapsedRealtime(),count);
+  automation.last="Auto #"+automation.attempts+" at "+tg.androidTime()+" • "+count+"/4 received";
+  schedule();
+ }
+ void checkDue(){
+  if(current==this&&token==generation&&compatible()&&!tg.blocked&&tg.available()&&automation.due(SystemClock.elapsedRealtime())!=0)
+   runAutomation();
+ }
  final Runnable autoTask=this::runAutomation;
  void runAutomation(){
   if(current!=this||token!=generation||!compatible()||tg.blocked)return;
@@ -215,7 +225,10 @@ public final class WatchLink extends Service {
   int task=automation.due(now);
   if(task!=0&&tg.available()&&!tg.locating){
    automation.started(task,now);
-   if(task==Automation.HEALTH)tg.sync();
+   if(task==Automation.HEALTH){
+    automation.last="Auto #"+automation.attempts+" started at "+tg.androidTime();
+    tg.sync(true);
+   }
    else if(task==Automation.SLEEP)tg.one(3);
    else tg.poll();
   }
@@ -240,6 +253,7 @@ public final class WatchLink extends Service {
  final Runnable sample=new Runnable(){
   public void run(){
    if(gatt==null||stats==null)return;
+   checkDue();
    if(frame==null&&!busy&&(tg==null||!tg.active))try{gatt.readRemoteRssi();}catch(RuntimeException ignored){}
    h.postDelayed(this,screen==null?15000:5000);
   }

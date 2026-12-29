@@ -30,13 +30,19 @@ final class HealthLog extends SQLiteOpenHelper {
   io.execute(()->{
    boolean saved=false;
    try{
+    try(Cursor prev=getReadableDatabase().rawQuery(LAST,new String[]{watch,""+metric})){
+     if(prev.moveToFirst()&&result.equals(prev.getString(3))){
+      main.post(()->{if(failed.remove(watch)&&WatchLink.screen!=null)WatchLink.screen.refreshHealth();});
+      return;
+     }
+    }
     ContentValues row=new ContentValues();
     row.put("watch",watch);row.put("metric",metric);row.put("synced",time);row.put("result",result);
     saved=getWritableDatabase().insertOrThrow("readings",null,row)>0;
    }catch(RuntimeException e){/* Report storage failure without logging health data. */}
    final boolean success=saved;
    main.post(()->{
-    if(!success)failed.add(watch);
+    if(!success)failed.add(watch);else failed.remove(watch);
     revision++;
     if(WatchLink.screen!=null)WatchLink.screen.refreshHealth();
    });

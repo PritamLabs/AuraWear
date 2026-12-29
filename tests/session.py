@@ -37,7 +37,7 @@ import android.bluetooth.*;
 class WatchLink{
  int seq; byte[] frame; TgSession tg; BluetoothGatt gatt=new BluetoothGatt(); BluetoothDevice watch=new BluetoothDevice();
  String result="";boolean restore,finderOff,busy;long lastRing=-10000;static WatchLink screen;WatchLink finderText=this,ring=this;
- int saves; void saveReading(int part,String result){saves++;} void setupResult(TgSession s){} void showTg(){}void setText(String a){}void clearFinder(){}boolean sounding;
+ int automaticCount=-1; void autoFinished(int n){automaticCount=n;} int saves; void saveReading(int part,String result){saves++;} void setupResult(TgSession s){} void showTg(){}void setText(String a){}void clearFinder(){}boolean sounding;
  boolean play(int s){return sounding=true;}void stop(){sounding=false;}
 }''',
 'Run.java':'''package in.aurawear.lab;
@@ -101,6 +101,16 @@ class Run {
    .putInt(38,200).put(42,(byte)42).putShort(44,(short)Alerts.crc(raw,0,44));
   for(int i=0;i<46;i+=19)s.incoming("27F7",Alerts.chunk(raw,i));
   check(!s.active&&s.owner.saves==4&&s.data.values[4].contains("42 stress"));
+  s.sync(true);s.incoming("27F7",new byte[]{8,-18});s.ui.timeout.run();
+  for(int n=0;n<2;n++){
+   byte[] small=new byte[30];
+   Health.le(small).putInt(0xaddaadda).put((byte)1).putShort((short)28).putShort((short)4).putShort((short)s.owner.seq)
+    .put(12,(byte)1).putShort(16,(short)1).putShort(28,(short)Alerts.crc(small,0,28));
+   for(int i=0;i<30;i+=19)s.incoming("27F7",Alerts.chunk(small,i));
+   if(n==0)check(s.history&&s.data.index==2);
+  }
+  check(s.data.index==4&&!s.data.success[2]);s.ui.timeout.run();s.ui.timeout.run();
+  check(!s.active&&s.owner.automaticCount==0&&s.owner.saves==4&&s.syncStatus.contains("0/4"));
   System.out.println("Simulated TouchGUI session tests passed");
  }
 }'''

@@ -21,10 +21,10 @@ jobs:
           set -eu
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
           bash test.sh
-          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging out/AuraWear-0.1.25.apk | grep "package: name='in.aurawear.preview' versionCode='27'"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump xmltree --file AndroidManifest.xml out/AuraWear-0.1.25.apk > out/manifest.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging out/AuraWear-0.1.25.1.apk | grep "package: name='in.aurawear.check' versionCode='28'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump xmltree --file AndroidManifest.xml out/AuraWear-0.1.25.1.apk > out/manifest.txt
           if grep -Ei 'NotificationListenerService|BIND_NOTIFICATION_LISTENER_SERVICE|BIND_ACCESSIBILITY_SERVICE|READ_SMS|RECEIVE_SMS' out/manifest.txt; then exit 1; fi
-          unzip -p out/AuraWear-0.1.25.apk classes.dex > out/compiled.dex
+          unzip -p out/AuraWear-0.1.25.1.apk classes.dex > out/compiled.dex
           if grep -aE 'Landroid/service/notification/|Lin/aurawear/lab/(Relay|AlertQueue|AlertStore);' out/compiled.dex; then exit 1; fi
       - name: Boot a clean Android 14 emulator
         run: |
@@ -58,8 +58,9 @@ jobs:
           set -eu
           python3 tests/archive.py
           adb install -g artifacts/AuraWear-0.1.24.apk
-          adb install -g out/AuraWear-0.1.25.apk
-          adb shell am start -W -n in.aurawear.preview/in.aurawear.lab.Main
+          adb install -g preview/core/AuraWear-0.1.25-Core.apk
+          adb install -g out/AuraWear-0.1.25.1.apk
+          adb shell am start -W -n in.aurawear.check/in.aurawear.lab.Main
           sleep 3
           mkdir -p out/screens
           for tab in Watch Fitness Alerts Settings Lab; do
@@ -67,22 +68,35 @@ jobs:
             adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
             python3 tests/tap.py "$RUNNER_TEMP/view.xml" "$tab"
             sleep 1
-            adb shell dumpsys activity activities | grep -E 'ResumedActivity.*in.aurawear.preview|topResumedActivity.*in.aurawear.preview'
+            adb shell dumpsys activity activities | grep -E 'ResumedActivity.*in.aurawear.check|topResumedActivity.*in.aurawear.check'
             adb exec-out screencap -p > "out/screens/$tab.png"
           done
           test "$(sha256sum out/screens/*.png | cut -d' ' -f1 | sort -u | wc -l)" -eq 5
+      - name: Open trends without inserting sample measurements
+        run: |
+          set -eu
+          for item in Fitness "Health trends"; do
+            adb shell uiautomator dump /sdcard/view.xml
+            adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
+            python3 tests/tap.py "$RUNNER_TEMP/view.xml" "$item"
+            sleep 1
+          done
+          adb shell uiautomator dump /sdcard/view.xml
+          adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
+          grep -q "records yet" "$RUNNER_TEMP/view.xml"
+          adb exec-out screencap -p > out/screens/Trends.png
       - name: Publish preview only on this branch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          mkdir -p preview/core
-          cp out/AuraWear-0.1.25.apk preview/core/AuraWear-0.1.25-Core.apk
-          cp out/screens/*.png preview/core/
-          (cd preview/core && sha256sum *.apk > SHA256SUMS)
+          mkdir -p preview/check
+          cp out/AuraWear-0.1.25.1.apk preview/check/AuraWear-0.1.25.1-Check.apk
+          cp out/screens/*.png preview/check/
+          (cd preview/check && sha256sum *.apk > SHA256SUMS)
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -f preview/core/*.apk preview/core/*.png preview/core/SHA256SUMS
+          git add -f preview/check/*.apk preview/check/*.png preview/check/SHA256SUMS
           git commit -m 'Attach emulator-tested isolated preview and checksum'
           gh auth setup-git
           git push origin HEAD:preview-0.1.25

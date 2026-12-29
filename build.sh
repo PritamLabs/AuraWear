@@ -9,7 +9,7 @@ fi
 mkdir -p out/classes out/gen
 find out/classes out/gen -type f \( -name '*.class' -o -name 'R.java' \) -delete
 "$B/aapt2" compile --dir res -o out/resources.zip
-"$B/aapt2" link --rename-manifest-package in.aurawear.preview -I "$J" --manifest AndroidManifest.xml --java out/gen out/resources.zip -o out/raw.apk
+"$B/aapt2" link --rename-manifest-package in.aurawear.check -I "$J" --manifest AndroidManifest.xml --java out/gen out/resources.zip -o out/raw.apk
 # Core never compiles the phone notification listener or forwarding queue.
 sources=()
 for src in *.java; do
@@ -29,5 +29,5 @@ if [ -z "${AURA_KEYSTORE:-}" ]; then
  AURA_KEYSTORE=out/test.p12
  export AURA_STORE_PASS=android
 fi
-"$B/apksigner" sign --ks "$AURA_KEYSTORE" --ks-pass env:AURA_STORE_PASS --out out/AuraWear-0.1.25.apk out/aligned.apk
-"$B/apksigner" verify --verbose out/AuraWear-0.1.25.apk
+"$B/apksigner" sign --ks "$AURA_KEYSTORE" --ks-pass env:AURA_STORE_PASS --out out/AuraWear-0.1.25.1.apk out/aligned.apk
+"$B/apksigner" verify --verbose out/AuraWear-0.1.25.1.apk

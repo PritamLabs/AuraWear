@@ -54,16 +54,18 @@ public final class WatchLink extends Service {
  void alertNote(String text){alertStatus=text;if(screen!=null)screen.refreshAlerts();}
  void endAlert(String text){frame=null;alertTx=null;alertNote(text);}
  boolean compatible(){return tg!=null&&WatchProfiles.controls(tg.model,tg.protocol,tg.pair)&&!tg.blocked&&tg.ready&&gatt!=null;}
- boolean sendTestAlert(){
-  if(!compatible()||tg.active||busy||frame!=null)return false;
+ final Wrist wrist=new Wrist(this);
+ boolean sendTestAlert(){return sendMessage("Test alert");}
+ boolean sendMessage(String body){
+  if(!compatible()||!tg.available()||tg.locating||token!=generation||current!=this)return false;
   try{
    if(watch.getBondState()!=BluetoothDevice.BOND_BONDED)return false;
    alertTx=gatt.getService(TgSession.uuid(0x27f0)).getCharacteristic(TgSession.uuid(0x27f6));
    if(alertTx==null||(alertTx.getProperties()&4)==0){alertNote("Alert channel unavailable");return false;}
   }catch(RuntimeException e){alertNote("Check Bluetooth access");return false;}
   seq=seq%65534+1;offset=0;
-  byte[] currentFrame=frame=Alerts.encode(seq,null);
-  alertNote("Sending test…");
+  byte[] currentFrame=frame=Alerts.message(seq,"Aura Wear",body);
+  alertNote("Sending alert…");
   h.postDelayed(()->{if(frame==currentFrame)endAlert(offset==frame.length?"No watch reply • check display":"Transfer timed out");},5000);
   part();return frame!=null;
  }
@@ -134,12 +136,13 @@ public final class WatchLink extends Service {
   }catch(SecurityException ex){finishLink("Nearby devices access required");}
  }
  void saveReading(int metric,String result){
+  if(metric==0&&wrist.walk!=null)wrist.walk.accept(result,wrist.day,SystemClock.elapsedRealtime());
   HealthLog.get(this).append(watch.getAddress(),metric,result);
  }
  void setupResult(TgSession s){
   if(s!=tg||gatt!=s.g)return;
   if(compatible()){
-   setupFailures=0;remembered=true;requireBond=true; trackVisible(screen!=null&&screen.foreground);
+   if(wrist.reminder==0)wrist.reset();setupFailures=0;remembered=true;requireBond=true; trackVisible(screen!=null&&screen.foreground);
    getSharedPreferences("link",0).edit().putString("device",watch.getAddress()).apply();
    return;
   }
@@ -174,6 +177,7 @@ public final class WatchLink extends Service {
   }catch(RuntimeException e){finishLink("Check Nearby devices and Bluetooth");}
  }
  void release(){
+  wrist.disconnected();
   frame=null;alertTx=null;alertStatus="Send a test first. Check the watch display.";
   if(tg!=null){tg.cancel();tg=null;}
   clearFinder();

@@ -1,12 +1,20 @@
 # Aura Wear
 
-[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.28
+[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.29
 
 Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and send a fixed test alert. PritamLabs develops Aura Wear independently of the manufacturer.
 
 **[Archived 0.1.24 test APK](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk)** · [Checksums](docs/APK-SHA256SUMS) · [Verify the signature](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
 
 > This build uses a test certificate. Saved stress readings still need confirmation on a physical watch. Use it for testing and keep any important records separately.
+
+## 0.1.29 • Wrist tools
+
+Open **Alerts → Walk mode** and choose a step goal. Wait for the first watch total before walking. The app compares saved totals for today, so delayed watch updates can affect the estimate. Finish after the last count arrives. Recent walks retains five local summaries per watch. Counter resets, midnight, disconnects, two minutes without valid data and a four-hour limit end the session.
+
+**Alerts → Wrist reminders** supports manual messages and opt-in repeats every 30–120 minutes. Text is limited to 48 UTF-8 bytes and stored locally per watch. Reconnecting restarts the interval. Scheduled reminders skip 22:00–07:00 local time. Focus is a separate one-shot timer. A watch reply does not guarantee a visible alert. Check the paired watch before relying on any timer. No phone notification access is needed.
+
+**Settings → Watch face studio** adds a live phone preview, editable signature and PNG background export with the clock removed. Direct dial installation is unavailable. Real-device validation is pending.
 
 ## 0.1.28 • Manual watch clock
 

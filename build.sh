@@ -21,7 +21,7 @@ java -m jdk.compiler/com.sun.tools.javac.Main -source 11 -target 11 -classpath "
 zip -qj out/raw.apk out/classes.dex
 "$B/zipalign" -f 4 out/raw.apk out/aligned.apk
 # Disposable builds never become update artifacts.
-update=out/AuraWear-0.1.28.apk
+update=out/AuraWear-0.1.29.apk
 if [ "${1:-test}" = update ]; then rm -f "$update" "$update.sha256" "$update.idsig"; fi
 case "${1:-test}" in
  test)
@@ -46,7 +46,7 @@ apk="$tmp/candidate.apk"
 "$B/zipalign" -c 4 "$apk"
 unzip -tq "$apk"
 "$B/aapt2" dump badging "$apk" > "$tmp/package"
-grep -F "package: name='in.aurawear.lab' versionCode='33' versionName='0.1.28'" "$tmp/package"
+grep -F "package: name='in.aurawear.lab' versionCode='34' versionName='0.1.29'" "$tmp/package"
 if [ "${1:-test}" = update ]; then
  expected=0e0626183455f10bc34eddafbdbb48c922022d9fee25c52787535b56a9818a11
  if ! grep -Fxq "Signer #1 certificate SHA-256 digest: $expected" "$tmp/cert" || ! grep -Fxq 'Number of signers: 1' "$tmp/cert"; then
@@ -54,7 +54,7 @@ if [ "${1:-test}" = update ]; then
   exit 1
  fi
  mv "$apk" "$update"
- (cd out && sha256sum AuraWear-0.1.28.apk > AuraWear-0.1.28.apk.sha256)
+ (cd out && sha256sum AuraWear-0.1.29.apk > AuraWear-0.1.29.apk.sha256)
 else
  mv "$apk" out/emulator-only.apk
  echo "Local test only. Do not distribute or install over the original."

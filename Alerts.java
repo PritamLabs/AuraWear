@@ -27,9 +27,11 @@ final class Alerts {
   return name.isEmpty()?"App":name;
  }
  static byte[] encode(int seq,String app){
-  String title=app==null?"Aura Wear":clean(app);
+  return message(seq,app==null?"Aura Wear":clean(app),app==null?"Test alert":"New notification");
+ }
+ static byte[] message(int seq,String title,String body){
   byte[] a=title.getBytes(StandardCharsets.UTF_8);
-  byte[] b=(app==null?"Test alert":"New notification").getBytes(StandardCharsets.UTF_8);
+  byte[] b=clean(body).getBytes(StandardCharsets.UTF_8);
   int size=17+a.length+b.length;
   ByteBuffer buf=ByteBuffer.allocate(13+size).order(ByteOrder.LITTLE_ENDIAN);
   buf.putInt(0xaddaadda).put((byte)1).putShort((short)(11+size)).putShort((short)11).putShort((short)seq);

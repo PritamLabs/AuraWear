@@ -17,6 +17,7 @@ final class DialStudio {
  Dial view;
  int color,style,font;
  String watch;
+ boolean backgroundOnly;
  static final int[] palette={0xffd5baff,0xffa7f3d0,0xffffbe96,0xff99dcff,0xffffb3cd};
  DialStudio(Main host){
   a=host;prefs=a.getSharedPreferences("dial",0);
@@ -41,12 +42,26 @@ final class DialStudio {
   }
   choice(box,new String[]{"Orbit · digital","Classic · hands","Stack · digital"},style,true);
   choice(box,new String[]{"Rounded","Serif","Mono"},font,false);
+  a.button(box,"Personalise dial",()->{
+   EditText name=new EditText(a);name.setSingleLine();name.setHint("Up to 12 characters");
+   name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(12)});
+   name.setText(prefs.getString("label","A U R A"));
+   new AlertDialog.Builder(a).setTitle("Dial signature").setView(name).setPositiveButton("Apply",(d,i)->{
+    prefs.edit().putString("label",name.getText().toString().trim()).apply();view.invalidate();
+   }).setNegativeButton("Cancel",null).show();
+  });
   a.button(box,"Choose photo",()->launch(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),PHOTO));
   a.button(box,"Remove photo",()->{photo=null;view.invalidate();});
   a.button(box,"Save PNG",()->{
    output=Bitmap.createBitmap(1080,1080,Bitmap.Config.ARGB_8888);
    paint(new Canvas(output),1080,1080);
    launch(create("image/png","Aura-Dial.png"),PNG);
+  });
+  a.button(box,"Save background without clock",()->{
+   output=Bitmap.createBitmap(1080,1080,Bitmap.Config.ARGB_8888);
+   backgroundOnly=true;
+   try{paint(new Canvas(output),1080,1080);}finally{backgroundOnly=false;}
+   launch(create("image/png","Aura-Background.png"),PNG);
   });
   ScrollView scroll=new ScrollView(a);scroll.addView(box);
   new AlertDialog.Builder(a).setTitle("Watch face studio").setView(scroll).setPositiveButton("Done",null).show();
@@ -107,7 +122,7 @@ final class DialStudio {
  }
  final class Dial extends View{
   Dial(){super(a);setContentDescription("Watch face preview");}
-  protected void onDraw(Canvas c){paint(c,getWidth(),getHeight());}
+  protected void onDraw(Canvas c){paint(c,getWidth(),getHeight());if(isShown())postInvalidateDelayed(1000);}
  }
  void paint(Canvas c,int width,int height){
   c.save();c.translate(width/2f,height/2f);float scale=Math.min(width,height)/500f;c.scale(scale,scale);
@@ -125,9 +140,10 @@ final class DialStudio {
    p.setColor(i%5==0?tone:0x80ffffff);p.setStrokeWidth(i%5==0?5:2);
    c.drawLine(0,-232,0,i%5==0?-215:-227,p);c.rotate(6);
   }
+  if(backgroundOnly){c.restore();return;}
   LocalDateTime t=LocalDateTime.now();
   p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.create(new String[]{"sans-serif-medium","serif","monospace"}[font],Typeface.BOLD));
-  p.setColor(tone);p.setTextSize(22);c.drawText("A U R A",0,style==2?-144:-100,p);
+  p.setColor(tone);p.setTextSize(22);String label=prefs.getString("label","A U R A");if(p.measureText(label)>240)p.setTextSize(22*240/p.measureText(label));c.drawText(label,0,style==2?-144:-100,p);
   p.setColor(Color.WHITE);
   if(style==1){
    p.setTextSize(23);c.drawText(t.format(DateTimeFormatter.ofPattern("EEE d")),0,98,p);

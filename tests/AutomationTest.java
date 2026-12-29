@@ -19,8 +19,18 @@ class AutomationTest {
   a.started(2,15000);a.completed(16000,0);
   assert a.health==76000&&a.retrying;
   a.started(2,76000);a.completed(77000,0);
-  assert a.health==976000&&!a.retrying&&a.attempts==2;
+  assert a.health==915000&&!a.retrying&&a.attempts==2;
   a.configure(80000,0,false);assert a.due(80000)!=2;
+  for(int n=1;n<=4;n++){
+   Automation partial=new Automation();partial.connected(0);partial.configure(0,60,false);
+   partial.started(2,15000);partial.completed(20000,n);
+   assert partial.retrying==(n<4);
+   if(n<4){
+    assert partial.due(79999)==0&&partial.due(80000)==2;
+    partial.started(2,80000);partial.completed(81000,0);
+   }
+   assert !partial.retrying&&partial.health==3615000;
+  }
   Automation q=new Automation();q.connected(0);q.tracking(0,true,true);
   assert q.due(0)==4;q.started(4,0);assert q.due(500)==5;q.started(5,500);
   assert q.due(19999)==0&&q.due(20000)==4;

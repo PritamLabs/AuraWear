@@ -153,22 +153,39 @@ final class TgSession {
  }
  boolean automatic;
  int received;
+ static final int FULL=(1<<0)|(1<<1)|(1<<2)|(1<<4);
+ int requested,missing;
+ int nextMetric(int start){
+  for(int i=start;i<Health.names.length;i++)if((requested&(1<<i))!=0)return i;
+  return -1;
+ }
+ String missingNames(){
+  StringJoiner names=new StringJoiner(", ");
+  for(int i=0;i<Health.names.length;i++)if((missing&(1<<i))!=0)names.add(i==0?"Steps":Health.names[i]);
+  return names.toString();
+ }
  void sync(){sync(false);}
- void sync(boolean fromTimer){
-  if(!available())return;
-  automatic=fromTimer;received=0;active=syncing=true;history=single=false;data.success[4]=false;data.values[4]="Waiting";Arrays.fill(data.success,0,3,false);Arrays.fill(data.values,0,3,"Waiting");readPart(0);
+ void sync(boolean fromTimer){sync(fromTimer,FULL);}
+ void sync(boolean fromTimer,int mask){
+  if(!available()||(mask&FULL)==0)return;
+  requested=missing=mask&FULL;
+  automatic=fromTimer;received=0;active=syncing=true;history=single=false;
+  for(int i=0;i<Health.names.length;i++)if((requested&(1<<i))!=0){
+   data.success[i]=false;data.values[i]="Waiting";
+  }
+  readPart(nextMetric(0));
  }
  void readPart(int part){
   if(!live()||!syncing)return;
   if(part<0){
    active=syncing=false;
-   int total=single?1:4;
+   int total=single?1:Integer.bitCount(requested);
    syncStatus=(single?Health.names[data.index]+" • ":"")+(automatic?"Auto • ":"")+(received==total?"Read complete":received==0?"No valid reply":"Partial read")+" · "+received+"/"+total+" · "+androidTime();
    if(automatic)owner.autoFinished(received);
    automatic=false;render();return;
   }
   int tag=++serial;
-  syncStatus="Reading "+Health.names[part]+" • "+(part==4?4:part+1)+"/4";
+  syncStatus="Reading "+Health.names[part]+" • "+Integer.bitCount(requested&((1<<(part+1))-1))+"/"+Integer.bitCount(requested);
   if(single)syncStatus="Reading "+Health.names[part]+"…";
   if(history)syncStatus=Health.names[part]+" • checking saved history";
   if(!history)firstFragments=0;
@@ -189,15 +206,15 @@ final class TgSession {
  void advance(){
   if(!data.valid&&!history&&(data.index==2||data.index==4)&&
      (data.values[data.index].startsWith("Incomplete")||
-      (data.index==4&&(data.values[4].equals("No stored reading")||data.values[4].startsWith("Short reply"))))){
+      data.values[data.index].equals("No stored reading")||data.values[data.index].startsWith("Short reply"))){
    int part=data.index,guard=++serial;
    firstFragments=fragments;history=true;gap=true;syncStatus="Checking saved "+Health.names[part];render();
    ui.postDelayed(()->{if(live()&&syncing&&serial==guard){gap=false;readPart(part);}},650);
    return;
   }
-  if(data.valid){received++;owner.saveReading(data.index,data.values[data.index]);}
+  if(data.valid){if(!single)missing&=~(1<<data.index);received++;owner.saveReading(data.index,data.values[data.index]);}
   gap=true;int tag=++serial;render();
-  ui.postDelayed(()->{if(live()&&syncing&&tag==serial){gap=false;history=false;readPart(single||data.index==4?-1:data.index==2?4:data.index+1);}},500);
+  ui.postDelayed(()->{if(live()&&syncing&&tag==serial){gap=false;history=false;readPart(single?-1:nextMetric(data.index+1));}},500);
  }
  void incoming(String id,byte[] b){
   if(!live()||!ready)return;

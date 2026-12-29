@@ -21,19 +21,21 @@ final class Automation {
  int interval;
  boolean includeSleep,retrying;
  int attempts;
+ int pending;
+ long regular;
  String last="No automatic read yet";
  void completed(long now,int received){
   if(interval==0)return;
-  if(received==0&&!retrying){
+  if(received<4&&!retrying){
    health=now+MIN; retrying=true;
-  }else retrying=false;
+  }else {retrying=false;pending=0;}
  }
  void configure(long now,int minutes,boolean withSleep){
   int old=interval;boolean oldSleep=includeSleep;
   interval=minutes==15||minutes==30||minutes==60?minutes:0;
   includeSleep=interval>0&&withSleep;
   if(old!=interval){
-   health=now+15000;retrying=false;attempts=0;last="No automatic read yet";
+   pending=0;health=now+15000;retrying=false;attempts=0;last="No automatic read yet";
   }
   if(includeSleep!=oldSleep)sleep=now+35000;
  }
@@ -47,9 +49,11 @@ final class Automation {
   return quick&&now>=stress?STRESS:0;
  }
  void started(int task,long now){
-  if(quick&&(task==HEALTH||task==STEPS)){lastSteps=now;steps=now+(visible?20000:2*MIN);}
-  if(quick&&(task==HEALTH||task==STRESS)){lastStress=now;stress=now+(visible?MIN:5*MIN);}
-  if(task==HEALTH){attempts++;health=now+interval*MIN;}
+  if(quick&&((task==HEALTH&&(!retrying||(pending&1)!=0))||task==STEPS)){lastSteps=now;steps=now+(visible?20000:2*MIN);}
+  if(quick&&((task==HEALTH&&(!retrying||(pending&16)!=0))||task==STRESS)){lastStress=now;stress=now+(visible?MIN:5*MIN);}
+  if(task==HEALTH){attempts++;
+   if(!retrying||regular<=now)regular=now+interval*MIN;
+   health=regular;}
   if(task==SLEEP)sleep=now+6*60*MIN;
   if(task==BATTERY)battery=now+5*MIN;
  }

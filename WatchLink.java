@@ -238,8 +238,11 @@ public final class WatchLink extends Service {
  }
  void autoFinished(int count){
   if(automation.interval==0)return;
+  boolean retry=automation.retrying;
+  automation.pending=tg.missing;
   automation.completed(SystemClock.elapsedRealtime(),count);
-  automation.last="Auto #"+automation.attempts+" at "+tg.androidTime()+" • "+count+"/4 received";
+  automation.last=(retry?"Retry":"Auto")+" at "+tg.androidTime()+" • "+count+"/"+Integer.bitCount(tg.requested)+" received"
+    +(tg.missing==0?"":"\nMissing · "+tg.missingNames());
   schedule();
  }
  void checkDue(){
@@ -255,7 +258,7 @@ public final class WatchLink extends Service {
    automation.started(task,now);
    if(task==Automation.HEALTH){
     automation.last="Auto #"+automation.attempts+" started at "+tg.androidTime();
-    tg.sync(true);
+    tg.sync(true,automation.retrying?automation.pending:TgSession.FULL);
    }
    else if(task==Automation.STEPS)tg.one(0);
    else if(task==Automation.STRESS)tg.one(4);

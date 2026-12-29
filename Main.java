@@ -494,8 +494,14 @@ public class Main extends Activity {
   }
   syncHealth.setEnabled(enabled);
   for(Button control:controls)control.setEnabled(enabled);
-  if(clockNote!=null)clockNote.setText(ok?s.clockStatus:"Clock sync • disconnected");
-  if(settingText!=null)settingText.setText(ok?s.settingStatus:"Waiting for paired Optimus 2 Pro");
+  for(Button control:settingButtons)control.setEnabled(ok&&s.canEdit());
+  if(cancelChange!=null){
+   boolean waiting=ok&&s.change!=null;
+   cancelChange.setVisibility(waiting?View.VISIBLE:View.GONE);
+   if(waiting)cancelChange.setText(s.waitNote()+"\nTap to cancel");
+  }
+  if(clockNote!=null)clockNote.setText(ok?s.change!=null&&s.change.option==null?s.waitNote():s.clockStatus:"Clock sync • disconnected");
+  if(settingText!=null)settingText.setText(ok?s.change!=null?s.waitNote():s.settingStatus:"Waiting for paired Optimus 2 Pro");
   locateMessage.setText(ok?s.locateStatus:"Waiting for paired Optimus 2 Pro");
   locateWatch.setEnabled(enabled||locating);
   locateWatch.setText(locating?"Stop":"Ring • 8 s");
@@ -670,7 +676,7 @@ public class Main extends Activity {
   hero.addView(face,dp(side),dp(side));
   hero.setOnClickListener(v->{
    TgSession active=session();
-   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.34")
+   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.35")
     .setMessage(active==null?tgText.getText():active.summary()).setPositiveButton("Close",null).show();
   });
   tgText=txt(box,"Tap Scan to connect your watch.",14,gray);
@@ -802,6 +808,8 @@ public class Main extends Activity {
  final LinearLayout[] sheets=new LinearLayout[5];
  GlassPager pager;
  TextView settingText;
+ Button cancelChange;
+ final List<Button> settingButtons=new ArrayList<>();
  final List<Button> controls=new ArrayList<>();
  void select(int index){
   if(index!=tab&&hint!=null&&hint.hasFocus()){
@@ -809,6 +817,7 @@ public class Main extends Activity {
    getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(hint.getWindowToken(),0);
   }
   if(index==1&&tab!=1&&foreground&&WatchLink.current!=null)WatchLink.current.trackVisible(true);
+  if(index==3&&tab!=3&&session()!=null)session().editing();
   tab=index;if(index==2&&alertText!=null)wristPanel.render();if(index==1)refreshSchedule();
   for(int i=0;i<nav.length;i++){
    boolean active=i==index;
@@ -838,7 +847,7 @@ public class Main extends Activity {
    heading.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
    ImageView mark=new ImageView(this);mark.setImageResource(R.drawable.emblem);
    mark.setBackground(shape(0xff463560,20));mark.setContentDescription("About Aura Wear");
-   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.34\nFastrack Optimus 2 Pro + standard BLE explorer").setPositiveButton("Close",null).show());
+   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.35\nFastrack Optimus 2 Pro + standard BLE explorer").setPositiveButton("Close",null).show());
    brand.addView(mark,dp(48),dp(48));brand.setPadding(dp(3),0,dp(3),dp(14));sheet.addView(brand,-1,-2);
    TextView item=nav[i]=new TextView(this);item.setText(tabs[i]);item.setGravity(Gravity.CENTER);
    item.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));item.setSingleLine(true);item.setIncludeFontPadding(false);
@@ -853,7 +862,8 @@ public class Main extends Activity {
  String clock(int minutes){return String.format(Locale.ROOT,"%02d:%02d",minutes/60,minutes%60);}
  void edit(WatchSettings option){
   TgSession original=session();
-  if(original==null||!original.available())return;
+  if(original==null||!original.canEdit())return;
+  original.editing();
   boolean quiet=option==WatchSettings.QUIET,scheduled=option!=WatchSettings.WAKE;
   int[] range={quiet?1320:0,quiet?420:1439};
   LinearLayout form=new LinearLayout(this);form.setOrientation(1);form.setPadding(dp(20),dp(10),dp(20),0);
@@ -868,8 +878,8 @@ public class Main extends Activity {
   AlertDialog.OnClickListener send=(dialog,which)->{
    boolean on=which==AlertDialog.BUTTON_POSITIVE;
    if(on&&scheduled&&range[0]==range[1]){Toast.makeText(this,"Choose different start and end times",Toast.LENGTH_SHORT).show();return;}
-   if(session()!=original||!original.available()){Toast.makeText(this,"Watch busy or disconnected",Toast.LENGTH_SHORT).show();return;}
-   original.configure(option,on,range[0],range[1]);
+   if(session()!=original||!original.requestChange(option,on,range[0],range[1]))
+    Toast.makeText(this,"Setting not sent • check the connection or active transfer",Toast.LENGTH_SHORT).show();
   };
   new AlertDialog.Builder(this).setTitle(option.label).setView(form).setNeutralButton("Cancel",null)
    .setNegativeButton("Send off",send).setPositiveButton("Send on",send).show();
@@ -878,19 +888,20 @@ public class Main extends Activity {
  void confirmClock(){
   TgSession target=session();
   boolean paired=target!=null&&target.owner.compatible();
-  boolean idle=paired&&target.available()&&!target.locating;
+  boolean idle=paired&&target.canEdit();
+  if(idle)target.editing();
   java.time.ZonedDateTime now=java.time.ZonedDateTime.now();
   String message=now.format(java.time.format.DateTimeFormatter.ofPattern("EEE, dd MMM yyyy · HH:mm:ss"))+"\n"+now.getZone().getId()+"\n\n";
   AlertDialog.Builder prompt=new AlertDialog.Builder(this).setTitle("Watch date & time");
   if(!paired)message+="Connect your paired watch first.";
-  else if(!idle)message+="Watch busy. Finish the current transfer first.";
+  else if(!idle)message+=target.change!=null?target.waitNote():"Finish watch setup or the current transfer first.";
   else{
    message+="Experimental • set this Optimus 2 Pro to the phone’s current local time and date. Check both on the watch after sending.";
    prompt.setPositiveButton("Send now",(dialog,i)->{
-    if(target!=session()||target.owner!=WatchLink.current||!target.available()||target.locating){
-     Toast.makeText(this,"Connection changed or busy. Open again.",Toast.LENGTH_SHORT).show();return;
+    if(target!=session()||target.owner!=WatchLink.current||!target.requestChange(null,false,0,0)){
+     Toast.makeText(this,"Clock not sent • check the connection or active transfer.",Toast.LENGTH_SHORT).show();return;
     }
-    target.syncClock();
+
    });
   }
   prompt.setMessage(message).setNegativeButton(idle?"Cancel":"Close",null).show();
@@ -940,6 +951,10 @@ public class Main extends Activity {
    if(reduceMotion)face.stopMotion();
   });
   box=section(iris);
+  cancelChange=button(box,"Cancel pending change",()->{
+   TgSession s=session();if(s!=null)s.dropChange("Cancelled • not sent");
+  });
+  cancelChange.setVisibility(View.GONE);
   txt(box,"Display & focus",21,-1);
   settingText=txt(box,"Waiting for your watch",15,accent);
   txt(box,"Experimental controls. Only Send on or Send off changes your watch. Check each change on the watch.",14,gray);
@@ -952,7 +967,7 @@ public class Main extends Activity {
    row.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);row.setPadding(dp(16),0,dp(16),0);
    row.setCompoundDrawablesWithIntrinsicBounds(0,0,R.drawable.forward,0);
    row.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x38d8baff),shape(0x12ffffff,14),null));
-   controls.add(row);
+   settingButtons.add(row);
   }
   box=section(plum);txt(box,"On the watch",21,-1);
   txt(box,"Display & language",16,accent);
@@ -1027,7 +1042,7 @@ public class Main extends Activity {
   listen=button(card,"Start 40 s comparison",this::subscribe);
   listen.setVisibility(View.GONE);
   copy=button(card,"Copy BLE report",()->{
-   String text="Aura Wear 0.1.34\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
+   String text="Aura Wear 0.1.35\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("BLE report",text));
    Toast.makeText(this,"Report copied",Toast.LENGTH_SHORT).show();
   });

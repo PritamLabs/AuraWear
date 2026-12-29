@@ -1,39 +1,33 @@
-# Aura Wear 0.1.23 • Experimental Android build
+# Aura Wear · 0.1.24
 
-Use only with your own Fastrack Optimus 2 Pro. This project does not redistribute the Fastrack APK. No original companion app is required to run the test. Firmware 6.2.17 has not been tested with this build.
+Android companion for Fastrack Optimus 2 Pro, built for PritamLabs. The project is independent of the watch manufacturer. This is a private development backup.
 
-1. Select Go to BLE scan, scan and connect your own watch. Complete Android pairing only if required.
-2. Use Read watch battery & status. Aura enables notifications and queries watch info and battery. This uses vendor-specific BLE requests, not just Android signal readings. No firmware update, reset, system time change or unbind command is included.
-3. If the watch reports itself unpaired, Pair Aura with watch offers an optional, persistent companion pairing request. Only proceed if that is what you want. A rejection, timeout or additional verification can stop setup. Do not reset the watch to force a result.
-4. Watch pairing Yes means the watch reported a paired flag. This does not establish account ownership or full synchronization. Test Find Phone from the watch with alarm volume set comfortably. The alert lasts up to eight seconds and can be stopped in the app. A bonded watch starts status reads automatically. At zero alarm volume Aura requests vibration.
-5. Set up calling appears only with a usable watch-reported audio address. Compare the ending and only approve your own device. An existing bond opens Android Bluetooth settings. A separate unpaired address offers Android pairing. Check the Phone calls row for the actual connection state. This build does not force audio routing.
-6. Copy BLE report to share status manually. It includes the watch name and partial address. Do not share it publicly.
+## Start here
 
-## What was checked
-Static interoperability analysis used the supplied Fastrack Smart APK 6.51.0.3491260. The device-info, battery and calling-address request builders were traced through jp.m, jp.k and jp.l, respectively. The pairing flow is based on the non-legacy jp.f branch. Binding is not attempted automatically. An additional vendor verification response stops the flow. Find Phone handling uses the event dispatch to the TouchGUI listener. No replay of credentials, firmware image or arbitrary BLE command entry is included. Full settings readback, live sensor measurement, watch faces and unrestricted key remapping are outside this build.
+- Install the signed update over Aura Wear 0.1.23 to retain locally saved history. The application ID is `in.aurawear.lab`. Do not uninstall or clear storage to solve an update error.
+- On first use, open Lab and select your own watch. Android Bluetooth calling is separate from the BLE data link.
+- In Fitness, choose **Sync health** for activity, heart rate, SpO₂ and stress. Use **Read sleep duration** separately. **Read saved stress** reads the most recent usable entry from a watch response. It does not start a sensor.
+- A sync records a snapshot even when the value repeats. History is private to the installation, indexed by watch address. The watch record date and phone save time have different meanings. App data and personal measurements are not in this repository.
 
-The background service stays active on minimize and tries three times before confirmed pairing and retries at up to 60-second intervals after confirmation while the service runs. Profile tests and full Find Phone functionality still require hardware confirmation. The older Learn Find Phone fallback compares exact message patterns in memory and can misidentify events. Use the native listener first.
+## Rebuild and test
 
-## Build and tests
-Android 12+, JDK 21, build tools 35.0.0, Android platform 35, zip, Python 3. Set BUILD_TOOLS and ANDROID_JAR to absolute locations. Run bash build.sh. The script generates a local test key. It is not the signing key of the distributed test APK. Do not publish it.
-Run python3 tests/session.py for simulated GATT tests. After building, run the following for the remaining JVM tests.
+Use Linux with Bash, zip, Python 3, JDK 17 including keytool, Android SDK platform 35 and Build Tools 35.0.0. Set ANDROID_HOME to the SDK directory. Alternatively set BUILD_TOOLS to the build tools directory and ANDROID_JAR to the platform jar. The workspace fallback uses sibling android-15 and android-35 folders.
 
-    java -m jdk.compiler/com.sun.tools.javac.Main -cp out/classes -d out/tests tests/*.java
-    java -cp out/classes:out/tests in.aurawear.lab.Test
-    java -cp out/classes:out/tests in.aurawear.lab.TgTest
+```sh
+bash test.sh
+```
 
-## Alert test
-For model 564 and protocol 801, test the generic alert without granting notification access. The new encoder uses the notification layout observed in z9i, l2a and hcm. Watch rendering and reply codes require device testing. After a successful display test, optional Android notification access and All apps or individual selection allow generic app alerts only. All apps includes future apps in the same user profile. Ongoing, non-clearable, foreground service, group summary and Aura notifications are excluded. If Android hides an app label, Aura uses its package name. No notification text is read or stored. Selections are saved per BLE address. Disconnect clears pending alerts. Same-address pairing restores choices. A different watch starts with forwarding off. Updates within 10 seconds per app and duplicates are skipped. Up to 12 different app alerts wait for up to 30 seconds while busy. Disconnect in the service notification to stop automatic BLE retries. Reboot and force-stop require starting Aura manually. The audio profile remains Android-managed.
+This compiles Java and resources directly, packages and signs the APK, verifies its signature and runs the local tests. No Gradle or vendor APK is needed. The output is out/AuraWear-0.1.24.apk. To build without running tests, use bash build.sh.
 
-Run java -cp out/classes:out/tests in.aurawear.lab.AlertTest for retry and notification framing tests.
+**Signing matters.** Fresh builds generate a new local test key. A different signing certificate cannot update the installed test app. Use a protected copy of the original PKCS12 with AURA_KEYSTORE and AURA_STORE_PASS in your local environment for compatible updates. Do not commit the key or password. Check the installed-build signer fingerprint against docs/continuity.md before distributing. This test identity is unsuitable for a public production release.
 
-## 0.1.18
-Auto-connect on open uses the last verified BLE address, falling back to a saved per-watch alert key or an unambiguous compatible Android bond. If no safe match exists, select the BLE watch once. Manual disconnect cancels retries. Reopening Aura with the toggle on starts another session. Android controls calling separately. Automatic setup never requests pairing. Run AutoTest along with the other JVM tests.
-Version 0.1.18 requests Android Bluetooth enable on foreground entry after Nearby devices access. Cancel suppresses automatic prompts for that visit. Test with PowerTest.
+## Project map
 
-In Fitness, Sync health reads daily totals, heart rate and SpO₂. Read saved SpO₂ checks the watch independently. After a timeout it requests history once. Read sleep duration uses the current sleep header. These are experimental stored records. No sensor is started by reading. A historical value can be older than today. Check the date against the watch.
+- Main, Face, GlassPager and Swipe implement the interface. AudioPanel monitors Android call profiles.
+- WatchLink owns the foreground connection, retries and notification delivery. TgSession serializes requests. Health and Metric parse and format readings. HealthLog stores successful snapshots.
+- WatchSettings contains the user-confirmed controls. Relay and AlertStore implement opt-in app-name forwarding.
+- tests contains Java fixtures, simulated GATT tests and a SQLite reopen test. See [continuity notes](docs/continuity.md) and [historical notes](docs/earlier-notes.md).
 
-Settings sends individual changes only after a confirmation. Schedules are suggested inputs. A reply does not establish the setting was applied. Verify on the device. Hourly monitoring can increase power use. No physical watch or Android UI test was available.
+## Known limits
 
-## 0.1.23
-Fitness saves every successful activity, heart rate, SpO₂ and sleep sync result per BLE watch address in app-private SQLite. Identical syncs stay separate. History displays phone save time and the watch record date. It does not collect unsynced tests directly from the sensors. Failed requests do not replace successful results. Clear data or uninstall removes this local history. See tests/history.py and tests/session.py.
+Status, stored SpO₂, heart rate, activity and calling worked in earlier device tests. Stress in 0.1.24 is experimental. Check a fresh result on the watch, sync twice and confirm both history entries after reopening. If the watch has no saved stress value, the app does not fabricate a score. This app does not perform firmware updates, resets, or full watch backups.

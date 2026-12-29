@@ -49,7 +49,7 @@ final class HealthLog extends SQLiteOpenHelper {
   String stamp(){return new java.text.SimpleDateFormat("dd MMM yyyy · HH:mm:ss",Locale.getDefault()).format(new Date(time));}
  }
  static final class Page {
-  final Entry[] latest=new Entry[4];
+  final Entry[] latest=new Entry[Health.names.length];
   final ArrayList<Entry> rows=new ArrayList<>();
   boolean more;
  }
@@ -60,7 +60,7 @@ final class HealthLog extends SQLiteOpenHelper {
    Page page=new Page();
    try{
     SQLiteDatabase sql=getReadableDatabase();
-    for(int k=0;k<4;k++){
+    for(int k=0;k<Health.names.length;k++){
      try(Cursor c=sql.rawQuery(LAST,new String[]{watch,""+k})){
       if(c.moveToFirst())page.latest[k]=new Entry(c);
      }

@@ -8,14 +8,14 @@ with tempfile.TemporaryDirectory() as tmp:
  for ddl in re.findall(r'execSQL\("([^"]+)"',src):db.execute(ddl)
  for watch in ('A','B'):
   for i in range(73):
-   db.execute('insert into readings(watch,metric,synced,result) values(?,?,?,?)',(watch,i%4,10000-i,watch+' repeated'))
+   db.execute('insert into readings(watch,metric,synced,result) values(?,?,?,?)',(watch,i%5,10000-i,watch+' repeated'))
  db.commit()
  db.close()
  db=sqlite3.connect(name)
  for watch,top in [('A',73),('B',146)]:
-  for metric in range(4):
+  for metric in range(5):
    row=db.execute(last,(watch,str(metric))).fetchone()
-   assert row[0]==top-(-metric%4) and row[3]==watch+' repeated'
+   assert row[0]==top-((72-metric)%5) and row[3]==watch+' repeated'
   before=2**63-1
   ids=[]
   while True:

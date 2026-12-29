@@ -148,12 +148,12 @@ final class TgSession {
  String channel;
  int fragments,firstFragments;
  void one(int part){
-  if(!available()||(part!=2&&part!=3))return;
+  if(!available()||(part!=2&&part!=3&&part!=4))return;
   active=syncing=single=true;history=false;readPart(part);
  }
  void sync(){
   if(!available())return;
-  active=syncing=true;history=single=false;Arrays.fill(data.success,0,3,false);Arrays.fill(data.values,0,3,"Waiting");readPart(0);
+  active=syncing=true;history=single=false;data.success[4]=false;data.values[4]="Waiting";Arrays.fill(data.success,0,3,false);Arrays.fill(data.values,0,3,"Waiting");readPart(0);
  }
  void readPart(int part){
   if(!live()||!syncing)return;
@@ -161,9 +161,9 @@ final class TgSession {
    active=syncing=false;syncStatus="Sync ended • "+androidTime();render();return;
   }
   int tag=++serial;
-  syncStatus="Reading "+Health.names[part]+" • "+(part+1)+"/3";
+  syncStatus="Reading "+Health.names[part]+" • "+(part==4?4:part+1)+"/4";
   if(single)syncStatus="Reading "+Health.names[part]+"…";
-  if(history)syncStatus="SpO₂ • checking saved history";
+  if(history)syncStatus=Health.names[part]+" • checking saved history";
   if(!history)firstFragments=0;
   channel=null;fragments=0;
   owner.seq=owner.seq%65534+1;
@@ -171,10 +171,10 @@ final class TgSession {
   render();
   if(!write(0x27f6,request)){data.done("Request unavailable");advance();return;}
   ui.postDelayed(()->{
-   if(live()&&syncing&&serial==tag){if(part==2&&!history){
-    firstFragments=fragments;history=true;gap=true;serial++;ui.postDelayed(()->{if(live()&&syncing){gap=false;readPart(2);}},650);return;
+   if(live()&&syncing&&serial==tag){if((part==2||part==4)&&!history){
+    firstFragments=fragments;history=true;gap=true;serial++;ui.postDelayed(()->{if(live()&&syncing){gap=false;readPart(part);}},650);return;
    }
-   data.done(part==2?"SpO₂ • "+(data.packets>0?"incomplete reply":fragments+firstFragments>0?"unmatched or incomplete reply":"no reply on either request")+" • current "+firstFragments+" / history "+fragments+" packets"+(channel==null?"":" on "+channel):data.packets==0?"No matching reply within 12 s":"Incomplete • "+data.packets+" packets");advance();}
+   data.done((part==2||part==4)?Health.names[part]+" • "+(data.packets>0?"incomplete reply":fragments+firstFragments>0?"unmatched or incomplete reply":"no reply on either request")+" • current "+firstFragments+" / history "+fragments+" packets"+(channel==null?"":" on "+channel):data.packets==0?"No matching reply within 12 s":"Incomplete • "+data.packets+" packets");advance();}
   },12000);
  }
  String androidTime(){return new java.text.SimpleDateFormat("HH:mm",Locale.getDefault()).format(new Date());}
@@ -182,15 +182,15 @@ final class TgSession {
  void advance(){
   if(data.valid)owner.saveReading(data.index,data.values[data.index]);
   gap=true;int tag=++serial;render();
-  ui.postDelayed(()->{if(live()&&syncing&&tag==serial){gap=false;readPart(single||data.index==2?-1:data.index+1);}},500);
+  ui.postDelayed(()->{if(live()&&syncing&&tag==serial){gap=false;history=false;readPart(single||data.index==4?-1:data.index==2?4:data.index+1);}},500);
  }
  void incoming(String id,byte[] b){
   if(!live()||!ready)return;
-  if(syncing&&!gap&&data.index==2&&b!=null&&b.length>1&&b[0]==51){
+  if(syncing&&!gap&&(data.index==2||data.index==4)&&b!=null&&b.length>1&&b[0]==51){
    fragments++;
    if(channel==null||channel.equals(id)){
     if(data.accept(b)){advance();return;}
-    if(data.oxygen!=null)channel=id;else channel=null;
+    if(data.frame!=null)channel=id;else channel=null;
    }
    return;
   }
@@ -207,7 +207,7 @@ final class TgSession {
    }
    return;
   }
-  if(syncing&&!gap&&data.index!=2&&id.equals("27F7")&&data.accept(b)){advance();return;}
+  if(syncing&&!gap&&data.index!=2&&data.index!=4&&id.equals("27F7")&&data.accept(b)){advance();return;}
   if(locating&&id.equals("27F2")&&b!=null&&b.length>=2&&b[0]==3&&b[1]==18){
    locateStatus="Watch replied • check vibration";render();return;
   }

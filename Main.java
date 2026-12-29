@@ -121,7 +121,7 @@ public class Main extends Activity {
   getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
  }
  TextView syncMessage,locateMessage;
- TextView[] readings=new TextView[4];
+ TextView[] readings=new TextView[Health.names.length];
  Button syncHealth,locateWatch;
  String logWatch="";
  long logRevision=-1,loadToken;
@@ -180,7 +180,7 @@ public class Main extends Activity {
   loadHistory();
   boolean failed=HealthLog.get(this).failed.contains(logWatch);
   logSummary.setText(failed?"Some readings could not be saved. Check phone storage.":logError?"History unavailable":"Auto-save on  •  Stored on this phone for this watch");
-  for(int i=0;i<4;i++){
+  for(int i=0;i<Health.names.length;i++){
    HealthLog.Entry saved=logPage==null?null:logPage.latest[i];
    String current=s==null?"Not read":s.data.values[i];
    boolean idle=current.equals("Not read");
@@ -196,10 +196,10 @@ public class Main extends Activity {
    readings[i].setText(extra);
   }
  }
- final TextView[] figures=new TextView[4];
+ final TextView[] figures=new TextView[Health.names.length];
  void metric(LinearLayout parent,int i){
-  int[] tones={0xffccef98,0xffffb0bd,0xff9cd8ff,0xffdcc3ff};
-  String[] labels={"Steps","Heart rate · bpm","SpO₂","Sleep"};
+  int[] tones={0xffccef98,0xffffb0bd,0xff9cd8ff,0xffdcc3ff,0xffffc990};
+  String[] labels={"Steps","Heart rate · bpm","SpO₂","Sleep","Stress · saved score"};
   TextView label=txt(parent,labels[i],14,tones[i]);label.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
   figures[i]=txt(parent,"—",i==0?48:i==3?30:36,paper);
   figures[i].setLetterSpacing(-.04f);
@@ -235,13 +235,17 @@ public class Main extends Activity {
   LinearLayout oxygen=section(iris);
   controls.add(button(oxygen,"Read saved SpO₂",()->{TgSession s=session();if(s!=null)s.one(2);}));
   txt(oxygen,"Measure on the watch first. Aura reads saved values and checks history once if the request times out.",14,gray);
+  LinearLayout stress=section(0xff36291f);
+  metric(stress,4);
+  controls.add(button(stress,"Read saved stress",()->{TgSession s=session();if(s!=null)s.one(4);}));
+  txt(stress,"Beta · Measure Stress on the watch first. Check the score and date against your watch.",14,gray);
   LinearLayout sleep=section(plum);
   metric(sleep,3);
   controls.add(button(sleep,"Read sleep duration",()->{TgSession s=session();if(s!=null)s.one(3);}));
   LinearLayout saved=section(dusk);txt(saved,"History",22,paper);historyPanel(saved);
   LinearLayout sports=section(grape);
   txt(sports,"Sports & wellbeing",21,-1);
-  txt(sports,"Start Sports or Multisport on your watch. Stress and breathing are watch-only. Aura does not import those records yet.",15,gray);
+  txt(sports,"Start Sports or Multisport on your watch. Breathing is watch-only. Aura does not import those records yet.",15,gray);
   button(sports,"Monitoring settings",()->select(3));
   group=0;
   LinearLayout locate=section(dusk);
@@ -456,7 +460,7 @@ public class Main extends Activity {
   hero.addView(face,dp(side),dp(side));
   hero.setOnClickListener(v->{
    TgSession active=session();
-   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.23")
+   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.24")
     .setMessage(active==null?tgText.getText():active.summary()).setPositiveButton("Close",null).show();
   });
   tgText=txt(box,"Tap Scan to connect your watch.",14,gray);
@@ -610,7 +614,7 @@ public class Main extends Activity {
    heading.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
    ImageView mark=new ImageView(this);mark.setImageResource(R.drawable.emblem);
    mark.setBackground(shape(0xff463560,20));mark.setContentDescription("About Aura Wear");
-   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.23\nFastrack Optimus 2 Pro").setPositiveButton("Close",null).show());
+   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.24\nFastrack Optimus 2 Pro").setPositiveButton("Close",null).show());
    brand.addView(mark,dp(48),dp(48));brand.setPadding(dp(3),0,dp(3),dp(14));sheet.addView(brand,-1,-2);
    TextView item=nav[i]=new TextView(this);item.setText(tabs[i]);item.setGravity(Gravity.CENTER);
    item.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));item.setSingleLine(true);item.setIncludeFontPadding(false);
@@ -711,7 +715,7 @@ public class Main extends Activity {
   listen=button(card,"Start 40 s comparison",this::subscribe);
   listen.setVisibility(View.GONE);
   copy=button(card,"Copy BLE report",()->{
-   String text="Aura Wear 0.1.23\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
+   String text="Aura Wear 0.1.24\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("BLE report",text));
    Toast.makeText(this,"Report copied",Toast.LENGTH_SHORT).show();
   });

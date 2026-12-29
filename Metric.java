@@ -3,7 +3,7 @@ import java.util.regex.*;
 final class Metric {
  static final Pattern[] patterns={
   Pattern.compile("([0-9]+) steps"),Pattern.compile("([0-9]+) bpm"),
-  Pattern.compile("([0-9]+)%"),Pattern.compile("([0-9]+ h [0-9]+ min)")
+  Pattern.compile("([0-9]+)%"),Pattern.compile("([0-9]+ h [0-9]+ min)"),Pattern.compile("([0-9]+) stress")
  };
  static String[] display(int index,String record){
   int split=record.indexOf("  •  ");

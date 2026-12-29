@@ -1,0 +1,61 @@
+name: Capture app screens
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/screens.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screens:
+    if: github.repository == 'PritamLabs/AuraWear' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Boot a clean Android 14 emulator
+        run: |
+          set -eu
+          sudo chgrp "$(id -gn)"  /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image='system-images;android-34;default;x86_64'
+          "$sdk/sdkmanager" "emulator" "$image"
+          echo no | "$sdk/avdmanager" create avd -n demo -k "$image" --device pixel_5
+          "$ANDROID_HOME/emulator/emulator" @demo -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail -40 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          adb shell input keyevent 82
+          adb shell wm size 720x1520
+          adb shell wm density 280
+      - name: Exercise the archived build without personal data
+        run: |
+          set -eu
+          python3 tests/archive.py
+          adb install -g artifacts/AuraWear-0.1.24.apk
+          adb shell am start -W -n in.aurawear.lab/.Main
+          sleep 3
+          mkdir -p docs/screens
+          for tab in Watch Fitness Alerts Settings Lab; do
+            adb shell uiautomator dump /sdcard/view.xml
+            adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
+            python3 tests/tap.py "$RUNNER_TEMP/view.xml" "$tab"
+            sleep 1
+            adb shell dumpsys activity activities | grep -E 'ResumedActivity.*in.aurawear.lab|topResumedActivity.*in.aurawear.lab'
+            adb exec-out screencap -p > "docs/screens/$tab.png"
+          done
+          test "$(sha256sum docs/screens/*.png | cut -d' ' -f1 | sort -u | wc -l)" -eq 5
+      - name: Save only the five emulator screenshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/screens/{Watch,Fitness,Alerts,Settings,Lab}.png
+          git diff --cached --quiet && exit 0
+          git commit -m 'Capture the five Aura Wear tabs on Android 14'
+          gh auth setup-git
+          git push origin HEAD:main

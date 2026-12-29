@@ -46,6 +46,7 @@ final class Wrist implements Runnable {
   if(due!=Long.MAX_VALUE)w.h.postDelayed(this,Math.max(1500,due-n));
  }
  public void run(){
+  if(w.probe!=null)return;
   if(w!=WatchLink.current||w.token!=WatchLink.generation||!w.compatible())return;
   long n=now();
   if(walk!=null&&(walk.expired(n)||!day.equals(LocalDate.now().toString())))

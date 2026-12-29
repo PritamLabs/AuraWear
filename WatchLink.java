@@ -19,6 +19,7 @@ public final class WatchLink extends Service {
  int retries; boolean restore, finderOff;
  long token;
  boolean busy;
+ ButtonLab probe;
  TgSession tg;
  final PhoneTone ring=new PhoneTone(this);
  String findKey;
@@ -31,6 +32,7 @@ public final class WatchLink extends Service {
   byte[] frame=value==null?null:value.clone();
   h.post(()->{
    if(g!=gatt)return;
+   if(probe!=null)probe.event(id,frame,t);
    if(this.frame!=null&&id.equals("27F7")){
     int result=Alerts.reply(frame,seq);
     if(result>=0)endAlert("Watch replied • code "+result+" • check display");
@@ -177,6 +179,7 @@ public final class WatchLink extends Service {
   }catch(RuntimeException e){finishLink("Check Nearby devices and Bluetooth");}
  }
  void release(){
+  probe=null;
   wrist.disconnected();
   frame=null;alertTx=null;alertStatus="Send a test first. Check the watch display.";
   if(tg!=null){tg.cancel();tg=null;}
@@ -233,6 +236,7 @@ public final class WatchLink extends Service {
  }
  final Runnable autoTask=this::runAutomation;
  void runAutomation(){
+  if(probe!=null)return;
   if(current!=this||token!=generation||!compatible()||tg.blocked)return;
   long now=SystemClock.elapsedRealtime();
   int task=automation.due(now);

@@ -219,7 +219,10 @@ public class Main extends Activity {
    boolean opening=logBody.getVisibility()!=View.VISIBLE;
    logBody.setVisibility(opening?View.GONE:View.VISIBLE);
    historyToggle.setText(opening?"Hide saved readings":"View saved readings");
-   if(opening){pages.clear();logRevision=-1;refreshHealth();}
+   if(opening){
+    pages.clear();logRevision=-1;refreshHealth();
+    logBody.post(()->pager.screens[1].smoothScrollTo(0,box.getTop()));
+   }
   });
   logBody=new LinearLayout(this);logBody.setOrientation(1);box.addView(logBody);
   logBody.setVisibility(View.GONE);
@@ -320,6 +323,10 @@ public class Main extends Activity {
    else Toast.makeText(this,"Wait for watch setup or the current transfer",Toast.LENGTH_SHORT).show();
   });
   button(box,"Health trends",this::showTrends);
+  button(box,"Compare readings",()->{
+   if(logBody.getVisibility()!=View.VISIBLE)historyToggle.performClick();
+   else pager.screens[1].smoothScrollTo(0,((View)logBody.getParent()).getTop());
+  });
   txt(box,"Calories and distance use unconfirmed watch units.",13,gray);
   LinearLayout pair=new LinearLayout(this);
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);

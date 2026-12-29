@@ -15,6 +15,7 @@ public final class WatchLink extends Service {
  BluetoothDevice watch;
  LinkStats stats;
  String label, message;
+ int setupFailures;boolean remembered,requireBond;
  int retries; boolean restore, finderOff;
  long token;
  boolean busy;
@@ -101,9 +102,9 @@ public final class WatchLink extends Service {
  static final String CHANNEL="aura_link";
  static final int FLAGS=PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT;
  public IBinder onBind(Intent i){return null;}
- static void begin(Main a,BluetoothDevice d,String name){
+ static void begin(Main a,BluetoothDevice d,String name,boolean automatic){
   last="";
-  a.startForegroundService(new Intent(a,WatchLink.class).putExtra("device",d).putExtra("name",name).putExtra("token",++generation));
+  a.startForegroundService(new Intent(a,WatchLink.class).putExtra("device",d).putExtra("automatic",automatic).putExtra("name",name).putExtra("token",++generation));
  }
  static void cancel(){
   generation++;
@@ -127,6 +128,8 @@ public final class WatchLink extends Service {
   release();token=requested;current=this;retries=0;restore=finderOff=false;
   watch=i.getParcelableExtra("device");label=i.getStringExtra("name");
   try{
+   setupFailures=0;requireBond=i.getBooleanExtra("automatic",false);
+   remembered=watch.getAddress().equals(getSharedPreferences("link",0).getString("device",""));
    choices=new AlertStore(this,watch.getAddress());choices.load(alerts);
    getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CHANNEL,"Watch connection",NotificationManager.IMPORTANCE_LOW));
    startForeground(18,notice("Connecting…"),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
@@ -139,16 +142,42 @@ public final class WatchLink extends Service {
   try{getSystemService(NotificationManager.class).notify(18,notice(s));}catch(RuntimeException ignored){}
   if(screen!=null)screen.present(this);
  }
+ void setup(BluetoothGatt expected){
+  if(gatt!=expected||expected==null||stats==null||tg!=null||current!=this)return;
+  if(busy){h.postDelayed(()->setup(expected),1000);return;}
+  try{
+   if(watch.getBondState()==BluetoothDevice.BOND_BONDED&&Fastrack.matches(watch.getName())){
+    tg=new TgSession(this);tg.begin();
+   }
+  }catch(SecurityException ex){finishLink("Nearby devices access required");}
+ }
+ void setupResult(TgSession s){
+  if(s!=tg||gatt!=s.g)return;
+  if(compatible()){
+   setupFailures=0;remembered=true;requireBond=true;
+   getSharedPreferences("link",0).edit().putString("device",watch.getAddress()).apply();
+   return;
+  }
+  if(!AutoTarget.retrySetup(setupFailures,s.pair,s.afterBind,s.blocked))return;
+  int attempt=++setupFailures;
+  s.phase+=" • retry "+attempt+"/2";
+  h.postDelayed(()->{
+   if(s!=tg||gatt!=s.g||s.active||busy)return;
+   if(attempt==2||!s.ready){retry("Watch setup incomplete");return;}
+   s.cancel();tg=null;setup(s.g);
+  },1500);
+ }
  void connect(){
   if(current!=this||token!=generation)return;
   if(checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT)!=0){finishLink("Nearby devices access required");return;}
   if(!getSystemService(BluetoothManager.class).getAdapter().isEnabled()){retry("Bluetooth off");return;}
   publish("Connecting to watch…");
   try{
+   if(requireBond&&watch.getBondState()!=BluetoothDevice.BOND_BONDED){finishLink("Watch unpaired • use BLE scan to pair again");return;}
    BluetoothGatt g=watch.connectGatt(getApplicationContext(),false,cb,BluetoothDevice.TRANSPORT_LE);
    gatt=g;
    if(g==null){retry("Connection unavailable");return;}
-   h.postDelayed(()->{if(gatt==g&&stats==null)retry("Connection timed out");},20000);
+   h.postDelayed(()->{if(gatt==g&&stats==null)retry("Connection timed out");},retries==0?12000:18000);
   }catch(RuntimeException e){finishLink("Check Nearby devices and Bluetooth");}
  }
  void release(){
@@ -193,23 +222,27 @@ public final class WatchLink extends Service {
  final BluetoothGattCallback cb=new BluetoothGattCallback(){
   public void onConnectionStateChange(BluetoothGatt g,int code,int state){h.post(()->{
    if(gatt!=g)return;
-   if(code==0&&state==2)try{if(g.discoverServices())return;}catch(RuntimeException ignored){}
+   if(code==0&&state==2){
+    h.postDelayed(()->{
+     if(gatt!=g||stats!=null)return;
+     try{if(g.discoverServices())return;}catch(RuntimeException ignored){}
+     retry("Discovery unavailable");
+    },450);
+    return;
+   }
    retry("Link lost ("+code+")");
   });}
   public void onServicesDiscovered(BluetoothGatt g,int code){h.post(()->{
    if(gatt!=g)return;
+   if(stats!=null)return;
    if(code!=0){retry("Discovery failed");return;}
    String base="-0000-1000-8000-00805f9b34fb";
-   if(g.getService(UUID.fromString("000027f0"+base))==null||g.getService(UUID.fromString("00002760"+base))==null){finishLink("Profile mismatch");return;}
+   if(g.getService(UUID.fromString("000027f0"+base))==null||g.getService(UUID.fromString("00002760"+base))==null){if(remembered&&retries<2)retry("Services incomplete");else finishLink("Profile mismatch");return;}
    stats=new LinkStats(SystemClock.elapsedRealtime());
    publish("BLE connected • background active");
    h.postDelayed(sample,3000);h.postDelayed(batteryPoll,300000);
    h.postDelayed(()->{if(gatt==g)retries=0;},30000);
-   h.postDelayed(()->{
-    try{if(gatt==g&&!busy&&tg==null&&watch.getBondState()==BluetoothDevice.BOND_BONDED&&Fastrack.matches(watch.getName())){
-     tg=new TgSession(WatchLink.this);tg.begin();
-    }}catch(SecurityException ex){finishLink("Nearby devices access required");}
-   },900);
+   h.postDelayed(()->setup(g),900);
   });}
   public void onReadRemoteRssi(BluetoothGatt g,int r,int c){h.post(()->{if(g==gatt&&stats!=null)stats.sample(SystemClock.elapsedRealtime(),r,c,screen==null);});}
   public void onDescriptorWrite(BluetoothGatt g,BluetoothGattDescriptor d,int c){h.post(()->{if(g==gatt&&tg!=null&&tg.pending==d){tg.descriptor(d,c);return;}if(g==gatt&&screen!=null&&screen.pending==d)screen.callback.onDescriptorWrite(g,d,c);});}

@@ -11,5 +11,5 @@ zip -qj out/raw.apk out/classes.dex
 if [ ! -f out/test.p12 ]; then
  keytool -genkeypair -keystore out/test.p12 -alias test -keyalg RSA -keysize 3072 -validity 3650 -storepass android -dname "CN=Aura Wear Local Test"
 fi
-"$B/apksigner" sign --ks out/test.p12 --ks-pass pass:android --out out/AuraWear-0.1.15.apk out/aligned.apk
-"$B/apksigner" verify --verbose out/AuraWear-0.1.15.apk
+"$B/apksigner" sign --ks out/test.p12 --ks-pass pass:android --out out/AuraWear-0.1.16.apk out/aligned.apk
+"$B/apksigner" verify --verbose out/AuraWear-0.1.16.apk

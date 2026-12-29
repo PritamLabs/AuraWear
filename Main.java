@@ -153,10 +153,67 @@ public class Main extends Activity {
  TextView tgText;
  Button syncTg,bindTg,callTg;
  TgSession session(){WatchLink w=WatchLink.current;return w!=null&&w.gatt==link?w.tg:null;}
+ CheckBox autoOpen;
+ TextView callingState;
+ boolean launching;
+ final Runnable openWatch=this::resumeWatch;
+ String savedAddress(){
+  String addr=getSharedPreferences("link",0).getString("device","");
+  if(addr.isEmpty()){
+   String old=getSharedPreferences("watch_alerts",0).getString("last","");
+   if(old.startsWith("ble."))addr=old.substring(4);
+  }
+  return addr;
+ }
+ void resumeWatch(){
+  if(WatchLink.screen!=this||!AutoTarget.canStart(autoOpen.isChecked(),WatchLink.current!=null,launching,checking!=null,scan!=null))return;
+  if(!allowed()){tgText.setText("Allow Nearby devices via BLE scan to connect.");return;}
+  try{
+   if(adapter==null||!adapter.isEnabled()){
+    tgText.setText("Turn on Bluetooth to reconnect.");
+    if(adapter!=null)ui.postDelayed(openWatch,3000);
+    return;
+   }
+   String remembered=savedAddress();
+   Map<String,BluetoothDevice> paired=new HashMap<>();
+   for(BluetoothDevice d:adapter.getBondedDevices()){
+    String addr=d.getAddress();
+    if(!Fastrack.matches(d.getName())||d.getType()==BluetoothDevice.DEVICE_TYPE_CLASSIC)continue;
+    if(!addr.equals(remembered)){
+     boolean voice=false;
+     ParcelUuid[] ids=d.getUuids();
+     if(ids!=null)for(ParcelUuid id:ids){
+      String code=Report.id(id.getUuid());
+      if(code.equals("111E")||code.equals("1108")||code.equals("1131"))voice=true;
+     }
+     if(voice)continue;
+     BluetoothClass type=d.getBluetoothClass();
+     if(type!=null&&type.getMajorDeviceClass()==BluetoothClass.Device.Major.AUDIO_VIDEO)continue;
+     if(d.getType()!=BluetoothDevice.DEVICE_TYPE_LE&&!Fastrack.clean(d.getName()).endsWith(Fastrack.clean(addr).substring(8)))continue;
+    }
+    paired.put(addr,d);
+   }
+   String selected=AutoTarget.choose(remembered,paired.keySet());
+   if(selected==null){tgText.setText("Select your watch once in BLE scan. Aura will remember its data address.");return;}
+   BluetoothDevice d=paired.get(selected);
+   connect(d,1,d.getName(),true);
+  }catch(RuntimeException ex){tgText.setText("Auto-connect unavailable • use BLE scan");}
+ }
+ void autoPanel(LinearLayout box){
+  autoOpen=new CheckBox(this);autoOpen.setText("Auto-connect on open");autoOpen.setTextColor(mint);
+  autoOpen.setChecked(getSharedPreferences("link",0).getBoolean("auto",true));
+  autoOpen.setSaveEnabled(false);box.addView(autoOpen,-1,dp(46));
+  autoOpen.setOnClickListener(v->{
+   getSharedPreferences("link",0).edit().putBoolean("auto",autoOpen.isChecked()).apply();
+   ui.removeCallbacks(openWatch);if(autoOpen.isChecked())resumeWatch();
+  });
+  callingState=txt(box,"Checking call audio…",14,gray);
+ }
  void tgPanel(){
   LinearLayout box=section(0xff142b36);
   txt(box,"Optimus 2 Pro",22,-1);
   tgText=txt(box,"Connect your paired watch below, then read its status.",16,mint);
+  autoPanel(box);
   syncTg=button(box,"Read watch battery & status",()->{
    WatchLink w=WatchLink.current;
    if(link==null||stats==null||w==null||w.frame!=null||w.gatt!=link||checking!=null||trial!=null){
@@ -192,7 +249,7 @@ public class Main extends Activity {
   });
   bindTg.setVisibility(View.GONE);callTg.setVisibility(View.GONE);
   button(box,"Go to BLE scan",()->{
-   if(link!=null){Toast.makeText(this,"BLE already connected",Toast.LENGTH_SHORT).show();return;}
+   ui.removeCallbacks(openWatch);
    ((ScrollView)page.getParent()).smoothScrollTo(0,((View)hint.getParent()).getTop()+hint.getTop()-dp(40));
   });
  }
@@ -271,7 +328,7 @@ public class Main extends Activity {
   super.onCreate(b);getWindow().setStatusBarColor(0xff090e18);
   ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(0xff090e18);
   page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(16),dp(18),dp(24));scroll.addView(page);setContentView(scroll);
-  txt(page,"A U R A    /    WEAR      •      0.1.15",13,mint);
+  txt(page,"A U R A    /    WEAR      •      0.1.16",13,mint);
   txt(page,"Watch diagnostics",29,-1);
   tgPanel();healthPanel();finderPanel();alertPanel();
   audio=new AudioPanel(this);
@@ -286,7 +343,7 @@ public class Main extends Activity {
   listen=button(card,"Start 40 s comparison",this::subscribe);
   listen.setVisibility(View.GONE);
   copy=button(card,"Copy BLE report",()->{
-   String text="Aura Wear 0.1.15\n"+tgText.getText()+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
+   String text="Aura Wear 0.1.16\n"+tgText.getText()+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("BLE report",text));
    Toast.makeText(this,"Report copied",Toast.LENGTH_SHORT).show();
   });
@@ -331,7 +388,7 @@ public class Main extends Activity {
   ScanCallback old=scan;scan=null;
   if(old!=null)try{scanner.stopScan(old);}catch(RuntimeException ignored){}
  }
- void close(){WatchLink.cancel();detach();}
+ void close(){ui.removeCallbacks(openWatch);launching=false;WatchLink.cancel();detach();}
  void detach(){
   finderReset();endSignal();
   getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -353,11 +410,14 @@ public class Main extends Activity {
   }
   if(!accept)return;
   if(!exact)n="Suffix match";
+
   if(source==1 && d.getType()==BluetoothDevice.DEVICE_TYPE_CLASSIC)return;
   if(!seen.add(n,d,source))return;
   list.removeAllViews();
   for(String name:seen.groups.keySet()){
    List<BluetoothDevice> options=seen.ordered(name);
+   String known=savedAddress();
+   options.sort(Comparator.comparingInt(device->device.getAddress().equals(known)?0:1));
    txt(list,Fastrack.source(seen.groups.get(name).get(options.get(0)))+(name.equals("SUFFIX MATCH")?" • identity unverified":""),14,mint);
    button(list,"Connect • "+name,()->connect(options.get(0),1,name));
    if(options.size()>1){
@@ -393,12 +453,15 @@ public class Main extends Activity {
   }catch(RuntimeException e){close();status.setText("Bluetooth unavailable. Retry.");}
  }
  void hideReport(){copy.setVisibility(View.GONE);detail.setVisibility(View.GONE);detail.setText("");}
- void connect(BluetoothDevice d,int number,String name){
+ void connect(BluetoothDevice d,int number,String name){connect(d,number,name,false);}
+ void connect(BluetoothDevice d,int number,String name,boolean automatic){
+  if(launching||(WatchLink.current!=null&&d.equals(WatchLink.current.watch)))return;
   if(checking!=null){status.setText("Waiting for Android pairing");return;}
   pairing.setText("");pairing.setVisibility(View.GONE);profile=null;hideReport();
   close();signal.setText("");signal.setVisibility(View.GONE);trial=null;status.setText("Connecting over BLE…");info.setText(name+" • option "+number);
   try{
-   WatchLink.begin(this,d,name+" • option "+number);
+   launching=true;list.removeAllViews();tgText.setText("Connecting to "+name+"…");
+   WatchLink.begin(this,d,name+(automatic?" • automatic":" • option "+number),automatic);
   }catch(RuntimeException ex){close();status.setText("Connection unavailable");}
  }
  void queue(BluetoothGatt g,int service,int id){
@@ -467,7 +530,7 @@ public class Main extends Activity {
  };
  void finishCheck(String result){
   checking=null;ui.removeCallbacks(poll);showPairing(result);
-  if(link!=null&&WatchLink.current!=null){holdLink();return;}
+  if(link!=null&&WatchLink.current!=null){holdLink();WatchLink.current.setup(link);return;}
   status.setText("Pairing check ended • check BLE status");
  }
  protected void onDestroy(){ui.removeCallbacks(poll);checking=null;super.onDestroy();}
@@ -561,10 +624,11 @@ public class Main extends Activity {
   });}
  };
  void ended(String reason){
-  detach();status.setText(reason);
+  launching=false;detach();status.setText(reason);tgText.setText(reason);
  }
  void present(WatchLink s){
   if(WatchLink.current!=s)return;
+  launching=false;
   if(link!=null&&link==s.gatt&&stats!=null)return;
   detach();status.setText(s.message);info.setText(s.label);
   if(s.stats==null)return;
@@ -573,11 +637,12 @@ public class Main extends Activity {
  }
  protected void onStart(){
   super.onStart();WatchLink.screen=this;audio.start();
+  launching=false;ui.postDelayed(openWatch,250);
   if(WatchLink.current!=null)present(WatchLink.current);
   else if(!WatchLink.last.isEmpty())status.setText(WatchLink.last);
  }
  protected void onStop(){
-  preview.stop();audio.stop();
+  ui.removeCallbacks(openWatch);preview.stop();audio.stop();
   if(WatchLink.screen==this){
    WatchLink.screen=null;
    if(WatchLink.current!=null)WatchLink.current.busy=false;

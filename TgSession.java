@@ -20,7 +20,7 @@ final class TgSession {
  void render(){if(live()&&WatchLink.screen!=null)WatchLink.screen.showTg();}
  void cancel(){ui.removeCallbacksAndMessages(null);active=false;find=false;waiting=null;pending=null;serial++;}
  void finish(String status){
-  active=false;phase=status;waiting=null;pending=null;serial++;ui.removeCallbacksAndMessages(null);render();
+  active=false;phase=status;waiting=null;pending=null;serial++;ui.removeCallbacksAndMessages(null);owner.setupResult(this);render();
  }
  String summary(){
   return phase+"\nBattery  "+(level<0?"Unavailable":level+"%")+"    Watch pairing  "+(pair==1?"Yes":pair==0?"No":"Unknown")+

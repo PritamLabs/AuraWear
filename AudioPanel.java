@@ -61,7 +61,7 @@ final class AudioPanel {
   if(profile!=null)try{return profile.getConnectionState(d);}catch(RuntimeException ignored){}
   return -1;
  }
- void reset(String msg){selected=null;options.removeAllViews();optionKey="";output.setText(msg);}
+ void reset(String msg){a.callingState.setText(msg);selected=null;options.removeAllViews();optionKey="";output.setText(msg);}
  void render(){
   try{
    if(!a.allowed()){reset("Allow Nearby devices to check call audio.");return;}
@@ -80,8 +80,10 @@ final class AudioPanel {
     options.removeAllViews();optionKey=key;
     if(devices.size()>1)for(BluetoothDevice d:devices)a.button(options,"Check "+d.getName()+" • "+d.getAddress().substring(12),()->{selected=d;render();});
    }
-   if(selected==null){output.setText("Choose your watch below.");return;}
+   if(selected==null){a.callingState.setText("Waiting for watch calling address");output.setText("Choose your watch below.");return;}
    int calls=state(HEADSET,selected),media=state(A2DP,selected);
+   a.callingState.setText(target==null?"Checking call audio…":"Phone calls • "+AudioState.label(calls));
+   if(target!=null)a.callTg.setVisibility(calls==STATE_CONNECTED||session.active?android.view.View.GONE:android.view.View.VISIBLE);
    ParcelUuid[] ids=selected.getUuids();
    boolean voice=false,music=false;
    if(ids!=null)for(ParcelUuid id:ids){

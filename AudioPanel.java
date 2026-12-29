@@ -16,8 +16,10 @@ final class AudioPanel {
  String optionKey="";
  AudioPanel(Main activity){
   a=activity;
-  LinearLayout card=a.section(Main.iris);
-  a.txt(card,"Bluetooth audio",21,-1);
+  LinearLayout connection=a.section(Main.dusk);
+  a.txt(connection,"Connection",20,-1);
+  a.autoPanel(connection);
+  LinearLayout card=a.disclosure(connection,"Bluetooth audio details");
   output=a.txt(card,"Checking paired watches…",15,-1);
   options=new LinearLayout(a);options.setOrientation(1);card.addView(options);
   note=a.txt(card,"Enable BT calling on the watch. In Android Bluetooth settings, tap your watch and check Phone calls.",14,a.gray);

@@ -1,4 +1,4 @@
-# Aura Wear 0.1.22 • Experimental Android build
+# Aura Wear 0.1.23 • Experimental Android build
 
 Use only with your own Fastrack Optimus 2 Pro. This project does not redistribute the Fastrack APK. No original companion app is required to run the test. Firmware 6.2.17 has not been tested with this build.
 
@@ -35,5 +35,5 @@ In Fitness, Sync health reads daily totals, heart rate and SpO₂. Read saved Sp
 
 Settings sends individual changes only after a confirmation. Schedules are suggested inputs. A reply does not establish the setting was applied. Verify on the device. Hourly monitoring can increase power use. No physical watch or Android UI test was available.
 
-## 0.1.22
+## 0.1.23
 Fitness saves every successful activity, heart rate, SpO₂ and sleep sync result per BLE watch address in app-private SQLite. Identical syncs stay separate. History displays phone save time and the watch record date. It does not collect unsynced tests directly from the sensors. Failed requests do not replace successful results. Clear data or uninstall removes this local history. See tests/history.py and tests/session.py.

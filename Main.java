@@ -293,13 +293,14 @@ public class Main extends Activity {
  void healthPanel(){
   LinearLayout box=section(0xff253222);
   metric(box,0);
-  txt(box,"Saved records • watch measurement time unavailable. Calories and distance use unconfirmed watch units.",14,gray);
+  txt(box,"Saved records • watch measurement time unavailable",14,gray);
   syncMessage=txt(box,"Connect your watch first",14,0xffccef98);
   syncHealth=button(box,"Sync health",()->{
    TgSession s=session();if(s!=null&&s.available())s.sync();
    else Toast.makeText(this,"Wait for watch setup or the current transfer",Toast.LENGTH_SHORT).show();
   });
   button(box,"Health trends",this::showTrends);
+  txt(box,"Calories and distance use unconfirmed watch units.",13,gray);
   LinearLayout pair=new LinearLayout(this);
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);
   sheets[group].addView(pair,lp);

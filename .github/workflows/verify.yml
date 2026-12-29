@@ -98,16 +98,14 @@ jobs:
       - name: Open trends without inserting sample measurements
         run: |
           set -eu
-          for attempt in 1 2 3; do
-            adb shell uiautomator dump /sdcard/view.xml
-            adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
-            python3 tests/tap.py "$RUNNER_TEMP/view.xml" Fitness
-            sleep 2
-            adb shell uiautomator dump /sdcard/view.xml
-            adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
-            if grep -q 'Health trends' "$RUNNER_TEMP/view.xml"; then break; fi
-            grep -o 'text="[^"]*"' "$RUNNER_TEMP/view.xml" | head -40
-          done
+          adb shell uiautomator dump /sdcard/view.xml
+          adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
+          python3 tests/tap.py "$RUNNER_TEMP/view.xml" Fitness
+          sleep 2
+          adb shell input swipe 360 1040 360 550 650
+          sleep 1
+          adb shell uiautomator dump /sdcard/view.xml
+          adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
           python3 tests/tap.py "$RUNNER_TEMP/view.xml" 'Health trends'
           sleep 2
           adb shell uiautomator dump /sdcard/view.xml

@@ -1,78 +1,21 @@
-# Aura Wear
+# Aura Wear Preview · 0.1.25
 
-[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental 0.1.24
+Smart Automation test branch for the Fastrack Optimus 2 Pro, Android 12+. This is an independent PritamLabs project. [Original 0.1.24](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.24) · [GPL-3.0-only](LICENSE)
 
-Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and choose which apps can send alerts to your wrist. PritamLabs develops Aura Wear independently of the manufacturer.
+**Separate installation** · The preview uses `in.aurawear.preview` and its own storage and development key. Keep the original app installed. Disconnect its BLE service and turn off Auto-connect before testing this build. Avoid two active companions. Do not unpair or reset the watch. Settings, permissions and local history are separate. Each CI build uses a fresh test key, so keep any important history in the original installation.
 
-**[Download the 0.1.24 test APK](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk)** · [Checksums](docs/APK-SHA256SUMS) · [Verify the signature](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
+## Test path
 
-> This build uses a test certificate. Saved stress readings still need confirmation on a physical watch. Use it for testing and keep any important records separately.
+1. Connect your own Optimus 2 Pro in Lab. Verify the watch before approving any pairing. Existing model and protocol checks remain required.
+2. Under Fitness → Smart automation, enable a 15, 30 or 60 minute interval. This uses the connected foreground service and reads saved results, not live measurements. The first cycle starts after setup while idle. Optional sleep checks run every six hours. Android may defer background work. Disconnect ends scheduled work. Battery refresh targets five minutes and defers during transfers.
+3. Open Fitness → Health trends. Each watch date contributes its last saved result. Weekly and monthly bars show the mean of available daily results. Missing days remain gaps. Stored scores can be stale. One user reported matching saved stress on 0.1.24. Validate again on this build.
+4. Alerts default to app names. Optional previews require individual apps, Android notification access and explicit consent. Only eligible message text is sent while unlocked. Delayed notifications fall back to app names. Message filters are best effort. The watch can retain received text.
+5. Settings → Wallpaper colours changes the accent and panel palette. Violet remains the default.
 
-## Explore the app
+## Boundaries
 
-<p>
-  <img src="docs/screens/Watch.png" width="31%" alt="My watch on a fresh installation">
-  <img src="docs/screens/Fitness.png" width="31%" alt="Fitness sync controls">
-  <img src="docs/screens/Alerts.png" width="31%" alt="Notification forwarding options">
-</p>
-
-Captured on an Android 14 emulator without a paired watch. [Settings](docs/screens/Settings.png) · [Connection lab](docs/screens/Lab.png) · [Release notes](docs/0.1.24.md)
-
-
-| Tab | What you can do |
-| --- | --- |
-| Watch | Check battery and connection status, locate the watch and inspect calling setup. |
-| Fitness | Sync stored readings and browse per-watch history. Sleep duration has a separate read command. |
-| Alerts | Choose apps for name-only alerts. Android notification access is optional. |
-| Settings | Adjust supported watch controls after pairing. |
-| Lab | Find your watch, confirm its identity and diagnose the Bluetooth connection. |
-
-The supported device family is FT_A9504 / FT_38153. The app checks model 564 and protocol 801 before sending control requests. See [device notes](docs/earlier-notes.md) for pairing behavior and known limitations.
-
-## Connect your watch
-
-- Install the signed update over Aura Wear 0.1.23 to retain locally saved history. The application ID is `in.aurawear.lab`. Do not uninstall or clear storage to solve an update error.
-- On first use, open Lab and select your own watch. Android Bluetooth calling is separate from the BLE data link.
-- In Fitness, choose **Sync health** for activity, heart rate, SpO₂ and stress. Use **Read sleep duration** separately. **Read saved stress** reads the most recent usable entry from a watch response. It does not start a sensor.
-- A sync records a snapshot even when the value repeats. History is private to the installation, indexed by watch address. The watch record date and phone save time have different meanings. App data and personal measurements are not in this repository.
+Hardware tests on this version are pending. No new time, weather, watch face or hardware button commands are sent. [Security](SECURITY.md) · [Contribution guide](CONTRIBUTING.md)
 
 ## Build and test
 
-For a quick check on Linux, install Python 3 and JDK 17 or 21. The first command runs ten Java suites and three simulations covering Bluetooth sessions, persistence and SQLite history. The second checks all 25 archived APKs.
-
-```sh
-bash tests/local.sh
-python3 tests/archive.py
-```
-
-### Android build
-
-
-Use Linux with Bash, zip, Python 3, JDK 17 including keytool, Android SDK platform 35 and Build Tools 35.0.0. Set ANDROID_HOME to the SDK directory. Alternatively set BUILD_TOOLS to the build tools directory and ANDROID_JAR to the platform jar. The workspace fallback uses sibling android-15 and android-35 folders.
-
-```sh
-bash test.sh
-```
-
-This runs the local tests, compiles Java and resources, packages the APK and verifies its signature. No Gradle or vendor APK is needed. The output is out/AuraWear-0.1.24.apk. To build without running tests, use bash build.sh.
-
-**Signing matters.** Fresh builds generate a new local test key. A different signing certificate cannot update the installed test app. Use a protected copy of the original PKCS12 with AURA_KEYSTORE and AURA_STORE_PASS in your local environment for compatible updates. Do not commit the key or password. Check the installed-build signer fingerprint against docs/continuity.md before distributing. This test identity is unsuitable for a public production release.
-
-## Project map
-
-- Main, Face, GlassPager and Swipe implement the interface. AudioPanel monitors Android call profiles.
-- WatchLink owns the foreground connection, retries and notification delivery. TgSession serializes requests. Health and Metric parse and format readings. HealthLog stores successful snapshots.
-- WatchSettings contains the user-confirmed controls. Relay and AlertStore implement opt-in app-name forwarding.
-- tests contains Java fixtures, simulated GATT tests and a SQLite reopen test. See [continuity notes](docs/continuity.md) and [historical notes](docs/earlier-notes.md).
-
-## Known limits
-
-Status, stored SpO₂, heart rate, activity and calling worked in earlier device tests. Stress in 0.1.24 is experimental. Check a fresh result on the watch, sync twice and confirm both history entries after reopening. If the watch has no saved stress value, the app does not fabricate a score. This app does not perform firmware updates, resets, or full watch backups.
-
-## Privacy and contributions
-
-The app stores history on the phone. Treat copied Bluetooth reports as private. Read [security and privacy](SECURITY.md) before sharing diagnostic information. See [the contributor guide](CONTRIBUTING.md) for test expectations and [release checklist](docs/release.md) for signing and device verification.
-
-## License and credits
-
-Copyright 2026 PritamLabs. Aura Wear is free software distributed under the [GNU General Public License, version 3 only](LICENSE) (SPDX `GPL-3.0-only`), without warranty. Product names belong to their respective owners. The [interoperability notes](docs/earlier-notes.md) describe how device behavior was investigated. The manufacturer’s app is excluded from this repository.
+Use Linux, JDK 17, zip, Python 3 and ANDROID_HOME with Android 35 and build tools 35.0.0. Run `bash tests/local.sh` without the SDK or `bash test.sh` for a complete preview build. Use a disposable key. Never use a production key in CI. Output is out/AuraWear-0.1.25.apk. Files under artifacts refer to the older test builds.

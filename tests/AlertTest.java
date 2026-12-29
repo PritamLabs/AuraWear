@@ -13,6 +13,13 @@ class AlertTest {
     check(a.length<=20&&a[0]==51&&Arrays.equals(Arrays.copyOfRange(a,1,a.length),Arrays.copyOfRange(b,pos,Math.min(pos+19,b.length))));
    }
   }
+  String appName=Alerts.packages[0];
+  check(Alerts.preview(appName,"Code 12345")==null&&Alerts.preview("unknown","Hello")==null);
+  check(Alerts.preview(appName,"Password reset")==null);
+  check(Alerts.preview(appName,"Hello").equals("Hello"));
+  check(Alerts.preview(appName,"💜".repeat(30)).getBytes("UTF-8").length<=48);
+  check(Arrays.equals(Alerts.encode(9,"Test"),Alerts.encode(9,"Test",null)));
+  check(new String(Alerts.encode(9,"Test","Hello"),"UTF-8").contains("Hello"));
   byte[] ack=Alerts.chunk(Alerts.encode(10,null),0);
   ack=Arrays.copyOf(ack,15);ack[6]=12;
   int c=Alerts.crc(ack,1,13);ack[13]=(byte)c;ack[14]=(byte)(c>>8);

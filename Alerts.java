@@ -26,10 +26,16 @@ final class Alerts {
   String name=out.toString().trim();
   return name.isEmpty()?"App":name;
  }
- static byte[] encode(int seq,String app){
+ static String preview(String pkg,String text){
+  if(!Arrays.asList(packages).contains(pkg)||text==null||text.trim().isEmpty())return null;
+  if(text.matches("(?is).*(?:[0-9]|otp|passcode|password|verification|https?://).*"))return null;
+  return clean(text);
+ }
+ static byte[] encode(int seq,String app){return encode(seq,app,null);}
+ static byte[] encode(int seq,String app,String body){
   String title=app==null?"Aura Wear":clean(app);
   byte[] a=title.getBytes(StandardCharsets.UTF_8);
-  byte[] b=(app==null?"Test alert":"New notification").getBytes(StandardCharsets.UTF_8);
+  byte[] b=(app==null?"Test alert":body==null?"New notification":clean(body)).getBytes(StandardCharsets.UTF_8);
   int size=17+a.length+b.length;
   ByteBuffer buf=ByteBuffer.allocate(13+size).order(ByteOrder.LITTLE_ENDIAN);
   buf.putInt(0xaddaadda).put((byte)1).putShort((short)(11+size)).putShort((short)11).putShort((short)seq);

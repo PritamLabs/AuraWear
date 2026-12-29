@@ -99,7 +99,7 @@ final class TgSession {
  boolean syncing,locating,polling;
  String syncStatus="Stored readings • tap Sync health",locateStatus="Watch may vibrate or ring";
  boolean available(){
-  return live()&&ready&&!active&&!owner.busy&&owner.frame==null&&pair==1&&model==564&&protocol==801;
+  return live()&&ready&&!blocked&&!active&&!owner.busy&&owner.frame==null&&pair==1&&model==564&&protocol==801;
  }
  boolean write(int channel,byte[] bytes){
   try{

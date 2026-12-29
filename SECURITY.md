@@ -9,7 +9,7 @@ Use [GitHub private reporting](https://github.com/PritamLabs/AuraWear/security/a
 ## What stays on the phone
 
 - The 0.1.24 manifest omits the internet permission and disables Android app backup. Local history uses SQLite indexed by watch address. Anyone with privileged access to the phone may still be able to read app data.
-- Android notification access is optional and broad. Aura Wear filters selected apps and forwards app names to the paired watch. Revoke notification access in Android settings to stop the listener.
+- Android notification access is optional and broad. The preview build forwards app names by default. Separately enabled previews send short message text for selected apps while unlocked. Never enable this on a shared watch. Revoke notification access in Android settings to stop the listener.
 - A copied BLE report may include a watch name, address fragments and status details. Check clipboard contents before sharing anything. Never upload raw reports, notification text or personal measurements.
 
 ## Signing

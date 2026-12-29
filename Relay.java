@@ -13,7 +13,21 @@ public final class Relay extends NotificationListenerService {
   int flags=item.getNotification().flags;
   if((flags&(Notification.FLAG_GROUP_SUMMARY|Notification.FLAG_FOREGROUND_SERVICE))!=0)return;
   if(!bound||!w.compatible()||!w.alerts.allows(item.getPackageName()))return;
-  w.alerts.offer(item.getPackageName(),SystemClock.elapsedRealtime());
-  w.drainAlerts();
+  String pkg=item.getPackageName();
+  long now=SystemClock.elapsedRealtime();
+  w.alerts.offer(pkg,now);
+  String preview=null;
+  Notification note=item.getNotification();
+  if(!w.alerts.all&&w.syncPrefs.getBoolean("preview",false)&&w.tg.available()
+     &&w.alerts.pending.getOrDefault(pkg,-1L)==now&&Notification.CATEGORY_MESSAGE.equals(note.category)
+     &&note.visibility!=Notification.VISIBILITY_SECRET&&note.extras!=null){
+   try{
+    if(!getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()){
+     CharSequence line=note.extras.getCharSequence(Notification.EXTRA_TEXT);
+     if(line!=null)preview=Alerts.preview(pkg,line.toString());
+    }
+   }catch(RuntimeException ignored){/* Fall back to the app name. */}
+  }
+  w.drainAlerts(pkg,preview);
  }
 }

@@ -75,4 +75,15 @@ final class HealthLog extends SQLiteOpenHelper {
    main.post(()->callback.accept(page));
   });
  }
+
+ void trends(String watch,int metric,int period,Consumer<Trends> ready){
+  io.execute(()->{
+   Trends t=new Trends(metric,period,java.time.LocalDate.now());
+   String sql="SELECT result FROM readings WHERE watch=? AND metric=? AND substr(result,1,10)>=? ORDER BY id DESC";
+   try(Cursor c=getReadableDatabase().rawQuery(sql,new String[]{watch,""+metric,t.start(6).toString()})){
+    while(c.moveToNext())t.add(c.getString(0));
+    main.post(()->ready.accept(t));
+   }catch(RuntimeException e){main.post(()->ready.accept(null));}
+  });
+ }
 }

@@ -9,7 +9,7 @@ fi
 mkdir -p out/classes out/gen
 find out/classes out/gen -type f \( -name '*.class' -o -name 'R.java' \) -delete
 "$B/aapt2" compile --dir res -o out/resources.zip
-"$B/aapt2" link -I "$J" --manifest AndroidManifest.xml --java out/gen out/resources.zip -o out/raw.apk
+"$B/aapt2" link --rename-manifest-package in.aurawear.preview -I "$J" --manifest AndroidManifest.xml --java out/gen out/resources.zip -o out/raw.apk
 java -m jdk.compiler/com.sun.tools.javac.Main -source 11 -target 11 -classpath "$J" -d out/classes *.java out/gen/in/aurawear/lab/R.java
 "$B/d8" --min-api 31 --lib "$J" --output out out/classes/in/aurawear/lab/*.class
 zip -qj out/raw.apk out/classes.dex
@@ -23,5 +23,5 @@ if [ -z "${AURA_KEYSTORE:-}" ]; then
  AURA_KEYSTORE=out/test.p12
  export AURA_STORE_PASS=android
 fi
-"$B/apksigner" sign --ks "$AURA_KEYSTORE" --ks-pass env:AURA_STORE_PASS --out out/AuraWear-0.1.24.apk out/aligned.apk
-"$B/apksigner" verify --verbose out/AuraWear-0.1.24.apk
+"$B/apksigner" sign --ks "$AURA_KEYSTORE" --ks-pass env:AURA_STORE_PASS --out out/AuraWear-0.1.25.apk out/aligned.apk
+"$B/apksigner" verify --verbose out/AuraWear-0.1.25.apk

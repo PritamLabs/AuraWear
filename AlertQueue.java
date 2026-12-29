@@ -6,7 +6,7 @@ final class AlertQueue {
  final LinkedHashMap<String,Long> pending=new LinkedHashMap<>();
  final LinkedHashMap<String,Long> sent=new LinkedHashMap<>();
  boolean allows(String pkg){
-  if(pkg==null||pkg.isEmpty()||pkg.equals("in.aurawear.lab"))return false;
+  if(pkg==null||pkg.isEmpty()||pkg.equals("in.aurawear.lab")||pkg.equals("in.aurawear.preview"))return false;
   if(all)return true;
   for(int i=0;i<picks.length;i++)if(picks[i]&&Alerts.packages[i].equals(pkg))return true;
   return false;

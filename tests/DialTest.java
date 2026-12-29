@@ -21,6 +21,41 @@ public final class DialTest {
   assert packet.length==(f.extended?16:7)&&packet[0]==3&&(packet[1]&255)==228&&packet[2]==mode&&d.getInt(3)==0;
   if(f.extended)assert packet[7]==3&&d.getInt(8)==f.file.length&&d.getInt(12)==0;
  }
+ static byte[] inventory(){
+  ByteBuffer list=DialFlow.frame(28,14,2).put((byte)5);
+  for(int i=0;i<5;i++)list.putInt(101+i).put((byte)(i==0?6:i==4?13:4));
+  return list.array();
+ }
+ static DialFlow full(byte[] list,boolean ext){
+  DialFlow f=new DialFlow(new byte[]{1,2,3},247);
+  profile(f,ext);f.next();f.written();assert f.reply(false,list);return f;
+ }
+ static void slots(){
+  byte[] list=inventory();
+  DialFlow f=full(list,true);
+  assert f.stage==DialFlow.Stage.CHOOSE&&f.next()==null&&f.offset==0;
+  assert !f.choose(0)&&!f.choose(1)&&!f.choose(-1)&&!f.choose(5)&&f.choose(4);
+  assert Arrays.equals(f.next(),new byte[]{14,2});
+  assert f.reply(false,list);f.written();
+  ByteBuffer open=ByteBuffer.wrap(f.next()).order(ByteOrder.LITTLE_ENDIAN);
+  assert open.get(2)==4&&open.getInt(3)==0&&open.get(7)==3&&open.getInt(8)==3&&open.getInt(12)==105;
+  ok(f,3,228,1);f.next();ok(f,209,1,0);f.next();ok(f,209,5,10);
+  f.next();f.written();
+  assert f.reply(true,DialFlow.frame(11,209,2).put((byte)0).putInt(6).putInt(3).array());
+  f.next();ok(f,209,3,0);
+  ByteBuffer finish=ByteBuffer.wrap(f.next()).order(ByteOrder.LITTLE_ENDIAN);
+  assert finish.get(2)==3&&finish.getInt(12)==105;
+  ok(f,3,228,1);assert f.stage==DialFlow.Stage.DONE;
+  assert full(list,false).ended();
+  f=full(list,true);assert f.choose(4);f.next();f.written();
+  list[27]=15;list[7]=4;
+  assert f.reply(false,list)&&f.ended()&&f.next()==null&&f.offset==0;
+  assert full(list,true).ended();
+  list=inventory();list[27]=12;assert full(list,true).ended();
+  list=inventory();list[23]=101;assert full(list,true).ended();
+  list=inventory();list[7]=4;assert full(list,true).ended();
+  System.out.println("Full list, confirmed ID, changed list and protected faces passed");
+ }
  static DialFlow start(byte[] data,int mtu){
   DialFlow f=new DialFlow(data,mtu);
   profile(f,mtu>64);
@@ -36,6 +71,7 @@ public final class DialTest {
   return f;
  }
  public static void main(String[] args)throws Exception{
+  slots();
   for(boolean stack:new boolean[]{true,false}){
    byte[] file=DialFile.make(stack,(id,w,h)->{int[] p=new int[w*h];p[0]=0xff0000;return p;});
    ByteBuffer b=ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN);

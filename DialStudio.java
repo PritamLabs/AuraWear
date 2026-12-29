@@ -106,16 +106,51 @@ final class DialStudio {
    },"Aura-dial").start();
   });
  }
+ void picker(LinearLayout rows,DialUpload upload,DialFlow snapshot){
+  rows.removeAllViews();
+  a.txt(rows,"Choose within 90 seconds. Numbers follow the watch list. If unsure, cancel.",14,a.gray);
+  for(int i=0;i<snapshot.installed;i++){
+   int slot=i;
+   String label=snapshot.slotLabel(i);
+   if(!snapshot.eligible(i)){a.txt(rows,label,14,a.gray);continue;}
+   a.button(rows,label,()->{
+    if(!upload.choosing(snapshot))return;
+    rows.removeAllViews();
+    a.txt(rows,label,18,a.paper);
+    a.txt(rows,"This face may be permanently lost, even if installation fails. Aura has no backup. Keep the watch nearby and connected.",15,a.accent);
+    a.button(rows,"Replace ID "+snapshot.id(slot),()->{
+     rows.removeAllViews();
+     if(WatchLink.current!=upload.link||WatchLink.screen!=a){
+      if(upload.choosing(snapshot))upload.stop("Connection changed");
+      return;
+     }
+     upload.replace(snapshot,slot);
+    });
+    a.button(rows,"Back to list",()->picker(rows,upload,snapshot));
+   });
+  }
+  a.button(rows,"Cancel transfer",()->{if(upload.choosing(snapshot))upload.stop("Cancelled • no file sent");});
+ }
  void progress(WatchLink link){
+  ScrollView scroll=new ScrollView(a);
+  LinearLayout panel=new LinearLayout(a);panel.setOrientation(LinearLayout.VERTICAL);
+  panel.setPadding(a.dp(22),a.dp(12),a.dp(22),a.dp(8));scroll.addView(panel);
+  TextView info=a.txt(panel,"Starting…",16,a.paper);
+  LinearLayout rows=new LinearLayout(a);rows.setOrientation(LinearLayout.VERTICAL);panel.addView(rows);
+
   AlertDialog p=new AlertDialog.Builder(a).setTitle("Watch face transfer")
-   .setMessage("Starting…").setCancelable(false).setPositiveButton("Close",null).show();
+   .setView(scroll).setCancelable(false).setPositiveButton("Close",null).show();
   p.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   new Runnable(){
+   DialFlow selection;
    public void run(){
     if(!p.isShowing()||a.isDestroyed())return;
     boolean live=link.dial.active();
     p.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(!live);
-    p.setMessage(link.dial.status+(live?"\n\nKeep the watch close and leave Bluetooth on.":""));
+    if(link.dial.choosing(link.dial.flow)){
+     if(selection!=link.dial.flow){selection=link.dial.flow;picker(rows,link.dial,selection);}
+    }else if(selection!=null){rows.removeAllViews();selection=null;scroll.scrollTo(0,0);}
+    info.setText(link.dial.status+(live&&selection==null?"\n\nKeep the watch close and leave Bluetooth on.":""));
     if(live)a.ui.postDelayed(this,350);
     else p.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
    }

@@ -6,12 +6,57 @@ import java.util.*;
 
 /** One outstanding GATT write. Notifications may arrive before its callback. */
 final class DialFlow {
- enum Stage {PROFILE,LIST,OPEN,FILE,WINDOW,DATA,VERIFY,FINISH,DONE,FAILED}
+ enum Stage {PROFILE,LIST,CHOOSE,OPEN,FILE,WINDOW,DATA,VERIFY,FINISH,DONE,FAILED}
  Stage stage=Stage.PROFILE;
  boolean extended;
- int installed=-1,slots;
+ int installed=-1,slots,replacement;
+ byte[] inventory;
+ int id(int index){
+  return ByteBuffer.wrap(inventory).order(ByteOrder.LITTLE_ENDIAN).getInt(3+index*5);
+ }
+ int flags(int index){return inventory[7+index*5]&255;}
+ boolean eligible(int index){
+  if(!extended||inventory==null||index<0||index>=installed||id(index)<=0||(flags(index)&3)!=1)return false;
+  int current=0;
+  for(int i=0;i<installed;i++){
+   if((flags(i)&2)!=0)current++;
+   if(i!=index&&id(i)==id(index))return false;
+  }
+  return current==1;
+ }
+ String slotLabel(int index){
+  int f=flags(index);
+  String type=new String[]{"Face","Static","Dynamic","Photo"}[(f>>2)&3];
+  return "#"+(index+1)+" · "+type+" · ID "+Integer.toUnsignedString(id(index))+
+   ((f&2)!=0?" · active":(f&1)==0?" · protected":eligible(index)?"":" · unavailable");
+ }
+ String report(){
+  StringBuilder out=new StringBuilder("Watch faces · "+installed+" / "+slots);
+  for(int i=0;i<installed;i++)out.append("\n").append(slotLabel(i));
+  return out.toString();
+ }
+ boolean choose(int index){
+  if(stage!=Stage.CHOOSE||!eligible(index))return false;
+  replacement=id(index);
+  stage=Stage.LIST; // Read again after the user confirms.
+  return true;
+ }
+ void list(byte[] packet,int count){
+  if(count>64||packet.length<3+5*count){fail("invalid dial list");return;}
+  byte[] fresh=Arrays.copyOf(packet,3+count*5);
+  if(replacement!=0){
+   if(!Arrays.equals(fresh,inventory)){fail("Face list changed • select again");return;}
+   stage=Stage.OPEN;return;
+  }
+  installed=count;inventory=fresh;
+  if(slots==0||count<slots){stage=Stage.OPEN;return;}
+  if(count==slots&&extended){
+   for(int i=0;i<count;i++)if(eligible(i)){stage=Stage.CHOOSE;return;}
+  }
+  fail(report()+"\nNo safe replacement available. If the removable face is active, switch to a built-in face on the watch first.");
+ }
  String detail(){
-  return installed<0?"":" • "+(extended?"photo 16":"short 7")+" • listed "+installed+" • slot field "+slots+" • "+file.length+" B";
+  return installed<0?"":" • "+(extended?"photo 16":"short 7")+(replacement==0?"":" • replace ID "+replacement)+" • listed "+installed+" • slot field "+slots+" • "+file.length+" B";
  }
  final byte[] file,md5;
  final int chunk;
@@ -32,15 +77,15 @@ final class DialFlow {
  boolean ended(){return stage==Stage.FAILED||stage==Stage.DONE;}
  void fail(String cause){error=stage+" • "+cause;stage=Stage.FAILED;}
  byte[] next(){
-  if(writing||waitReply||ended())return null;
+  if(writing||waitReply||ended()||stage==Stage.CHOOSE)return null;
   writing=waitReply=true;
   switch(stage){
    case PROFILE:return new byte[]{2,9};
    case LIST:return new byte[]{14,2};
    case OPEN:case FINISH:
-    ByteBuffer dial=frame(extended?16:7,3,228).put((byte)(stage==Stage.OPEN?1:3)).putInt(0);
-    // Photo type and file size on capable watches. Never target an installed dial for removal.
-    if(extended)dial.put((byte)3).putInt(file.length).putInt(0);
+    ByteBuffer dial=frame(extended?16:7,3,228).put((byte)(stage==Stage.FINISH?3:replacement==0?1:4)).putInt(0);
+    // Replacement uses mode 4 after confirmation. No separate delete operation.
+    if(extended)dial.put((byte)3).putInt(file.length).putInt(replacement);
     return dial.array();
    case FILE:return frame(21,209,1).put((byte)19).putInt(file.length).put((byte)0)
      .put("cfg_res.watch".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).array();
@@ -63,7 +108,7 @@ final class DialFlow {
   if(early!=null){byte[] b=early;early=null;reply(fileChannel(),b);}
  }
  boolean reply(boolean channel,byte[] b){
-  if(ended()||b==null||b.length<2||channel!=fileChannel())return false;
+  if(ended()||stage==Stage.CHOOSE||b==null||b.length<2||channel!=fileChannel())return false;
   int group=channel?209:stage==Stage.PROFILE?2:stage==Stage.LIST?14:3;
   int cmd=channel?(stage==Stage.FILE?1:stage==Stage.WINDOW?5:stage==Stage.DATA?2:3):stage==Stage.PROFILE?9:stage==Stage.LIST?2:228;
   if((b[0]&255)!=group||(b[1]&255)!=cmd)return false;
@@ -80,8 +125,7 @@ final class DialFlow {
     stage=Stage.LIST;
     break;
    case LIST:
-    installed=status;
-    if(status>64||b.length<3+status*5)fail("invalid dial list");else stage=Stage.OPEN;
+    list(b,status);
     break;
    case OPEN:case FINISH:
     if(status!=1)fail("watch code "+status);else stage=stage==Stage.OPEN?Stage.FILE:Stage.DONE;

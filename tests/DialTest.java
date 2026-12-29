@@ -72,6 +72,21 @@ public final class DialTest {
  }
  public static void main(String[] args)throws Exception{
   slots();
+  for(String rx:new String[]{"27F7","27F2","2762","2763","2764"}){
+   DialFlow f=new DialFlow(new byte[]{1,2,3},247);
+   profile(f,true);f.next();ok(f,14,2,0);command(f,1);ok(f,3,228,1);
+   byte[] ack={(byte)209,1,0};
+   assert !f.receive(rx,ack);
+   byte[] header=f.next();
+   assert header.length==21&&header[2]==19&&header[3]==3&&header[7]==0;
+   assert !f.receive("FFFF",ack)&&!f.receive(rx,new byte[]{51,1,0});
+   assert !f.receive(rx,new byte[]{(byte)209,5,10});
+   assert f.receive(rx,ack)&&f.stage==DialFlow.Stage.FILE;
+   f.written();assert f.stage==DialFlow.Stage.WINDOW;
+   f.next();f.written();assert f.receive(rx,new byte[]{(byte)209,5,10});
+   assert f.stage==DialFlow.Stage.DATA&&f.offset==0;
+  }
+  System.out.println("File routing, early responses and unrelated notifications passed");
   for(boolean stack:new boolean[]{true,false}){
    byte[] file=DialFile.make(stack,(id,w,h)->{int[] p=new int[w*h];p[0]=0xff0000;return p;});
    ByteBuffer b=ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN);

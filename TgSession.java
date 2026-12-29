@@ -65,9 +65,11 @@ final class TgSession {
   }
   ready=true;send(Request.INFO);
  }
+ boolean fileSubscribed;
  void descriptor(BluetoothGattDescriptor d,int status){
   if(pending!=d)return;
   pending=null;
+  if(d.getCharacteristic().getUuid().equals(uuid(0x27f7)))fileSubscribed=status==0;
   if(status!=0&&d.getCharacteristic().getUuid().equals(uuid(0x27f2))){finish("Response channel error "+status);return;}
   next();
  }

@@ -47,7 +47,7 @@ class Run {
  static TgSession begin(){
   WatchLink w=new WatchLink();TgSession s=w.tg=new TgSession(w);s.begin();
   for(int i=0;i<5;i++){check(s.pending!=null);s.descriptor(s.pending,0);}
-  check(INFO.matches(w.gatt.last));return s;
+  check(s.fileSubscribed&&INFO.matches(w.gatt.last));return s;
  }
  static void reads(TgSession s,int pair){
   byte[] info=new byte[20];info[0]=2;info[1]=1;info[2]=52;info[3]=2;info[14]=33;info[15]=3;info[8]=(byte)pair;

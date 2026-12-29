@@ -8,7 +8,7 @@ python3 tests/persistence.py
 python3 tests/session.py
 python3 tests/history.py
 java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d "$tmp" \
-  ButtonProbe.java Walk.java WatchClock.java SnapshotCsv.java WatchProfiles.java Changes.java ReadingCard.java Trends.java Automation.java AlertQueue.java Alerts.java AudioState.java AutoTarget.java BluetoothPrompt.java \
+  FitnessMonth.java ButtonProbe.java Walk.java WatchClock.java SnapshotCsv.java WatchProfiles.java Changes.java ReadingCard.java Trends.java Automation.java AlertQueue.java Alerts.java AudioState.java AutoTarget.java BluetoothPrompt.java \
   BondCheck.java Candidates.java Fastrack.java Finder.java Health.java LinkStats.java \
   Metric.java Report.java Retry.java Swipe.java TgFrames.java Trial.java WatchSettings.java tests/*.java
 for test in tests/*Test.java; do

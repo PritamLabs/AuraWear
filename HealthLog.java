@@ -105,6 +105,17 @@ final class HealthLog extends SQLiteOpenHelper {
    done.accept(rows+" saved records exported");
   },"Aura-export").start();
  }
+ static final String MONTH="SELECT metric,result FROM readings WHERE watch=? AND substr(result,1,10)>=? AND substr(result,1,10)<? ORDER BY id DESC";
+ void month(String watch,java.time.YearMonth month,int goal,Consumer<FitnessMonth> ready){
+  io.execute(()->{
+   FitnessMonth data=new FitnessMonth(month,java.time.LocalDate.now(),goal);
+   String[] args={watch,month.atDay(1).toString(),month.plusMonths(1).atDay(1).toString()};
+   try(Cursor c=getReadableDatabase().rawQuery(MONTH,args)){
+    while(c.moveToNext())data.accept(c.getInt(0),c.getString(1));
+   }catch(RuntimeException e){main.post(()->ready.accept(null));return;}
+   main.post(()->ready.accept(data));
+  });
+ }
  void trends(String watch,int metric,int period,Consumer<Trends> ready){
   io.execute(()->{
    Trends t=new Trends(metric,period,java.time.LocalDate.now());

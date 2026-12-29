@@ -41,8 +41,37 @@ final class Alerts {
   return buf.array();
  }
  static byte[] chunk(byte[] frame,int pos){
-  byte[] packet=new byte[1+Math.min(19,frame.length-pos)];
+  return chunk(frame,pos,23);
+ }
+ static byte[] chunk(byte[] frame,int pos,int mtu){
+  int capacity=Math.max(23,Math.min(247,mtu))-4;
+  byte[] packet=new byte[1+Math.min(capacity,frame.length-pos)];
   packet[0]=51;System.arraycopy(frame,pos,packet,1,packet.length-1);return packet;
+ }
+ static final class Ack {
+  private final byte[] buffer=new byte[512];
+  private int used;
+  int accept(byte[] part,int seq){
+   if(part==null||part.length<2||part[0]!=51)return -1;
+   if(part.length>=5&&ByteBuffer.wrap(part).order(ByteOrder.LITTLE_ENDIAN).getInt(1)==0xaddaadda)used=0;
+   int skip=used==0?0:1;
+   int n=part.length-skip;
+   if(n>buffer.length-used){used=0;return -1;}
+   System.arraycopy(part,skip,buffer,used,n);used+=n;
+   if(used<8)return -1;
+   int end=3+(buffer[6]&255)+((buffer[7]&255)<<8);
+   if(end<15||end>buffer.length){used=0;return -1;}
+   if(used<end)return -1;
+   int length=used;used=0;
+   for(int i=end;i<length;i++)if(buffer[i]!=0)return -1;
+   return reply(Arrays.copyOf(buffer,end),seq);
+  }
+ }
+ static final class Pending {
+  final String body;
+  final long until;
+  Pending(String body,long now){this.body=body;until=now+60000;}
+  boolean expired(long now){return now>=until;}
  }
  static int reply(byte[] b,int seq){
   if(b==null||b.length<15||b[0]!=51)return -1;

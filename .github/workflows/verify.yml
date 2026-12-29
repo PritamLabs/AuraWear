@@ -53,7 +53,7 @@ jobs:
           set -eu
           if AURA_KEYSTORE=out/test.p12 AURA_STORE_PASS=android bash build.sh update > out/rejection.log 2>&1; then exit 1; fi
           grep -F 'Signer mismatch' out/rejection.log
-          test ! -e out/AuraWear-0.1.33.apk
+          test ! -e out/AuraWear-0.1.34.apk
       - name: Check out the original source for an isolated upgrade test
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -103,7 +103,7 @@ jobs:
           adb shell am force-stop in.aurawear.lab
           adb install -r out/emulator-only.apk
           test "$before" = "$(adb shell pm list packages -U in.aurawear.lab)"
-          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=38 '
+          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=39 '
           adb shell am start -W -n in.aurawear.lab/.Main
           sleep 3
           mkdir -p out/screens

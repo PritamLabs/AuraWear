@@ -17,7 +17,19 @@ class AlertTest {
   ack=Arrays.copyOf(ack,15);ack[6]=12;
   int c=Alerts.crc(ack,1,13);ack[13]=(byte)c;ack[14]=(byte)(c>>8);
   check(Alerts.reply(ack,10)==0&&Alerts.reply(ack,11)==-1);
-  ack[12]=1;check(Alerts.reply(ack,10)==-1);
+  Alerts.Ack parser=new Alerts.Ack();
+  for(int split=2;split<ack.length;split++){
+   check(parser.accept(Arrays.copyOf(ack,split),10)==-1);
+   byte[] rest=Arrays.copyOfRange(ack,split-1,ack.length);
+   rest[0]=51;check(parser.accept(rest,10)==0);
+  }
+  check(parser.accept(Arrays.copyOf(ack,20),10)==0&&parser.accept(ack,11)==-1);
+  byte[] extra=Arrays.copyOf(ack,16);extra[15]=1;check(parser.accept(extra,10)==-1);
+  check(Alerts.chunk(new byte[400],0,517).length==244);
+  check(Alerts.chunk(new byte[400],0,0).length==20);
+  Alerts.Pending p=new Alerts.Pending("Test",12);
+  check(!p.expired(60011)&&p.expired(60012));
+  ack[12]=1;check(parser.accept(ack,10)==-1);check(Alerts.reply(ack,10)==-1);
   AlertQueue q=new AlertQueue();
   check(!q.allows("example.app"));q.picks[0]=true;check(q.allows("com.whatsapp"));
   q.all=true;check(q.allows("example.app")&&!q.allows("in.aurawear.lab"));

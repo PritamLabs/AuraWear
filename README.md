@@ -8,6 +8,10 @@ Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetoo
 
 > This build uses a test certificate. Saved stress readings still need confirmation on a physical watch. Use it for testing and keep any important records separately.
 
+## Activity calendar
+
+Open **Fitness → History → Activity calendar** and select a date to review saved steps, heart rate, SpO₂, sleep and stress offline. A dot marks saved readings and a check marks days meeting the current step goal. Each date contributes its latest valid saved total once. The monthly average includes recorded zeroes and excludes days without a step total. Missing days break the monthly streak. Select Today to return to the current month. No changes to watch settings or stored records.
+
 ## 0.1.31 • Connection and sync feedback
 
 Original vector rings indicate connection and saved-record reads. A mint check means all requested replies for that operation were accepted. An amber mark indicates missing data or setup needing attention. A saved sample may be older than the phone read. Open **Fitness → Sync details → Retry missing** after an incomplete group read. **Settings → Reduce motion** disables status and navigation animations.

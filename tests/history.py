@@ -37,3 +37,11 @@ with tempfile.TemporaryDirectory() as tmp:
  assert db.execute('pragma integrity_check').fetchone()==('ok',)
  db.close()
  print('146 saved rows, reopen, repeated values, watch isolation, newest per metric and pagination passed')
+
+month=re.search(r'MONTH="([^"]+)"',src)[1]
+with sqlite3.connect(':memory:') as db:
+ for ddl in re.findall(r'execSQL\("([^"]+)"',src):db.execute(ddl)
+ for watch,date in [('A','2024-02-01'),('B','2024-02-10'),('A','2024-02-29'),('A','2024-03-01')]:
+  db.execute('insert into readings(watch,metric,synced,result) values(?,0,0,?)',(watch,date))
+ assert db.execute(month,('A','2024-02-01','2024-03-01')).fetchall()==[(0,'2024-02-29'),(0,'2024-02-01')]
+ print('Calendar query bounds and watch isolation passed')

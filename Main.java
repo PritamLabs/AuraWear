@@ -231,6 +231,7 @@ public class Main extends Activity {
  }
  void historyPanel(LinearLayout box){
   logSummary=txt(box,"",14,gray);
+  button(box,"Activity calendar",()->new CalendarSheet(this).open());
   button(box,"Export CSV",studio::export);
   historyToggle=button(box,"View saved readings",()->{
    boolean opening=logBody.getVisibility()!=View.VISIBLE;

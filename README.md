@@ -1,4 +1,4 @@
-# Aura Wear 0.1.17 • Experimental Android build
+# Aura Wear 0.1.18 • Experimental Android build
 
 Use only with your own Fastrack Optimus 2 Pro. This project does not redistribute the Fastrack APK. No original companion app is required to run the test. Firmware 6.2.17 has not been tested with this build.
 
@@ -10,7 +10,7 @@ Use only with your own Fastrack Optimus 2 Pro. This project does not redistribut
 6. Copy BLE report to share status manually. It includes the watch name and partial address. Do not share it publicly.
 
 ## What was checked
-Static interoperability analysis used the supplied Fastrack Smart APK 6.51.0.3491260. The device-info, battery and calling-address request builders were traced through jp.m, jp.k and jp.l, respectively. The pairing flow is based on the non-legacy jp.f branch. Binding is not attempted automatically. An additional vendor verification response stops the flow. Find Phone handling uses the event dispatch to the TouchGUI listener. No replay of credentials, firmware image or arbitrary BLE command entry is included. Watch settings sync, health sync, watch faces and unrestricted key remapping are outside this build.
+Static interoperability analysis used the supplied Fastrack Smart APK 6.51.0.3491260. The device-info, battery and calling-address request builders were traced through jp.m, jp.k and jp.l, respectively. The pairing flow is based on the non-legacy jp.f branch. Binding is not attempted automatically. An additional vendor verification response stops the flow. Find Phone handling uses the event dispatch to the TouchGUI listener. No replay of credentials, firmware image or arbitrary BLE command entry is included. Full settings readback, live sensor measurement, watch faces and unrestricted key remapping are outside this build.
 
 The background service stays active on minimize and tries three times before confirmed pairing and retries at up to 60-second intervals after confirmation while the service runs. Profile tests and full Find Phone functionality still require hardware confirmation. The older Learn Find Phone fallback compares exact message patterns in memory and can misidentify events. Use the native listener first.
 
@@ -27,6 +27,10 @@ For model 564 and protocol 801, test the generic alert without granting notifica
 
 Run java -cp out/classes:out/tests in.aurawear.lab.AlertTest for retry and notification framing tests.
 
-## 0.1.17
+## 0.1.18
 Auto-connect on open uses the last verified BLE address, falling back to a saved per-watch alert key or an unambiguous compatible Android bond. If no safe match exists, select the BLE watch once. Manual disconnect cancels retries. Reopening Aura with the toggle on starts another session. Android controls calling separately. Automatic setup never requests pairing. Run AutoTest along with the other JVM tests.
-Version 0.1.17 requests Android Bluetooth enable on foreground entry after Nearby devices access. Cancel suppresses automatic prompts for that visit. Test with PowerTest.
+Version 0.1.18 requests Android Bluetooth enable on foreground entry after Nearby devices access. Cancel suppresses automatic prompts for that visit. Test with PowerTest.
+
+In Fitness, Sync health reads daily totals, heart rate and SpO₂. Read saved SpO₂ checks the watch independently. After a timeout it requests history once. Read sleep duration uses the current sleep header. These are experimental stored records. No sensor is started by reading. A historical value can be older than today. Check the date against the watch.
+
+Settings sends individual changes only after a confirmation. Schedules are suggested inputs. A reply does not establish the setting was applied. Verify on the device. Hourly monitoring can increase power use. No physical watch or Android UI test was available.

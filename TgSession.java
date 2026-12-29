@@ -36,7 +36,7 @@ final class TgSession {
    BluetoothGattService s=g.getService(uuid(0x27f0));
    tx=s==null?null:s.getCharacteristic(uuid(0x27f1));
    if(tx==null||(tx.getProperties()&4)==0){finish("No compatible command channel");return;}
-   for(int id:new int[]{0x27f2,0x27f7,0x2763,0x2764}){
+   for(int id:new int[]{0x27f2,0x27f7,0x2762,0x2763,0x2764}){
     BluetoothGattService svc=id>=0x27f0?s:g.getService(uuid(0x2760));
     BluetoothGattCharacteristic ch=svc==null?null:svc.getCharacteristic(uuid(id));
     BluetoothGattDescriptor d=ch==null?null:ch.getDescriptor(uuid(0x2902));
@@ -131,33 +131,73 @@ final class TgSession {
   render();
   ui.postDelayed(()->{if(live()&&tag==serial&&polling){polling=active=false;render();}},6000);
  }
+ WatchSettings pendingSetting;
+ String settingStatus="Choose a setting to send to the watch";
+ void configure(WatchSettings setting,boolean on,int start,int end){
+  if(!available())return;
+  if(!write(0x27f1,setting.encode(on,start,end))){settingStatus="Could not send • try again";render();return;}
+  pendingSetting=setting;active=true;int tag=++serial;
+  settingStatus=setting.label+" • waiting for watch";render();
+  ui.postDelayed(()->{
+   if(!live()||tag!=serial)return;
+   settingStatus=setting.label+" • no reply. Check the watch before retrying.";
+   pendingSetting=null;active=false;render();
+  },6000);
+ }
+ boolean history,single;
+ String channel;
+ int fragments,firstFragments;
+ void one(int part){
+  if(!available()||(part!=2&&part!=3))return;
+  active=syncing=single=true;history=false;readPart(part);
+ }
  void sync(){
   if(!available())return;
-  active=syncing=true;Arrays.fill(data.values,"Waiting");readPart(0);
+  active=syncing=true;history=single=false;Arrays.fill(data.values,0,3,"Waiting");readPart(0);
  }
  void readPart(int part){
   if(!live()||!syncing)return;
-  if(part==3){
+  if(part<0){
    active=syncing=false;syncStatus="Sync ended • "+androidTime();render();return;
   }
   int tag=++serial;
   syncStatus="Reading "+Health.names[part]+" • "+(part+1)+"/3";
+  if(single)syncStatus="Reading "+Health.names[part]+"…";
+  if(history)syncStatus="SpO₂ • checking saved history";
+  if(!history)firstFragments=0;
+  channel=null;fragments=0;
   owner.seq=owner.seq%65534+1;
-  byte[] request=data.request(part,owner.seq);
+  byte[] request=data.request(part,owner.seq,history);
   render();
   if(!write(0x27f6,request)){data.done("Request unavailable");advance();return;}
   ui.postDelayed(()->{
-   if(live()&&syncing&&serial==tag){data.done(data.packets==0?"No matching reply within 12 s":"Incomplete • "+data.packets+" packets");advance();}
+   if(live()&&syncing&&serial==tag){if(part==2&&!history){
+    firstFragments=fragments;history=true;gap=true;serial++;ui.postDelayed(()->{if(live()&&syncing){gap=false;readPart(2);}},650);return;
+   }
+   data.done(part==2?"SpO₂ • "+(data.packets>0?"incomplete reply":fragments+firstFragments>0?"unmatched or incomplete reply":"no reply on either request")+" • current "+firstFragments+" / history "+fragments+" packets"+(channel==null?"":" on "+channel):data.packets==0?"No matching reply within 12 s":"Incomplete • "+data.packets+" packets");advance();}
   },12000);
  }
  String androidTime(){return new java.text.SimpleDateFormat("HH:mm",Locale.getDefault()).format(new Date());}
  boolean gap;
  void advance(){
   gap=true;int tag=++serial;render();
-  ui.postDelayed(()->{if(live()&&syncing&&tag==serial){gap=false;readPart(data.index+1);}},500);
+  ui.postDelayed(()->{if(live()&&syncing&&tag==serial){gap=false;readPart(single||data.index==2?-1:data.index+1);}},500);
  }
  void incoming(String id,byte[] b){
-  if(!live()||!ready||id.equals("2762"))return;
+  if(!live()||!ready)return;
+  if(syncing&&!gap&&data.index==2&&b!=null&&b.length>1&&b[0]==51){
+   fragments++;
+   if(channel==null||channel.equals(id)){
+    if(data.accept(b)){advance();return;}
+    if(data.oxygen!=null)channel=id;else channel=null;
+   }
+   return;
+  }
+  if(id.equals("2762"))return;
+  if(pendingSetting!=null&&id.equals("27F2")&&b!=null&&b.length>=2&&b[0]==3&&(b[1]&255)==pendingSetting.code){
+   settingStatus=pendingSetting.label+" • reply received. Verify on the watch.";
+   pendingSetting=null;active=false;serial++;render();return;
+  }
   if(find&&TgFrames.phone(b)>=0){
    if(b[2]==1){owner.ring.stop();owner.lastRing=-10000;}
    else if(SystemClock.elapsedRealtime()-owner.lastRing>9000){
@@ -166,7 +206,7 @@ final class TgSession {
    }
    return;
   }
-  if(syncing&&!gap&&id.equals("27F7")&&data.accept(b)){advance();return;}
+  if(syncing&&!gap&&data.index!=2&&id.equals("27F7")&&data.accept(b)){advance();return;}
   if(locating&&id.equals("27F2")&&b!=null&&b.length>=2&&b[0]==3&&b[1]==18){
    locateStatus="Watch replied • check vibration";render();return;
   }

@@ -3,8 +3,8 @@ import java.nio.*;
 import java.time.*;
 import java.util.*;
 final class Health {
- static final String[] names={"Activity","Heart rate","SpO₂"};
- final String[] values={"Not read","Not read","Not read"};
+ static final String[] names={"Activity","Heart rate","SpO₂","Sleep"};
+ final String[] values={"Not read","Not read","Not read","Not read"};
  int index,seq,received,expected,hr,count,packets;
  byte[] oxygen;
  LocalDate day;
@@ -14,12 +14,16 @@ final class Health {
   byte[] b=new byte[20];b[0]=3;b[1]=18;b[2]=(byte)(start?170:85);b[3]=8;return b;
  }
  byte[] request(int part,int serial){
+  return request(part,serial,false);
+ }
+ byte[] request(int part,int serial,boolean history){
   index=part;seq=serial;received=expected=hr=count=packets=0;oxygen=null;day=null;totals=null;
   values[index]="Reading…";
+  if(part==3)return new byte[]{8,4,1};
   if(part<2)return new byte[]{8,(byte)(part==0?3:7),1};
   byte[] raw=new byte[18];
   le(raw).putInt(0xaddaadda).put((byte)1).putShort((short)16).putShort((short)4).putShort((short)seq)
-   .put(new byte[]{0,1,1,0,0}).putShort((short)Alerts.crc(raw,0,16));
+   .put(new byte[]{0,1,(byte)(history?0:1),0,0}).putShort((short)Alerts.crc(raw,0,16));
   return Alerts.chunk(raw,0);
  }
  static LocalDate date(ByteBuffer b,int i){
@@ -33,13 +37,13 @@ final class Health {
   if(index==2)return oxygenPart(b);
   if(b[0]!=8)return false;
   if((b[1]&255)==238){
-   if(index==0&&totals!=null)return done(totals);
+   if((index==3||index==0)&&totals!=null)return done(totals);
    if(index==1&&hr>0)return done(day+"  •  "+hr+" bpm (last stored)");
    if(index==1&&day!=null&&expected==0)return done(day+"  •  No saved samples reported");
    if(index==1&&day!=null)return done("No usable sample • "+count+"/"+expected+" received");
    return done("No usable record • "+packets+" data packets");
   }
-  if(b[1]!=(index==0?3:7)||b.length<4)return false;
+  if(b[1]!=(index==0?3:index==3?4:7)||b.length<4)return false;
   packets++;
   ByteBuffer r=le(b);
   int kind=b[2]&255;
@@ -47,6 +51,10 @@ final class Health {
    day=null;totals=null;hr=count=expected=0;
    if(b.length>=(index==0?13:14)){
     day=date(r,4);
+    if(index==3&&day!=null){
+     int minutes=r.getShort(10)&65535;
+     if(minutes>0&&minutes<=1440)totals=day+"  •  "+minutes/60+" h "+minutes%60+" min";
+    }
     if(index==1)expected=r.getShort(11)&65535;
    }
   }else if(day!=null&&index==0&&kind==2&&b.length>=20){
@@ -64,24 +72,36 @@ final class Health {
  }
  boolean oxygenPart(byte[] b){
   if(b[0]!=51)return false;
-  ByteBuffer r=le(b);
-  if(b.length>=12&&r.getInt(1)==0xaddaadda){
-   if(b[5]!=1||r.getShort(8)!=4||(r.getShort(10)&65535)!=seq)return false;
-   int len=(r.getShort(6)&65535)+2;
-   if(len<14||len>16384)return done("Invalid length");
-   oxygen=new byte[len];received=0;
+  if(oxygen==null){
+   if((b[1]&255)!=218)return false;
+   oxygen=new byte[11];received=0;
   }
-  if(oxygen==null)return false;
-  if(b.length-1>oxygen.length-received)return done("Unexpected packet size");
-  System.arraycopy(b,1,oxygen,received,b.length-1);
-  received+=b.length-1;packets++;
+  int pos=1;
+  if(received<11){
+   int take=Math.min(11-received,b.length-1);
+   System.arraycopy(b,1,oxygen,received,take);received+=take;pos+=take;
+   if(received<11)return false;
+   ByteBuffer header=le(oxygen);
+   if(header.getInt(0)!=0xaddaadda||oxygen[4]!=1||header.getShort(7)!=4||(header.getShort(9)&65535)!=seq){
+    oxygen=null;received=0;return false;
+   }
+   int len=(header.getShort(5)&65535)+2;
+   if(len<14||len>16384)return done("Invalid length");
+   oxygen=Arrays.copyOf(oxygen,len);
+  }
+  int take=Math.min(b.length-pos,oxygen.length-received);
+  for(int j=pos+take;j<b.length;j++)if(b[j]!=0)return done("Unexpected packet size");
+  System.arraycopy(b,pos,oxygen,received,take);
+  received+=take;packets++;
   if(received<oxygen.length)return false;
-  r=le(oxygen);
+  ByteBuffer r=le(oxygen);
   if(Alerts.crc(oxygen,0,received-2)!=(r.getShort(received-2)&65535))return done("Incomplete record • check failed");
-  if(received<46)return done("No stored reading");
+  if(received<25)return done("Short reply • no sample decoded");
   int n=r.getShort(16)&65535;
+  if(n==0)return done("No stored reading");
+  if(received<46)return done("Incomplete sample");
   LocalDate d=date(r,25);
-  if(d==null||n==0||n>(received-40)/6)return done("No usable record");
+  if(d==null||n>(received-40)/6)return done("No usable record");
   long latest=-1;int level=0;
   for(int p=38,i=0;i<n;i++,p+=6){
    long time=r.getInt(p)&0xffffffffL;

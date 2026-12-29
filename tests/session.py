@@ -154,6 +154,23 @@ class Run {
   s.incoming("27F7",new byte[]{3,1});s.incoming("27F2",new byte[]{3,40});check(s.clockPending);
   s.incoming("27F2",new byte[]{3,1,0});check(!s.active&&s.clockStatus.contains("verify"));
   s.syncClock();s.ui.timeout.run();check(!s.active&&!s.clockPending&&s.clockStatus.contains("No clock reply"));
+  s.sync(false,3);
+  check(s.syncing&&s.requestChange(WatchSettings.WAKE,true,0,0));
+  check(!s.requestChange(WatchSettings.HEART,true,0,600)&&s.change!=null);
+  s.data.valid=true;s.advance();
+  check(s.pendingSetting==WatchSettings.WAKE&&s.resumeMetric==1&&!s.syncing);
+  s.incoming("27F2",new byte[]{3,40});
+  check(s.syncing&&s.data.index==1&&s.resumeMetric==-1);
+  s.data.valid=true;s.advance();check(s.available());
+  s.poll();check(s.requestChange(null,false,0,0)&&!s.clockPending);
+  s.incoming("27F2",update);check(s.clockPending&&s.change==null);
+  s.ui.timeout.run();check(s.available());
+  s.owner.frame=new byte[]{1};check(s.requestChange(WatchSettings.WAKE,false,0,0));
+  s.dropChange("Cancelled");s.owner.frame=null;s.dispatchChange();check(s.available());
+  s.poll();check(s.requestChange(WatchSettings.WAKE,false,0,0));s.ui.timeout.run();
+  check(s.change==null&&s.polling);s.polling=s.active=false;
+  s.owner.busy=true;check(!s.requestChange(null,false,0,0));s.owner.busy=false;
+  s.poll();check(s.requestChange(null,false,0,0));s.cancel();check(s.change==null);
   s.protocol=800;s.syncClock();check(!s.active);s.protocol=801;s.pair=0;s.syncClock();check(!s.active);
   System.out.println("Simulated TouchGUI session tests passed");
  }

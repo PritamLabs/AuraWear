@@ -17,8 +17,13 @@ final class TgSession {
  TgSession(WatchLink w){owner=w;g=w.gatt;}
  static UUID uuid(int code){return UUID.fromString("0000"+Integer.toHexString(code)+"-0000-1000-8000-00805f9b34fb");}
  boolean live(){return owner.tg==this&&owner.gatt==g;}
- void render(){if(live()&&WatchLink.screen!=null)WatchLink.screen.showTg();}
- void cancel(){ui.removeCallbacksAndMessages(null);active=false;find=false;waiting=null;pending=null;serial++;}
+ void render(){
+  if(live()&&!active){
+   if(change!=null&&owner.frame==null)dispatchChange();
+   else if(resumeMetric>=0&&change==null)resumeHealth();
+  }
+  if(live()&&WatchLink.screen!=null)WatchLink.screen.showTg();}
+ void cancel(){change=null;resumeMetric=-1;ui.removeCallbacksAndMessages(null);active=false;find=false;waiting=null;pending=null;serial++;}
  void finish(String status){
   active=false;phase=status;waiting=null;pending=null;serial++;ui.removeCallbacksAndMessages(null);owner.setupResult(this);render();
  }
@@ -98,8 +103,61 @@ final class TgSession {
  final Health data=new Health();
  boolean syncing,locating,polling;
  String syncStatus="Stored readings • tap Sync health",locateStatus="Watch may vibrate or ring";
+ // Only store explicit, confirmed edits. They belong to this GATT session.
+ static final class Change {
+  final WatchSettings option;
+  final boolean on;
+  final int start,end;
+  final long expires=SystemClock.elapsedRealtime()+45000;
+  Change(WatchSettings option,boolean on,int start,int end){
+   this.option=option;this.on=on;this.start=start;this.end=end;
+  }
+  String label(){return option==null?"Date & time":option.label;}
+ }
+ Change change;
+ int resumeMetric=-1;
+ long manualUntil;
+ void editing(){manualUntil=SystemClock.elapsedRealtime()+20000;}
+ boolean canEdit(){
+  return live()&&ready&&!blocked&&!owner.busy&&change==null&&WatchProfiles.controls(model,protocol,pair)
+   &&(!active||syncing||polling||locating||pendingSetting!=null||clockPending);
+ }
+ boolean requestChange(WatchSettings option,boolean on,int start,int end){
+  if(!canEdit())return false;
+  editing();
+  Change c=change=new Change(option,on,start,end);
+  if(!active&&owner.frame==null)dispatchChange();
+  else{
+   ui.postDelayed(()->{if(change==c)dropChange("Wait expired • not sent");},45000);
+   render();
+  }
+  return true;
+ }
+ String waitNote(){
+  if(change==null)return "";
+  String task=syncing?Health.names[data.index]:polling?"battery":locating?"Find My Watch":owner.frame!=null?"alert":"previous command";
+  return change.label()+" queued • waiting for "+task;
+ }
+ void dropChange(String reason){
+  if(change==null)return;
+  if(change.option==null)clockStatus=reason;else settingStatus=change.label()+" • "+reason;
+  change=null;render();
+ }
+ void dispatchChange(){
+  if(change==null||active||owner.frame!=null)return;
+  Change c=change;
+  if(!live()||blocked||!ready||owner.busy||!WatchProfiles.controls(model,protocol,pair)
+    ||SystemClock.elapsedRealtime()>=c.expires){dropChange("Watch unavailable • not sent");return;}
+  change=null;editing();
+  if(c.option==null)syncClock();else configure(c.option,c.on,c.start,c.end);
+ }
+ void resumeHealth(){
+  int part=resumeMetric;resumeMetric=-1;
+  active=syncing=gap=true;int tag=++serial;
+  ui.postDelayed(()->{if(live()&&syncing&&tag==serial){gap=false;readPart(part);}},500);
+ }
  boolean available(){
-  return live()&&ready&&!blocked&&!active&&!owner.busy&&owner.frame==null&&WatchProfiles.controls(model,protocol,pair);
+  return change==null&&live()&&ready&&!blocked&&!active&&!owner.busy&&owner.frame==null&&WatchProfiles.controls(model,protocol,pair);
  }
  boolean write(int channel,byte[] bytes){
   try{
@@ -262,7 +320,12 @@ final class TgSession {
   results[data.index]=androidTime()+" · "+(data.valid?"Record received":data.values[data.index])+(history?" · retry":"");
   if(data.valid){missing&=~(1<<data.index);received++;owner.saveReading(data.index,data.values[data.index]);}
   gap=true;int tag=++serial;render();
-  ui.postDelayed(()->{if(live()&&syncing&&tag==serial){gap=false;history=false;readPart(single?-1:nextMetric(data.index+1));}},500);
+  ui.postDelayed(()->{if(live()&&syncing&&tag==serial){gap=false;history=false;
+   int next=single?-1:nextMetric(data.index+1);
+   // Yield only between completed metrics, never in the middle of a response.
+   if(next>=0&&change!=null){
+    resumeMetric=next;active=syncing=false;syncStatus="Paused for "+change.label();render();
+   }else readPart(next);}},500);
  }
  void incoming(String id,byte[] b){
   if(!live()||!ready)return;

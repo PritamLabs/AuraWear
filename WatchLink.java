@@ -56,7 +56,7 @@ public final class WatchLink extends Service {
  BluetoothGattCharacteristic alertTx;
  String alertStatus="Send a test first. Check the watch display.";
  void alertNote(String text){alertStatus=text;if(screen!=null)screen.refreshAlerts();}
- void endAlert(String text){frame=null;alertTx=null;alertNote(text);}
+ void endAlert(String text){frame=null;alertTx=null;if(tg!=null)tg.dispatchChange();alertNote(text);}
  boolean compatible(){return tg!=null&&WatchProfiles.controls(tg.model,tg.protocol,tg.pair)&&!tg.blocked&&tg.ready&&gatt!=null;}
  final Wrist wrist=new Wrist(this);
  Alerts.Ack fileAck,controlAck;
@@ -270,7 +270,7 @@ public final class WatchLink extends Service {
   if(current!=this||token!=generation||!compatible()||tg.blocked)return;
   long now=SystemClock.elapsedRealtime();
   int task=automation.due(now);
-  if(task!=0&&pendingReminder==null&&tg.available()&&!tg.locating){
+  if(task!=0&&now>=tg.manualUntil&&pendingReminder==null&&tg.available()&&!tg.locating){
    if(task==Automation.HEALTH&&automation.retrying){
     automation.pending&=tg.missing;
     if(automation.pending==0){automation.retrying=false;automation.health=automation.regular;schedule();return;}

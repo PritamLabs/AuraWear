@@ -131,6 +131,22 @@ final class TgSession {
   render();
   ui.postDelayed(()->{if(live()&&tag==serial&&polling){polling=active=false;render();}},6000);
  }
+ boolean clockPending;
+ String clockStatus="Manual sync • no automatic clock changes";
+ void syncClock(){
+  if(!available()||locating)return;
+  byte[] frame;
+  try{frame=WatchClock.encode(java.time.ZonedDateTime.now());}
+  catch(IllegalArgumentException e){clockStatus="Check phone date and time zone";render();return;}
+  if(!write(0x27f1,frame)){clockStatus="Clock request unavailable";render();return;}
+  clockPending=active=true;int token=++serial;
+  clockStatus="Waiting for clock reply…";render();
+  ui.postDelayed(()->{
+   if(!live()||serial!=token||!clockPending)return;
+   clockPending=active=false;
+   clockStatus="No clock reply • check the watch before retrying";render();
+  },6000);
+ }
  WatchSettings pendingSetting;
  String settingStatus="Choose a setting to send to the watch";
  void configure(WatchSettings setting,boolean on,int start,int end){
@@ -243,6 +259,10 @@ final class TgSession {
    return;
   }
   if(id.equals("2762"))return;
+  if(clockPending&&id.equals("27F2")&&b!=null&&b.length>=2&&b[0]==3&&b[1]==1){
+   clockPending=active=false;serial++;
+   clockStatus="Clock reply at "+androidTime()+" • verify date and time on watch";render();return;
+  }
   if(pendingSetting!=null&&id.equals("27F2")&&b!=null&&b.length>=2&&b[0]==3&&(b[1]&255)==pendingSetting.code){
    settingStatus=pendingSetting.label+" • reply received. Verify on the watch.";
    pendingSetting=null;active=false;serial++;render();return;

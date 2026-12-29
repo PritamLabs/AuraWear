@@ -458,6 +458,7 @@ public class Main extends Activity {
   }
   syncHealth.setEnabled(enabled);
   for(Button control:controls)control.setEnabled(enabled);
+  if(clockNote!=null)clockNote.setText(ok?s.clockStatus:"Clock sync • disconnected");
   if(settingText!=null)settingText.setText(ok?s.settingStatus:"Waiting for paired Optimus 2 Pro");
   locateMessage.setText(ok?s.locateStatus:"Waiting for paired Optimus 2 Pro");
   locateWatch.setEnabled(enabled||locating);
@@ -623,7 +624,7 @@ public class Main extends Activity {
   hero.addView(face,dp(side),dp(side));
   hero.setOnClickListener(v->{
    TgSession active=session();
-   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.27")
+   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.28")
     .setMessage(active==null?tgText.getText():active.summary()).setPositiveButton("Close",null).show();
   });
   tgText=txt(box,"Tap Scan to connect your watch.",14,gray);
@@ -785,7 +786,7 @@ public class Main extends Activity {
    heading.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
    ImageView mark=new ImageView(this);mark.setImageResource(R.drawable.emblem);
    mark.setBackground(shape(0xff463560,20));mark.setContentDescription("About Aura Wear");
-   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.27\nFastrack Optimus 2 Pro + standard BLE explorer").setPositiveButton("Close",null).show());
+   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.28\nFastrack Optimus 2 Pro + standard BLE explorer").setPositiveButton("Close",null).show());
    brand.addView(mark,dp(48),dp(48));brand.setPadding(dp(3),0,dp(3),dp(14));sheet.addView(brand,-1,-2);
    TextView item=nav[i]=new TextView(this);item.setText(tabs[i]);item.setGravity(Gravity.CENTER);
    item.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));item.setSingleLine(true);item.setIncludeFontPadding(false);
@@ -821,10 +822,33 @@ public class Main extends Activity {
   new AlertDialog.Builder(this).setTitle(option.label).setView(form).setNeutralButton("Cancel",null)
    .setNegativeButton("Send off",send).setPositiveButton("Send on",send).show();
  }
+ TextView clockNote;
+ void confirmClock(){
+  TgSession target=session();
+  boolean paired=target!=null&&target.owner.compatible();
+  boolean idle=paired&&target.available()&&!target.locating;
+  java.time.ZonedDateTime now=java.time.ZonedDateTime.now();
+  String message=now.format(java.time.format.DateTimeFormatter.ofPattern("EEE, dd MMM yyyy · HH:mm:ss"))+"\n"+now.getZone().getId()+"\n\n";
+  AlertDialog.Builder prompt=new AlertDialog.Builder(this).setTitle("Watch date & time");
+  if(!paired)message+="Connect your paired watch first.";
+  else if(!idle)message+="Watch busy. Finish the current transfer first.";
+  else{
+   message+="Experimental • set this Optimus 2 Pro to the phone’s current local time and date. Check both on the watch after sending.";
+   prompt.setPositiveButton("Send now",(dialog,i)->{
+    if(target!=session()||target.owner!=WatchLink.current||!target.available()||target.locating){
+     Toast.makeText(this,"Connection changed or busy. Open again.",Toast.LENGTH_SHORT).show();return;
+    }
+    target.syncClock();
+   });
+  }
+  prompt.setMessage(message).setNegativeButton(idle?"Cancel":"Close",null).show();
+ }
  void settingsPanel(){
   LinearLayout box=section(plum);
-  txt(box,"Appearance",21,paper);
+  txt(box,"Style & clock",21,paper);
   button(box,"Watch face studio",studio::open);
+  button(box,"Watch date & time",this::confirmClock);
+  clockNote=txt(box,"Clock sync • disconnected",14,gray);
   Switch black=toggle();black.setText("AMOLED black");black.setSaveEnabled(false);
   black.setChecked(getSharedPreferences("ui",0).getBoolean("amoled",false));
   box.addView(black,-1,dp(52));
@@ -916,7 +940,7 @@ public class Main extends Activity {
   listen=button(card,"Start 40 s comparison",this::subscribe);
   listen.setVisibility(View.GONE);
   copy=button(card,"Copy BLE report",()->{
-   String text="Aura Wear 0.1.27\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
+   String text="Aura Wear 0.1.28\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("BLE report",text));
    Toast.makeText(this,"Report copied",Toast.LENGTH_SHORT).show();
   });

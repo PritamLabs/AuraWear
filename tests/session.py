@@ -150,6 +150,11 @@ class Run {
   s.incoming("27F7",new byte[]{8,7,3,2,1,72});
   s.incoming("27F7",new byte[]{8,-18});
   check(!s.active&&s.data.success[1]&&s.results[1].contains("retry")&&s.fullReport.contains("0/3"));
+  s.syncClock();check(s.active&&s.clockPending&&s.g.last.length==16&&s.g.last[1]==1);
+  s.incoming("27F7",new byte[]{3,1});s.incoming("27F2",new byte[]{3,40});check(s.clockPending);
+  s.incoming("27F2",new byte[]{3,1,0});check(!s.active&&s.clockStatus.contains("verify"));
+  s.syncClock();s.ui.timeout.run();check(!s.active&&!s.clockPending&&s.clockStatus.contains("No clock reply"));
+  s.protocol=800;s.syncClock();check(!s.active);s.protocol=801;s.pair=0;s.syncClock();check(!s.active);
   System.out.println("Simulated TouchGUI session tests passed");
  }
 }'''
@@ -157,5 +162,5 @@ class Run {
 with TemporaryDirectory() as tmp:
  for name,src in files.items():
   p=Path(tmp)/name;p.parent.mkdir(exist_ok=True,parents=True);p.write_text(src)
- run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-d',tmp,*files,*[str(root/x) for x in ('TgSession.java','TgFrames.java','WatchProfiles.java','Fastrack.java','Health.java','Alerts.java','WatchSettings.java')]],cwd=tmp,check=True)
+ run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-d',tmp,*files,*[str(root/x) for x in ('TgSession.java','WatchClock.java','TgFrames.java','WatchProfiles.java','Fastrack.java','Health.java','Alerts.java','WatchSettings.java')]],cwd=tmp,check=True)
  run(['java','-cp',tmp,'in.aurawear.lab.Run'],check=True)

@@ -99,7 +99,7 @@ final class TgSession {
  boolean syncing,locating,polling;
  String syncStatus="Stored readings • tap Sync health",locateStatus="Watch may vibrate or ring";
  boolean available(){
-  return live()&&ready&&!active&&!owner.busy&&owner.frame==null&&pair==1&&model==564&&protocol==801;
+  return live()&&ready&&!blocked&&!active&&!owner.busy&&owner.frame==null&&pair==1&&model==564&&protocol==801;
  }
  boolean write(int channel,byte[] bytes){
   try{
@@ -148,17 +148,24 @@ final class TgSession {
  String channel;
  int fragments,firstFragments;
  void one(int part){
-  if(!available()||(part!=2&&part!=3&&part!=4))return;
-  active=syncing=single=true;history=false;readPart(part);
+  if(!available()||(part!=0&&part!=2&&part!=3&&part!=4))return;
+  automatic=false;received=0;active=syncing=single=true;history=false;readPart(part);
  }
- void sync(){
+ boolean automatic;
+ int received;
+ void sync(){sync(false);}
+ void sync(boolean fromTimer){
   if(!available())return;
-  active=syncing=true;history=single=false;data.success[4]=false;data.values[4]="Waiting";Arrays.fill(data.success,0,3,false);Arrays.fill(data.values,0,3,"Waiting");readPart(0);
+  automatic=fromTimer;received=0;active=syncing=true;history=single=false;data.success[4]=false;data.values[4]="Waiting";Arrays.fill(data.success,0,3,false);Arrays.fill(data.values,0,3,"Waiting");readPart(0);
  }
  void readPart(int part){
   if(!live()||!syncing)return;
   if(part<0){
-   active=syncing=false;syncStatus="Sync ended • "+androidTime();render();return;
+   active=syncing=false;
+   int total=single?1:4;
+   syncStatus=(single?Health.names[data.index]+" • ":"")+(automatic?"Auto • ":"")+(received==total?"Read complete":received==0?"No valid reply":"Partial read")+" · "+received+"/"+total+" · "+androidTime();
+   if(automatic)owner.autoFinished(received);
+   automatic=false;render();return;
   }
   int tag=++serial;
   syncStatus="Reading "+Health.names[part]+" • "+(part==4?4:part+1)+"/4";
@@ -180,7 +187,15 @@ final class TgSession {
  String androidTime(){return new java.text.SimpleDateFormat("HH:mm",Locale.getDefault()).format(new Date());}
  boolean gap;
  void advance(){
-  if(data.valid)owner.saveReading(data.index,data.values[data.index]);
+  if(!data.valid&&!history&&(data.index==2||data.index==4)&&
+     (data.values[data.index].startsWith("Incomplete")||
+      (data.index==4&&(data.values[4].equals("No stored reading")||data.values[4].startsWith("Short reply"))))){
+   int part=data.index,guard=++serial;
+   firstFragments=fragments;history=true;gap=true;syncStatus="Checking saved "+Health.names[part];render();
+   ui.postDelayed(()->{if(live()&&syncing&&serial==guard){gap=false;readPart(part);}},650);
+   return;
+  }
+  if(data.valid){received++;owner.saveReading(data.index,data.values[data.index]);}
   gap=true;int tag=++serial;render();
   ui.postDelayed(()->{if(live()&&syncing&&tag==serial){gap=false;history=false;readPart(single||data.index==4?-1:data.index==2?4:data.index+1);}},500);
  }

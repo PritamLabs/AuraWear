@@ -16,7 +16,7 @@ final class AudioPanel {
  String optionKey="";
  AudioPanel(Main activity){
   a=activity;
-  LinearLayout connection=a.section(Main.dusk);
+  LinearLayout connection=a.section(a.dusk);
   a.txt(connection,"Connection",20,-1);
   a.autoPanel(connection);
   LinearLayout card=a.disclosure(connection,"Bluetooth audio details");

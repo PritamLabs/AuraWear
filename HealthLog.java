@@ -30,13 +30,19 @@ final class HealthLog extends SQLiteOpenHelper {
   io.execute(()->{
    boolean saved=false;
    try{
+    try(Cursor prev=getReadableDatabase().rawQuery(LAST,new String[]{watch,""+metric})){
+     if(prev.moveToFirst()&&result.equals(prev.getString(3))){
+      main.post(()->{if(failed.remove(watch)&&WatchLink.screen!=null)WatchLink.screen.refreshHealth();});
+      return;
+     }
+    }
     ContentValues row=new ContentValues();
     row.put("watch",watch);row.put("metric",metric);row.put("synced",time);row.put("result",result);
     saved=getWritableDatabase().insertOrThrow("readings",null,row)>0;
    }catch(RuntimeException e){/* Report storage failure without logging health data. */}
    final boolean success=saved;
    main.post(()->{
-    if(!success)failed.add(watch);
+    if(!success)failed.add(watch);else failed.remove(watch);
     revision++;
     if(WatchLink.screen!=null)WatchLink.screen.refreshHealth();
    });
@@ -73,6 +79,17 @@ final class HealthLog extends SQLiteOpenHelper {
     }
    }catch(RuntimeException e){main.post(()->callback.accept(null));return;}
    main.post(()->callback.accept(page));
+  });
+ }
+
+ void trends(String watch,int metric,int period,Consumer<Trends> ready){
+  io.execute(()->{
+   Trends t=new Trends(metric,period,java.time.LocalDate.now());
+   String sql="SELECT result FROM readings WHERE watch=? AND metric=? AND substr(result,1,10)>=? ORDER BY id DESC";
+   try(Cursor c=getReadableDatabase().rawQuery(sql,new String[]{watch,""+metric,t.start(6).toString()})){
+    while(c.moveToNext())t.add(c.getString(0));
+    main.post(()->ready.accept(t));
+   }catch(RuntimeException e){main.post(()->ready.accept(null));}
   });
  }
 }

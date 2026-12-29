@@ -41,6 +41,7 @@ final class Health {
   if(b[0]!=8)return false;
   if((b[1]&255)==238){
    if((index==3||index==0)&&totals!=null)return reading(totals);
+   if(index==1&&day!=null&&count<expected)return done("Incomplete pulse record");
    if(index==1&&hr>0)return reading(day+"  •  "+hr+" bpm (last stored)");
    if(index==1&&day!=null&&expected==0)return done(day+"  •  No saved samples reported");
    if(index==1&&day!=null)return done("No usable sample • "+count+"/"+expected+" received");
@@ -65,10 +66,11 @@ final class Health {
    if(steps>=0&&cal>=0&&distance>=0&&minutes>=0)
     totals=day+"  •  "+steps+" steps\nCalories "+cal+"  •  Distance "+distance+"\nActive time "+minutes+" min";
   }else if(day!=null&&index==1&&kind>=3){
-   int end=Math.min(b.length,4+(b[3]&255));
+   int end=4+(b[3]&255);
+   if(end>b.length||(end&1)!=0)return done("Incomplete pulse packet");
    for(int p=5;p<end&&count<expected;p+=2){
     int n=b[p]&255;
-    if(n>0){count++;if(n!=255)hr=n;}
+    if(n>0){count++;hr=n==255?0:n;}
    }
   }
   return false;
@@ -99,6 +101,7 @@ final class Health {
   if(received<frame.length)return false;
   ByteBuffer r=le(frame);
   if(Alerts.crc(frame,0,received-2)!=(r.getShort(received-2)&65535))return done("Incomplete record • check failed");
+  if(index==2&&received>=14&&r.get(12)==16)return done("Wrong record type");
   if(index==4&&received>=14&&(r.get(11)!=0||r.get(12)!=16))return done("Unexpected stress reply");
   if(received<25)return done("Short reply • no sample decoded");
   int n=r.getShort(16)&65535;

@@ -1,6 +1,6 @@
 # Handoff for the next maintainer
 
-Target family FT_A9504 / FT_38153. Tested phone family Realme 9 Pro+, Android 14. The model and protocol gates are 564 and 801. Preserve them. Package in.aurawear.lab, min SDK 31, target 34, version code 25. Increase version code before each update.
+Target family FT_A9504 / FT_38153. Tested phone family Realme 9 Pro+, Android 14. The model and protocol gates are 564 and 801. Preserve them. Package in.aurawear.lab, min SDK 31, target 34, version code 30 for 0.1.25 (archived 0.1.24 used 25). Increase version code before each update.
 
 Test certificate SHA-256
 ```
@@ -8,6 +8,8 @@ Test certificate SHA-256
 ```
 
 ## Milestones
+
+- 0.1.25 integrates scheduled reads, automatic steps and stress, and trends under the original ID. For distribution use bash build.sh update with the original signing identity. Emulator tests use disposable keys.
 
 - 0.1.0–0.1.10 established discovery, BLE pairing, background connection and audio diagnostics.
 - 0.1.11 added model-specific status, watch pairing, separate calling address and Find Phone.

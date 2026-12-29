@@ -131,6 +131,9 @@ public final class WatchLink extends Service {
    setupFailures=0;requireBond=i.getBooleanExtra("automatic",false);
    remembered=watch.getAddress().equals(getSharedPreferences("link",0).getString("device",""));
    choices=new AlertStore(this,watch.getAddress());choices.load(alerts);
+   automation=new Automation();
+   syncPrefs=getSharedPreferences("automation."+watch.getAddress(),0);
+   applySchedule();
    getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CHANNEL,"Watch connection",NotificationManager.IMPORTANCE_LOW));
    startForeground(18,notice("Connecting…"),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
    connect();
@@ -157,7 +160,7 @@ public final class WatchLink extends Service {
  void setupResult(TgSession s){
   if(s!=tg||gatt!=s.g)return;
   if(compatible()){
-   setupFailures=0;remembered=true;requireBond=true;
+   setupFailures=0;remembered=true;requireBond=true; trackVisible(screen!=null&&screen.foreground);
    getSharedPreferences("link",0).edit().putString("device",watch.getAddress()).apply();
    return;
   }
@@ -172,14 +175,16 @@ public final class WatchLink extends Service {
  }
  final Runnable retryConnect=this::connect;
  void radioReady(){
-  if(current==this&&gatt==null&&token==generation){
+  if(current==this&&gatt==null&&token==generation&&watch!=null){
    h.removeCallbacks(retryConnect);connect();
   }
  }
  void connect(){
-  if(current!=this||token!=generation)return;
+  if(current!=this||token!=generation||gatt!=null)return;
   if(checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT)!=0){finishLink("Nearby devices access required");return;}
-  if(!getSystemService(BluetoothManager.class).getAdapter().isEnabled()){retry("Bluetooth off");return;}
+  try{
+   if(!getSystemService(BluetoothManager.class).getAdapter().isEnabled()){retry("Bluetooth off");return;}
+  }catch(RuntimeException e){finishLink("Bluetooth unavailable");return;}
   publish("Connecting to watch…");
   try{
    if(requireBond&&watch.getBondState()!=BluetoothDevice.BOND_BONDED){finishLink("Watch unpaired • use BLE scan to pair again");return;}
@@ -213,17 +218,72 @@ public final class WatchLink extends Service {
   }
   stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();
  }
- public void onDestroy(){release();if(current==this){current=null;last="Service stopped";if(screen!=null)screen.ended(last);}super.onDestroy();}
- final Runnable batteryPoll=new Runnable(){
-  public void run(){
-   if(current!=WatchLink.this||stats==null)return;
-   if(tg!=null)tg.poll();
-   h.postDelayed(this,300000);
+ public void onDestroy(){if(watchingRadio)unregisterReceiver(radio);release();if(current==this){current=null;last="Service stopped";if(screen!=null)screen.ended(last);}super.onDestroy();}
+ Automation automation;
+ SharedPreferences syncPrefs;
+ void trackVisible(boolean front){
+  if(automation==null||syncPrefs==null)return;
+  automation.tracking(SystemClock.elapsedRealtime(),syncPrefs.getBoolean("quick",false),front);
+  schedule();
+  if(front)checkDue();
+ }
+ void applySchedule(){
+  automation.configure(SystemClock.elapsedRealtime(),syncPrefs.getInt("minutes",0),syncPrefs.getBoolean("sleep",false));
+  schedule();
+ }
+ void schedule(){
+  h.removeCallbacks(autoTask);
+  if(current==this&&token==generation&&compatible()&&!tg.blocked)
+   h.postDelayed(autoTask,automation.delay(SystemClock.elapsedRealtime()));
+ }
+ void autoFinished(int count){
+  if(automation.interval==0)return;
+  automation.completed(SystemClock.elapsedRealtime(),count);
+  automation.last="Auto #"+automation.attempts+" at "+tg.androidTime()+" • "+count+"/4 received";
+  schedule();
+ }
+ void checkDue(){
+  if(current==this&&token==generation&&compatible()&&!tg.blocked&&tg.available()&&automation.due(SystemClock.elapsedRealtime())!=0)
+   runAutomation();
+ }
+ final Runnable autoTask=this::runAutomation;
+ void runAutomation(){
+  if(current!=this||token!=generation||!compatible()||tg.blocked)return;
+  long now=SystemClock.elapsedRealtime();
+  int task=automation.due(now);
+  if(task!=0&&tg.available()&&!tg.locating){
+   automation.started(task,now);
+   if(task==Automation.HEALTH){
+    automation.last="Auto #"+automation.attempts+" started at "+tg.androidTime();
+    tg.sync(true);
+   }
+   else if(task==Automation.STEPS)tg.one(0);
+   else if(task==Automation.STRESS)tg.one(4);
+   else if(task==Automation.SLEEP)tg.one(3);
+   else tg.poll();
+  }
+  schedule();
+ }
+ private final BroadcastReceiver radio=new BroadcastReceiver(){
+  public void onReceive(Context c,Intent intent){
+   if(BluetoothAdapter.ACTION_STATE_CHANGED.equals(intent.getAction())&&
+      intent.getIntExtra(BluetoothAdapter.EXTRA_STATE,-1)==BluetoothAdapter.STATE_ON&&restore)radioReady();
   }
  };
+ boolean watchingRadio;
+ @Override public void onCreate(){
+  super.onCreate();
+  IntentFilter f=new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED);
+  try{
+   if(Build.VERSION.SDK_INT>=33)registerReceiver(radio,f,android.Manifest.permission.BLUETOOTH_CONNECT,null,Context.RECEIVER_EXPORTED);
+   else registerReceiver(radio,f,android.Manifest.permission.BLUETOOTH_CONNECT,null);
+   watchingRadio=true;
+  }catch(RuntimeException ignored){/* Delay-based retry remains active. */}
+ }
  final Runnable sample=new Runnable(){
   public void run(){
    if(gatt==null||stats==null)return;
+   checkDue();
    if(frame==null&&!busy&&(tg==null||!tg.active))try{gatt.readRemoteRssi();}catch(RuntimeException ignored){}
    h.postDelayed(this,screen==null?15000:5000);
   }
@@ -249,7 +309,7 @@ public final class WatchLink extends Service {
    if(g.getService(UUID.fromString("000027f0"+base))==null||g.getService(UUID.fromString("00002760"+base))==null){if(remembered&&retries<2)retry("Services incomplete");else finishLink("Profile mismatch");return;}
    stats=new LinkStats(SystemClock.elapsedRealtime());
    publish("BLE connected • background active");
-   h.postDelayed(sample,3000);h.postDelayed(batteryPoll,300000);
+   h.postDelayed(sample,3000);automation.connected(SystemClock.elapsedRealtime());
    h.postDelayed(()->{if(gatt==g)retries=0;},30000);
    h.postDelayed(()->setup(g),900);
   });}

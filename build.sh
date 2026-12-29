@@ -1,5 +1,6 @@
 #!/bin/bash
-set -eu
+set -euo pipefail
+cd "$(dirname "$0")"
 B=${BUILD_TOOLS:-../android-15}
 J=${ANDROID_JAR:-../android-35/android.jar}
 if [ -n "${ANDROID_HOME:-}" ]; then
@@ -14,14 +15,42 @@ java -m jdk.compiler/com.sun.tools.javac.Main -source 11 -target 11 -classpath "
 "$B/d8" --min-api 31 --lib "$J" --output out out/classes/in/aurawear/lab/*.class
 zip -qj out/raw.apk out/classes.dex
 "$B/zipalign" -f 4 out/raw.apk out/aligned.apk
-if [ -n "${AURA_KEYSTORE:-}" ]; then
- : "${AURA_STORE_PASS:?Set password for external signing key}"
-elif [ ! -f out/test.p12 ]; then
- keytool -genkeypair -keystore out/test.p12 -alias test -keyalg RSA -keysize 3072 -validity 3650 -storepass android -dname "CN=Aura Wear Local Test"
+# Disposable builds never become update artifacts.
+update=out/AuraWear-0.1.25.apk
+if [ "${1:-test}" = update ]; then rm -f "$update" "$update.sha256" "$update.idsig"; fi
+case "${1:-test}" in
+ test)
+  if [ ! -f out/test.p12 ]; then
+   keytool -genkeypair -keystore out/test.p12 -alias test -keyalg RSA -keysize 3072 -validity 3650 -storepass android -dname "CN=Aura Wear Local Test"
+  fi
+  AURA_KEYSTORE=out/test.p12
+  export AURA_STORE_PASS=android
+  ;;
+ update)
+  : "${AURA_KEYSTORE:?Original keystore required}"
+  : "${AURA_STORE_PASS:?Supply password privately}"
+  export AURA_STORE_PASS
+  ;;
+ *) echo "Use bash build.sh test or bash build.sh update" >&2; exit 2;;
+esac
+tmp=$(mktemp -d out/sign.XXXXXX)
+trap 'rm -rf "$tmp"' EXIT
+apk="$tmp/candidate.apk"
+"$B/apksigner" sign --ks "$AURA_KEYSTORE" --ks-pass env:AURA_STORE_PASS --out "$apk" out/aligned.apk
+"$B/apksigner" verify --verbose --print-certs "$apk" > "$tmp/cert"
+"$B/zipalign" -c 4 "$apk"
+unzip -tq "$apk"
+"$B/aapt2" dump badging "$apk" > "$tmp/package"
+grep -F "package: name='in.aurawear.lab' versionCode='30' versionName='0.1.25'" "$tmp/package"
+if [ "${1:-test}" = update ]; then
+ expected=8ebd96e6075e051db3368db5d29e80cba25f3c54bb7fe1d927d9fd8a8850388e
+ if ! grep -Fxq "Signer #1 certificate SHA-256 digest: $expected" "$tmp/cert" || ! grep -Fxq 'Number of signers: 1' "$tmp/cert"; then
+  echo "Signer mismatch with original 0.1.24. No update created." >&2
+  exit 1
+ fi
+ mv "$apk" "$update"
+ (cd out && sha256sum AuraWear-0.1.25.apk > AuraWear-0.1.25.apk.sha256)
+else
+ mv "$apk" out/emulator-only.apk
+ echo "Local test only. Do not distribute or install over the original."
 fi
-if [ -z "${AURA_KEYSTORE:-}" ]; then
- AURA_KEYSTORE=out/test.p12
- export AURA_STORE_PASS=android
-fi
-"$B/apksigner" sign --ks "$AURA_KEYSTORE" --ks-pass env:AURA_STORE_PASS --out out/AuraWear-0.1.24.apk out/aligned.apk
-"$B/apksigner" verify --verbose out/AuraWear-0.1.24.apk

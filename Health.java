@@ -1,0 +1,91 @@
+package in.aurawear.lab;
+import java.nio.*;
+import java.time.*;
+import java.util.*;
+final class Health {
+ static final String[] names={"Activity","Heart rate","SpO₂"};
+ final String[] values={"Not read","Not read","Not read"};
+ int index,seq,received,expected,hr,count,packets;
+ byte[] oxygen;
+ LocalDate day;
+ String totals;
+ static ByteBuffer le(byte[] b){return ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN);}
+ static byte[] locate(boolean start){
+  byte[] b=new byte[20];b[0]=3;b[1]=18;b[2]=(byte)(start?170:85);b[3]=8;return b;
+ }
+ byte[] request(int part,int serial){
+  index=part;seq=serial;received=expected=hr=count=packets=0;oxygen=null;day=null;totals=null;
+  values[index]="Reading…";
+  if(part<2)return new byte[]{8,(byte)(part==0?3:7),1};
+  byte[] raw=new byte[18];
+  le(raw).putInt(0xaddaadda).put((byte)1).putShort((short)16).putShort((short)4).putShort((short)seq)
+   .put(new byte[]{0,1,1,0,0}).putShort((short)Alerts.crc(raw,0,16));
+  return Alerts.chunk(raw,0);
+ }
+ static LocalDate date(ByteBuffer b,int i){
+  int year=b.getShort(i)&65535;
+  if(year<2000||year>2100)return null;
+  try{return LocalDate.of(year,b.get(i+2)&255,b.get(i+3)&255);}catch(DateTimeException e){return null;}
+ }
+ boolean done(String value){values[index]=value;oxygen=null;return true;}
+ boolean accept(byte[] b){
+  if(b==null||b.length<2)return false;
+  if(index==2)return oxygenPart(b);
+  if(b[0]!=8)return false;
+  if((b[1]&255)==238){
+   if(index==0&&totals!=null)return done(totals);
+   if(index==1&&hr>0)return done(day+"  •  "+hr+" bpm (last stored)");
+   return done("No usable record");
+  }
+  if(b[1]!=(index==0?3:7)||b.length<4)return false;
+  packets++;
+  ByteBuffer r=le(b);
+  int kind=b[2]&255;
+  if(kind==1){
+   day=null;totals=null;hr=count=expected=0;
+   if(b.length>=(index==0?13:14)){
+    day=date(r,4);
+    if(index==1)expected=r.getShort(11)&65535;
+   }
+  }else if(day!=null&&index==0&&kind==2&&b.length>=20){
+   int steps=r.getInt(4),cal=r.getInt(8),distance=r.getInt(12),minutes=r.getInt(16);
+   if(steps>=0&&cal>=0&&distance>=0&&minutes>=0)
+    totals=day+"  •  "+steps+" steps\nCalories "+cal+"  •  Distance "+distance+"\nActive time "+minutes+" min";
+  }else if(day!=null&&index==1&&kind>=3){
+   int end=Math.min(b.length,4+(b[3]&255));
+   for(int p=5;p<end&&count<expected;p+=2){
+    int n=b[p]&255;
+    if(n>0){count++;if(n!=255)hr=n;}
+   }
+  }
+  return false;
+ }
+ boolean oxygenPart(byte[] b){
+  if(b[0]!=51)return false;
+  ByteBuffer r=le(b);
+  if(b.length>=12&&r.getInt(1)==0xaddaadda){
+   if(b[5]!=1||r.getShort(8)!=4||(r.getShort(10)&65535)!=seq)return false;
+   int len=(r.getShort(6)&65535)+2;
+   if(len<14||len>16384)return done("Invalid length");
+   oxygen=new byte[len];received=0;
+  }
+  if(oxygen==null)return false;
+  if(b.length-1>oxygen.length-received)return done("Unexpected packet size");
+  System.arraycopy(b,1,oxygen,received,b.length-1);
+  received+=b.length-1;packets++;
+  if(received<oxygen.length)return false;
+  r=le(oxygen);
+  if(Alerts.crc(oxygen,0,received-2)!=(r.getShort(received-2)&65535))return done("Incomplete record • check failed");
+  if(received<46)return done("No stored reading");
+  int n=r.getShort(16)&65535;
+  LocalDate d=date(r,25);
+  if(d==null||n==0||n>(received-40)/6)return done("No usable record");
+  long latest=-1;int level=0;
+  for(int p=38,i=0;i<n;i++,p+=6){
+   long time=r.getInt(p)&0xffffffffL;
+   int value=r.get(p+4)&255;
+   if(value>0&&value<=100&&time>=latest){latest=time;level=value;}
+  }
+  return done(level>0?d+"  •  "+level+"% (last stored)":"No stored reading");
+ }
+}

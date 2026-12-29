@@ -95,6 +95,67 @@ final class TgSession {
   if(pair==1)later(Request.CALL_ADDRESS);
   else finish(canBind?"Watch pairing required":"Status read • pairing unconfirmed");
  }
+ final Health data=new Health();
+ boolean syncing,locating,polling;
+ String syncStatus="Stored readings • tap Sync health",locateStatus="Watch may vibrate or ring";
+ boolean available(){
+  return live()&&ready&&!active&&!owner.busy&&owner.frame==null&&pair==1&&model==564&&protocol==801;
+ }
+ boolean write(int channel,byte[] bytes){
+  try{
+   if(owner.watch.getBondState()!=BluetoothDevice.BOND_BONDED)return false;
+   BluetoothGattCharacteristic dest=g.getService(uuid(0x27f0)).getCharacteristic(uuid(channel));
+   if(dest==null||(dest.getProperties()&4)==0)return false;
+   if(Build.VERSION.SDK_INT>=33)return g.writeCharacteristic(dest,bytes,1)==0;
+   dest.setWriteType(1);return dest.setValue(bytes)&&g.writeCharacteristic(dest);
+  }catch(RuntimeException e){return false;}
+ }
+ void locate(boolean start){
+  if(start?!available():!locating||!live())return;
+  if(!write(0x27f1,Health.locate(start))){
+   locateStatus="Could not send • try again";render();return;
+  }
+  locating=start;active=start;int tag=++serial;
+  locateStatus=start?"Find request sent • check watch":"Stop request sent";
+  render();
+  if(start)ui.postDelayed(()->{
+   if(!live()||serial!=tag||!locating)return;
+   boolean sent=write(0x27f1,Health.locate(false));
+   locating=active=false;locateStatus=sent?"8 s elapsed • stop sent":"8 s elapsed • stop unconfirmed";render();
+  },8000);
+ }
+ void poll(){
+  if(!available())return;
+  polling=active=true;int tag=++serial;
+  if(!write(0x27f1,Request.BATTERY.bytes())){polling=active=false;return;}
+  render();
+  ui.postDelayed(()->{if(live()&&tag==serial&&polling){polling=active=false;render();}},6000);
+ }
+ void sync(){
+  if(!available())return;
+  active=syncing=true;Arrays.fill(data.values,"Waiting");readPart(0);
+ }
+ void readPart(int part){
+  if(!live()||!syncing)return;
+  if(part==3){
+   active=syncing=false;syncStatus="Sync ended • "+androidTime();render();return;
+  }
+  int tag=++serial;
+  syncStatus="Reading "+Health.names[part]+" • "+(part+1)+"/3";
+  owner.seq=owner.seq%65534+1;
+  byte[] request=data.request(part,owner.seq);
+  render();
+  if(!write(0x27f6,request)){data.done("Request unavailable");advance();return;}
+  ui.postDelayed(()->{
+   if(live()&&syncing&&serial==tag){data.done(data.packets==0?"No reply":"Incomplete • "+data.packets+" packets");advance();}
+  },12000);
+ }
+ String androidTime(){return new java.text.SimpleDateFormat("HH:mm",Locale.getDefault()).format(new Date());}
+ boolean gap;
+ void advance(){
+  gap=true;int tag=++serial;render();
+  ui.postDelayed(()->{if(live()&&syncing&&tag==serial){gap=false;readPart(data.index+1);}},500);
+ }
  void incoming(String id,byte[] b){
   if(!live()||!ready||id.equals("2762"))return;
   if(find&&TgFrames.phone(b)>=0){
@@ -104,6 +165,13 @@ final class TgSession {
     if(WatchLink.screen!=null)WatchLink.screen.finderText.setText("Find Phone received • "+owner.ring.result);
    }
    return;
+  }
+  if(syncing&&!gap&&id.equals("27F7")&&data.accept(b)){advance();return;}
+  if(locating&&id.equals("27F2")&&b!=null&&b.length>=2&&b[0]==3&&b[1]==18){
+   locateStatus="Watch replied • check vibration";render();return;
+  }
+  if(polling&&id.equals("27F2")&&TgFrames.battery(b)>=0){
+   level=TgFrames.battery(b);polling=active=false;serial++;render();return;
   }
   if(waiting==null||!waiting.matches(b))return;
   switch(waiting){

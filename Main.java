@@ -61,8 +61,46 @@ public class Main extends Activity {
   learn.setText(ok?"Disable Find Phone":"Retry Find Phone");learn.setEnabled(true);
   status.setText("Find Phone • "+finderText.getText());
   detail.setText("Idle / Tap 1 / Idle / Tap 2\n"+trial.render().substring(trial.render().indexOf('\n')+1)+"\n"+profile);
-  learning=null;began=-1;trial=null;w.busy=false;listen.setVisibility(View.VISIBLE);
+  learning=null;began=-1;trial=null;w.busy=false;refreshHealth();listen.setVisibility(View.VISIBLE);
   getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+ }
+ TextView syncMessage,locateMessage;
+ TextView[] readings=new TextView[3];
+ Button syncHealth,locateWatch;
+ void healthPanel(){
+  LinearLayout box=section(0xff15283a);
+  txt(box,"Watch activity",22,-1);
+  syncMessage=txt(box,"Connect your watch first",15,mint);
+  for(int i=0;i<3;i++){
+   txt(box,Health.names[i],14,gray);
+   readings[i]=txt(box,"—",17,-1);
+  }
+  syncHealth=button(box,"Sync health",()->{
+   TgSession s=session();if(s!=null&&s.available())s.sync();
+   else Toast.makeText(this,"Wait for watch setup or the current transfer",Toast.LENGTH_SHORT).show();
+  });
+  txt(box,"Saved watch records only. Calories and distance are raw watch values. Units need confirmation. Readings clear on disconnect or status setup.",14,gray);
+  LinearLayout locate=section(0xff19213a);
+  txt(locate,"Find My Watch",22,-1);
+  locateMessage=txt(locate,"Connect your watch first",15,mint);
+  locateWatch=button(locate,"Find watch • 8 s",()->{
+   TgSession s=session();
+   if(s!=null&&(s.locating||s.available()))s.locate(!s.locating);
+   else Toast.makeText(this,"Wait for watch setup or the current transfer",Toast.LENGTH_SHORT).show();
+  });
+ }
+ void refreshHealth(){
+  if(syncHealth==null)return;
+  TgSession s=session();
+  boolean enabled=s!=null&&s.available();
+  boolean locating=s!=null&&s.locating;
+  boolean ok=s!=null&&s.owner.compatible();
+  syncMessage.setText(ok?s.syncStatus:"Waiting for paired Optimus 2 Pro");
+  for(int i=0;i<3;i++)readings[i].setText(ok?s.data.values[i]:"—");
+  syncHealth.setEnabled(enabled);
+  locateMessage.setText(ok?s.locateStatus:"Waiting for paired Optimus 2 Pro");
+  locateWatch.setEnabled(enabled||locating);
+  locateWatch.setText(locating?"Stop watch alert":"Find watch • 8 s");
  }
  TextView alertText;
  Button testWatch;
@@ -97,6 +135,7 @@ public class Main extends Activity {
   refreshAlerts();
  }
  void refreshAlerts(){
+  refreshHealth();
   if(alertText==null)return;
   WatchLink w=WatchLink.current;
   boolean ready=w!=null&&w.compatible();
@@ -159,7 +198,7 @@ public class Main extends Activity {
   refreshAlerts();
   TgSession s=session();
   boolean running=s!=null&&s.active;
-  if(s!=null)tgText.setText(s.summary()+(s.owner.restore?"\nAuto-reconnect on • until disconnected":""));
+  if(s!=null)tgText.setText(s.summary()+(s.owner.restore?"\nAuto-reconnect on • battery every 5 min":""));
   else tgText.setText(link==null?(WatchLink.current==null?"Connect your paired watch below.":WatchLink.current.message):"BLE ready • checking paired watch…");
   syncTg.setEnabled(!running&&(s==null||!s.blocked));
   bindTg.setVisibility(s!=null&&s.canBind&&!running?View.VISIBLE:View.GONE);
@@ -230,9 +269,9 @@ public class Main extends Activity {
   super.onCreate(b);getWindow().setStatusBarColor(0xff090e18);
   ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(0xff090e18);
   page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(16),dp(18),dp(24));scroll.addView(page);setContentView(scroll);
-  txt(page,"A U R A    /    WEAR      •      0.1.13",13,mint);
+  txt(page,"A U R A    /    WEAR      •      0.1.14",13,mint);
   txt(page,"Watch diagnostics",29,-1);
-  tgPanel();finderPanel();alertPanel();
+  tgPanel();healthPanel();finderPanel();alertPanel();
   audio=new AudioPanel(this);
   LinearLayout card=section(0xff132834);
   txt(card,"Watch data • BLE",21,-1);
@@ -245,7 +284,7 @@ public class Main extends Activity {
   listen=button(card,"Start 40 s comparison",this::subscribe);
   listen.setVisibility(View.GONE);
   copy=button(card,"Copy BLE report",()->{
-   String text="Aura Wear 0.1.13\n"+tgText.getText()+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
+   String text="Aura Wear 0.1.14\n"+tgText.getText()+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("BLE report",text));
    Toast.makeText(this,"Report copied",Toast.LENGTH_SHORT).show();
   });
@@ -441,7 +480,7 @@ public class Main extends Activity {
   if(g==null||WatchLink.current==null||WatchLink.current.frame!=null||(session()!=null&&session().active))return;
   pair.setVisibility(View.GONE);listen.setVisibility(View.GONE);
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-  WatchLink.current.busy=true;trial=new Trial();
+  WatchLink.current.busy=true;refreshHealth();trial=new Trial();
   for(BluetoothGattService svc:g.getServices())for(BluetoothGattCharacteristic ch:svc.getCharacteristics()){
    String id=Report.id(ch.getUuid());
    if(!Trial.supported(Report.id(svc.getUuid()),id)||(ch.getProperties()&16)==0)continue;
@@ -480,7 +519,7 @@ public class Main extends Activity {
   if(link!=g||trial==null)return;
   long ms=SystemClock.elapsedRealtime()-began;
   if(learning!=null){learnTick(ms);if(learning!=null)ui.postDelayed(()->tick(g),150);return;}
-  if(ms>=Trial.duration){renderTrial();began=-1;trial=null;WatchLink.current.busy=false;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);status.setText("40 s complete • BLE connected");return;}
+  if(ms>=Trial.duration){renderTrial();began=-1;trial=null;WatchLink.current.busy=false;refreshHealth();getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);status.setText("40 s complete • BLE connected");return;}
   status.setText(Trial.prompts[(int)(ms/10000)]+" • "+(10-ms%10000/1000)+" s");
   renderTrial();ui.postDelayed(()->tick(g),200);
  }

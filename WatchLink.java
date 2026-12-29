@@ -174,6 +174,13 @@ public final class WatchLink extends Service {
   stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();
  }
  public void onDestroy(){release();if(current==this){current=null;last="Service stopped";if(screen!=null)screen.ended(last);}super.onDestroy();}
+ final Runnable batteryPoll=new Runnable(){
+  public void run(){
+   if(current!=WatchLink.this||stats==null)return;
+   if(tg!=null)tg.poll();
+   h.postDelayed(this,300000);
+  }
+ };
  final Runnable sample=new Runnable(){
   public void run(){
    if(gatt==null||stats==null)return;
@@ -194,7 +201,7 @@ public final class WatchLink extends Service {
    if(g.getService(UUID.fromString("000027f0"+base))==null||g.getService(UUID.fromString("00002760"+base))==null){finishLink("Profile mismatch");return;}
    stats=new LinkStats(SystemClock.elapsedRealtime());
    publish("BLE connected • background active");
-   h.postDelayed(sample,3000);
+   h.postDelayed(sample,3000);h.postDelayed(batteryPoll,300000);
    h.postDelayed(()->{if(gatt==g)retries=0;},30000);
    h.postDelayed(()->{
     try{if(gatt==g&&!busy&&tg==null&&watch.getBondState()==BluetoothDevice.BOND_BONDED&&Fastrack.matches(watch.getName())){

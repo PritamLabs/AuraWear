@@ -127,6 +127,7 @@ public class Main extends Activity {
  TextView autoStatus;
  Button syncHealth,locateWatch;
  String logWatch="";
+ int historyFilter=-1;
  long logRevision=-1,loadToken;
  HealthLog.Page logPage;
  final Deque<Long> pages=new ArrayDeque<>();
@@ -224,6 +225,18 @@ public class Main extends Activity {
   logBody.setVisibility(View.GONE);
   txt(logBody,"Reading history",20,-1);
   txt(logBody,"Times show when your phone first saved each change. Identical consecutive records are skipped.",14,gray);
+  Spinner filter=new Spinner(this);
+  filter.setSaveEnabled(false);
+  filter.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,
+    new String[]{"All readings","Steps","Heart rate","SpO₂","Sleep","Stress"}));
+  logBody.addView(filter,-1,dp(52));
+  filter.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+   public void onNothingSelected(AdapterView<?> parent){}
+   public void onItemSelected(AdapterView<?> parent,View view,int index,long id){
+    if(historyFilter==index-1)return;
+    historyFilter=index-1;pages.clear();logRows.removeAllViews();logRevision=-1;refreshHealth();
+   }
+  });
   newer=button(logBody,"Newer readings",()->{if(!pages.isEmpty()){pages.pop();logRevision=-1;refreshHealth();}});
   logRows=new LinearLayout(this);logRows.setOrientation(1);logBody.addView(logRows);
   older=button(logBody,"Older readings",()->{
@@ -239,7 +252,7 @@ public class Main extends Activity {
   if(logRevision==log.revision)return;
   logRevision=log.revision;long token=++loadToken;
   newer.setEnabled(false);older.setEnabled(false);
-  log.read(address,pages.isEmpty()?Long.MAX_VALUE:pages.peek(),page->{
+  log.read(address,pages.isEmpty()?Long.MAX_VALUE:pages.peek(),historyFilter,page->{
    if(token!=loadToken||isDestroyed())return;
    logError=page==null;
    if(!logError)logPage=page;
@@ -248,11 +261,13 @@ public class Main extends Activity {
    newer.setVisibility(pages.isEmpty()?View.GONE:View.VISIBLE);
    older.setVisibility(page!=null&&page.more?View.VISIBLE:View.GONE);
    if(page==null)txt(logRows,"Could not open history. Close and reopen to retry.",15,accent);
-   else if(page.rows.isEmpty())txt(logRows,"No saved readings yet. Run Sync health.",15,gray);
+   else if(page.rows.isEmpty())txt(logRows,"No matching records in this app for this watch. Other installations keep separate histories.",15,gray);
    else for(HealthLog.Entry e:page.rows){
     TextView label=txt(logRows,Health.names[e.metric]+"  •  "+e.stamp(),14,accent);
     label.setPadding(0,dp(14),0,dp(2));
-    txt(logRows,e.metric==0?e.result.split("\n")[0]:e.result,16,-1);
+    txt(logRows,Changes.compare(e.metric,e.prior==null?null:e.prior.result,e.result),17,paper);
+    if(e.prior!=null)txt(logRows,"Previous save · "+e.prior.stamp(),13,gray);
+    txt(logRows,"Watch record · "+e.result,14,gray);
    }
    refreshHealth();
   });
@@ -267,7 +282,12 @@ public class Main extends Activity {
    boolean success=s!=null&&s.data.success[i];
    String[] parts=ReadingCard.present(i,current,success,saved==null?null:saved.result,saved==null?null:saved.stamp());
    figures[i].setText(parts[0]);
-   readings[i].setText(parts[1]);
+   String detail=parts[1];
+   if(!success&&saved!=null&&!logError){
+    Integer prior=Changes.value(i,saved.result);
+    if(prior!=null)detail=detail.replace("\nPrevious record in History","")+"\nLast saved · "+Changes.format(i,prior)+"\n"+saved.stamp();
+   }
+   readings[i].setText(detail);
   }
  }
  final TextView[] figures=new TextView[Health.names.length];

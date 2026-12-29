@@ -22,17 +22,8 @@ final class Trends {
   try{
    LocalDate d=LocalDate.parse(record.substring(0,10));
    if(d.isAfter(today)||d.isBefore(start(6))||days.containsKey(d))return;
-   String s=Metric.display(metric,record)[0].replace("%","");
-   int value;
-   if(metric==3){
-    String[] parts=s.split(" ");
-    if(parts.length!=4)return;
-    int h=Integer.parseInt(parts[0]),m=Integer.parseInt(parts[2]);
-    if(m>=60||h>24)return;
-    value=h*60+m;
-    if(value>1440||value==0)return;
-   }else value=Integer.parseInt(s);
-   if(value<0||(metric!=0&&value==0)||((metric==2||metric==4)&&value>100))return;
+   Integer value=Changes.value(metric,record);
+   if(value==null)return;
    days.put(d,value);
   }catch(DateTimeException|NumberFormatException ignored){}
  }
@@ -49,8 +40,7 @@ final class Trends {
  }
 
  String format(int value){
-  if(metric==3)return value/60+" h "+value%60+" min";
-  return value+(metric==2?"%":" "+units[metric]);
+  return Changes.format(metric,value);
  }
  String summary(){
   if(days.isEmpty())return "No saved days";

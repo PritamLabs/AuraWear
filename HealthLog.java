@@ -51,6 +51,7 @@ final class HealthLog extends SQLiteOpenHelper {
  static final int SIZE=12;
  static final class Entry {
   final long id,time; final int metric; final String result;
+  Entry prior;
   Entry(Cursor c){id=c.getLong(0);metric=c.getInt(1);time=c.getLong(2);result=c.getString(3);}
   String stamp(){return new java.text.SimpleDateFormat("dd MMM yyyy · HH:mm:ss",Locale.getDefault()).format(new Date(time));}
  }
@@ -61,7 +62,9 @@ final class HealthLog extends SQLiteOpenHelper {
  }
  static final String LAST="SELECT id,metric,synced,result FROM readings WHERE watch=? AND metric=? ORDER BY id DESC LIMIT 1";
  static final String LIST="SELECT id,metric,synced,result FROM readings WHERE watch=? AND id<? ORDER BY id DESC LIMIT 13";
- void read(String watch,long before,Consumer<Page> callback){
+ static final String FILTER="SELECT id,metric,synced,result FROM readings WHERE watch=? AND metric=? AND id<? ORDER BY id DESC LIMIT 13";
+ static final String PRIOR="SELECT id,metric,synced,result FROM readings WHERE watch=? AND metric=? AND id<? ORDER BY id DESC LIMIT 1";
+ void read(String watch,long before,int filter,Consumer<Page> callback){
   io.execute(()->{
    Page page=new Page();
    try{
@@ -71,10 +74,15 @@ final class HealthLog extends SQLiteOpenHelper {
       if(c.moveToFirst())page.latest[k]=new Entry(c);
      }
     }
-    try(Cursor c=sql.rawQuery(LIST,new String[]{watch,""+before})){
+    String[] args=filter<0?new String[]{watch,""+before}:new String[]{watch,""+filter,""+before};
+    try(Cursor c=sql.rawQuery(filter<0?LIST:FILTER,args)){
      while(c.moveToNext()){
       if(page.rows.size()==SIZE){page.more=true;break;}
-      page.rows.add(new Entry(c));
+      Entry e=new Entry(c);
+      try(Cursor previous=sql.rawQuery(PRIOR,new String[]{watch,""+e.metric,""+e.id})){
+       if(previous.moveToFirst())e.prior=new Entry(previous);
+      }
+      page.rows.add(e);
      }
     }
    }catch(RuntimeException e){main.post(()->callback.accept(null));return;}

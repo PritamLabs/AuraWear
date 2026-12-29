@@ -25,6 +25,15 @@ with tempfile.TemporaryDirectory() as tmp:
    before=rows[11][0]
   assert ids==list(range(top,top-73,-1))
  assert not db.execute(timeline,('C','9999')).fetchall()
+ prior,filtered=[re.search(k+'="([^"]+)"',src)[1] for k in ('PRIOR','FILTER')]
+ for metric in range(5):
+  rows=db.execute(filtered,('B',metric,999)).fetchall()
+  assert len(rows)==13
+  for row in rows:
+   older=db.execute(prior,('B',metric,row[0])).fetchone()
+   assert older[0]==row[0]-5 and older[1]==metric and older[3]=='B repeated'
+  assert db.execute(prior,('B',metric,74+metric)).fetchone() is None
+  assert db.execute(filtered,('B',metric,rows[11][0])).fetchone()==rows[12]
  assert db.execute('pragma integrity_check').fetchone()==('ok',)
  db.close()
  print('146 saved rows, reopen, repeated values, watch isolation, newest per metric and pagination passed')

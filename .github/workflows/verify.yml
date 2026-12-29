@@ -112,3 +112,20 @@ jobs:
           adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
           grep -q "records yet" "$RUNNER_TEMP/view.xml"
           adb exec-out screencap -p > out/screens/Trends.png
+      - name: Open per-watch history and check filter without private data
+        run: |
+          set -eu
+          adb shell input keyevent 4
+          sleep 1
+          for pass in {1..10}; do
+            adb shell uiautomator dump /sdcard/view.xml
+            adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
+            if grep -q 'View saved readings' "$RUNNER_TEMP/view.xml"; then break; fi
+            adb shell input swipe 360 1080 360 460 700
+          done
+          python3 tests/tap.py "$RUNNER_TEMP/view.xml" 'View saved readings'
+          sleep 1
+          adb shell input swipe 360 1080 360 640 650
+          adb shell uiautomator dump /sdcard/view.xml
+          adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
+          grep -q 'All readings' "$RUNNER_TEMP/view.xml"

@@ -14,6 +14,10 @@ The original Aura Wear package now includes Auto steps & stress, full sync sched
 
 No signed 0.1.25 update is published. Keep the original installation and its storage. Preview app histories are separate. Screens below show 0.1.24.
 
+## Compare saved records
+
+Open Fitness → History → View saved readings. Choose a metric and use Older readings to browse the full local list. Each entry compares with the previous save for the same watch and metric, including across pages. Step counts from different dates are separate totals. A failed sync leaves the current value blank and labels any last saved record separately. Reconnecting cannot import another installation’s private database. Keep older apps and their data until migration is available.
+
 ## Explore the app
 
 <p>

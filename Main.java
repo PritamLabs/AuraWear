@@ -153,6 +153,60 @@ public class Main extends Activity {
  TextView tgText;
  Button syncTg,bindTg,callTg;
  TgSession session(){WatchLink w=WatchLink.current;return w!=null&&w.gatt==link?w.tg:null;}
+ final BluetoothPrompt prompt=new BluetoothPrompt();
+ Button turnOn;
+ boolean foreground;
+ final Runnable checkPower=this::checkBluetooth;
+ void checkBluetooth(){
+  if(!foreground||WatchLink.screen!=this||prompt.pending!=0||prompt.handled)return;
+  if(adapter==null){tgText.setText("Bluetooth unavailable");prompt.result(false);return;}
+  try{
+   boolean granted=allowed();
+   int state=granted?adapter.getState():BluetoothAdapter.STATE_OFF;
+   if(state==BluetoothAdapter.STATE_TURNING_ON||state==BluetoothAdapter.STATE_TURNING_OFF){
+    ui.postDelayed(checkPower,450);return;
+   }
+   int step=prompt.next(granted,state==BluetoothAdapter.STATE_ON);
+   if(step==BluetoothPrompt.NEARBY){
+    requestPermissions(new String[]{BLUETOOTH_CONNECT,BLUETOOTH_SCAN},step);
+   }else if(step==BluetoothPrompt.ENABLE){
+    startActivityForResult(new android.content.Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE),step);
+   }else if(step==1){
+    turnOn.setVisibility(View.GONE);
+    if(audio.profiles.isEmpty())audio.start();
+    if(prompt.scan){prompt.scan=false;start();return;}
+    if(WatchLink.current!=null)WatchLink.current.radioReady();
+    else if(autoOpen.isChecked())resumeWatch();
+    else showTg();
+    if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(POST_NOTIFICATIONS)!=0&&!getSharedPreferences("link",0).getBoolean("noticeAsked",false)){
+     getSharedPreferences("link",0).edit().putBoolean("noticeAsked",true).apply();
+     requestPermissions(new String[]{POST_NOTIFICATIONS},18);
+    }
+   }else if(!granted)powerOff("Allow Nearby devices to connect.");
+  }catch(RuntimeException ex){powerOff("Enable Bluetooth in phone settings.");}
+ }
+ void powerOff(String message){
+  prompt.result(false);tgText.setText(message);turnOn.setVisibility(View.VISIBLE);
+ }
+ void requestPower(boolean scanAfter){
+  if(prompt.pending!=0)return;
+  prompt.handled=false;prompt.asked=false;prompt.scan=scanAfter;
+  ui.removeCallbacks(checkPower);checkBluetooth();
+ }
+ protected void onActivityResult(int request,int result,android.content.Intent data){
+  super.onActivityResult(request,result,data);
+  if(request!=BluetoothPrompt.ENABLE)return;
+  if(result!=RESULT_OK){powerOff("Bluetooth off • tap below to retry.");return;}
+  prompt.result(true);
+  if(foreground){ui.removeCallbacks(checkPower);ui.post(checkPower);}
+ }
+ protected void onResume(){
+  super.onResume();foreground=true;
+  ui.removeCallbacks(checkPower);ui.postDelayed(checkPower,150);
+ }
+ protected void onPause(){
+  foreground=false;ui.removeCallbacks(checkPower);super.onPause();
+ }
  CheckBox autoOpen;
  TextView callingState;
  boolean launching;
@@ -205,7 +259,7 @@ public class Main extends Activity {
   autoOpen.setSaveEnabled(false);box.addView(autoOpen,-1,dp(46));
   autoOpen.setOnClickListener(v->{
    getSharedPreferences("link",0).edit().putBoolean("auto",autoOpen.isChecked()).apply();
-   ui.removeCallbacks(openWatch);if(autoOpen.isChecked())resumeWatch();
+   ui.removeCallbacks(openWatch);if(autoOpen.isChecked())requestPower(false);
   });
   callingState=txt(box,"Checking call audio…",14,gray);
  }
@@ -213,6 +267,8 @@ public class Main extends Activity {
   LinearLayout box=section(0xff142b36);
   txt(box,"Optimus 2 Pro",22,-1);
   tgText=txt(box,"Connect your paired watch below, then read its status.",16,mint);
+  turnOn=button(box,"Turn on Bluetooth",()->requestPower(false));
+  turnOn.setVisibility(View.GONE);
   autoPanel(box);
   syncTg=button(box,"Read watch battery & status",()->{
    WatchLink w=WatchLink.current;
@@ -328,7 +384,7 @@ public class Main extends Activity {
   super.onCreate(b);getWindow().setStatusBarColor(0xff090e18);
   ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(0xff090e18);
   page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(16),dp(18),dp(24));scroll.addView(page);setContentView(scroll);
-  txt(page,"A U R A    /    WEAR      •      0.1.16",13,mint);
+  txt(page,"A U R A    /    WEAR      •      0.1.17",13,mint);
   txt(page,"Watch diagnostics",29,-1);
   tgPanel();healthPanel();finderPanel();alertPanel();
   audio=new AudioPanel(this);
@@ -343,7 +399,7 @@ public class Main extends Activity {
   listen=button(card,"Start 40 s comparison",this::subscribe);
   listen.setVisibility(View.GONE);
   copy=button(card,"Copy BLE report",()->{
-   String text="Aura Wear 0.1.16\n"+tgText.getText()+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
+   String text="Aura Wear 0.1.17\n"+tgText.getText()+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("BLE report",text));
    Toast.makeText(this,"Report copied",Toast.LENGTH_SHORT).show();
   });
@@ -354,7 +410,7 @@ public class Main extends Activity {
   hint.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
   hint.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
   card.addView(hint);
-  button(card,"Scan for watch",this::start);
+  button(card,"Scan for watch",()->requestPower(true));
   list=new LinearLayout(this);list.setOrientation(1);card.addView(list);
   button(card,"Stop scan & disconnect Aura",()->{close();status.setText(checking==null?"Idle":"BLE closed • Android pairing may continue");});
   LinearLayout keys=section(0xff1b1b34);
@@ -365,8 +421,9 @@ public class Main extends Activity {
   events=txt(keys,"No events yet",15,mint);
   txt(page,"Only input delivered to this screen is visible. A silent test is inconclusive. Reports are copied only on request.",14,gray);
   adapter=getSystemService(BluetoothManager.class).getAdapter();
-  if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(POST_NOTIFICATIONS)!=0&&b==null)
-   requestPermissions(new String[]{POST_NOTIFICATIONS},18);
+  if(b!=null){
+   prompt.pending=b.getInt("powerRequest");prompt.asked=b.getBoolean("powerAsked");prompt.scan=b.getBoolean("powerScan");
+  }
  }
  void log(String s){
   String old=count==0?"":events.getText().toString();
@@ -382,13 +439,20 @@ public class Main extends Activity {
  }
  boolean allowed(){return checkSelfPermission(BLUETOOTH_SCAN)==0 && checkSelfPermission(BLUETOOTH_CONNECT)==0;}
  public void onRequestPermissionsResult(int id,String[] p,int[] r){
-  super.onRequestPermissionsResult(id,p,r);if(id==18)return;audio.start();if(id==19)return;if(allowed())start();else status.setText("Allow Nearby devices to scan.");
+  super.onRequestPermissionsResult(id,p,r);
+  if(id==BluetoothPrompt.NEARBY){
+   if(!allowed()){powerOff("Allow Nearby devices in app settings.");return;}
+   prompt.result(true);
+   if(foreground){audio.start();ui.removeCallbacks(checkPower);ui.post(checkPower);}
+   return;
+  }
+  if(id==18)return;audio.start();if(id==19)return;if(allowed())start();else status.setText("Allow Nearby devices to scan.");
  }
  void stop(){
   ScanCallback old=scan;scan=null;
   if(old!=null)try{scanner.stopScan(old);}catch(RuntimeException ignored){}
  }
- void close(){ui.removeCallbacks(openWatch);launching=false;WatchLink.cancel();detach();}
+ void close(){ui.removeCallbacks(checkPower);prompt.handled=true;ui.removeCallbacks(openWatch);launching=false;WatchLink.cancel();detach();}
  void detach(){
   finderReset();endSignal();
   getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -637,12 +701,12 @@ public class Main extends Activity {
  }
  protected void onStart(){
   super.onStart();WatchLink.screen=this;audio.start();
-  launching=false;ui.postDelayed(openWatch,250);
+  launching=false;
   if(WatchLink.current!=null)present(WatchLink.current);
   else if(!WatchLink.last.isEmpty())status.setText(WatchLink.last);
  }
  protected void onStop(){
-  ui.removeCallbacks(openWatch);preview.stop();audio.stop();
+  prompt.leave();ui.removeCallbacks(openWatch);preview.stop();audio.stop();
   if(WatchLink.screen==this){
    WatchLink.screen=null;
    if(WatchLink.current!=null)WatchLink.current.busy=false;
@@ -652,6 +716,7 @@ public class Main extends Activity {
  }
  protected void onSaveInstanceState(Bundle out){
   super.onSaveInstanceState(out);
+  out.putInt("powerRequest",prompt.pending);out.putBoolean("powerAsked",prompt.asked);out.putBoolean("powerScan",prompt.scan);
   out.putString("bondLabel",pairing.getText().toString());
   out.putParcelable("checking",checking);out.putLong("requested",requested);
   out.putString("summary",status.getText()+" — "+info.getText());

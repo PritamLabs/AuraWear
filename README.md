@@ -1,4 +1,4 @@
-# Aura Wear 0.1.16 • Experimental Android build
+# Aura Wear 0.1.17 • Experimental Android build
 
 Use only with your own Fastrack Optimus 2 Pro. This project does not redistribute the Fastrack APK. No original companion app is required to run the test. Firmware 6.2.17 has not been tested with this build.
 
@@ -27,5 +27,6 @@ For model 564 and protocol 801, test the generic alert without granting notifica
 
 Run java -cp out/classes:out/tests in.aurawear.lab.AlertTest for retry and notification framing tests.
 
-## 0.1.16
+## 0.1.17
 Auto-connect on open uses the last verified BLE address, falling back to a saved per-watch alert key or an unambiguous compatible Android bond. If no safe match exists, select the BLE watch once. Manual disconnect cancels retries. Reopening Aura with the toggle on starts another session. Android controls calling separately. Automatic setup never requests pairing. Run AutoTest along with the other JVM tests.
+Version 0.1.17 requests Android Bluetooth enable on foreground entry after Nearby devices access. Cancel suppresses automatic prompts for that visit. Test with PowerTest.

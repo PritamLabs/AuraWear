@@ -167,6 +167,12 @@ public final class WatchLink extends Service {
    s.cancel();tg=null;setup(s.g);
   },1500);
  }
+ final Runnable retryConnect=this::connect;
+ void radioReady(){
+  if(current==this&&gatt==null&&token==generation){
+   h.removeCallbacks(retryConnect);connect();
+  }
+ }
  void connect(){
   if(current!=this||token!=generation)return;
   if(checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT)!=0){finishLink("Nearby devices access required");return;}
@@ -194,7 +200,7 @@ public final class WatchLink extends Service {
   int delay=Retry.seconds(restore,retries);if(delay<0){finishLink(reason+" • retries ended");return;}
   retries++;
   publish(reason+" • retry "+retries+(restore?" in ":"/3 in ")+delay+" s");
-  h.postDelayed(this::connect,delay*1000L);
+  h.postDelayed(retryConnect,delay*1000L);
  }
  void finishLink(String reason){
   release();

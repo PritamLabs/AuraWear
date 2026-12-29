@@ -16,7 +16,7 @@ final class AudioPanel {
  String optionKey="";
  AudioPanel(Main activity){
   a=activity;
-  LinearLayout card=a.section(0xff152337);
+  LinearLayout card=a.section(Main.iris);
   a.txt(card,"Bluetooth audio",21,-1);
   output=a.txt(card,"Checking paired watches…",15,-1);
   options=new LinearLayout(a);options.setOrientation(1);card.addView(options);

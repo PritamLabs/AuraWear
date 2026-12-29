@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="in.aurawear.lab" android:versionCode="19" android:versionName="0.1.18">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="in.aurawear.lab" android:versionCode="20" android:versionName="0.1.19">
 <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="34"/>
 <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
 <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
@@ -7,7 +7,7 @@
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 <uses-permission android:name="android.permission.VIBRATE"/>
-<application android:label="Aura Wear" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+<application android:label="Aura Wear" android:allowBackup="false" android:theme="@style/Aura" android:icon="@mipmap/aura">
 <service android:name=".Relay" android:label="Aura Wear alerts" android:exported="false" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"><intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter></service>
 <service android:name=".WatchLink" android:exported="false" android:foregroundServiceType="connectedDevice"/>
 <activity android:name=".Main" android:exported="true" android:screenOrientation="portrait">

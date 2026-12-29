@@ -1,4 +1,4 @@
-# Aura Wear 0.1.18 • Experimental Android build
+# Aura Wear 0.1.19 • Experimental Android build
 
 Use only with your own Fastrack Optimus 2 Pro. This project does not redistribute the Fastrack APK. No original companion app is required to run the test. Firmware 6.2.17 has not been tested with this build.
 

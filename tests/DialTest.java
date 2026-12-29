@@ -56,12 +56,33 @@ public final class DialTest {
   list=inventory();list[7]=4;assert full(list,true).ended();
   System.out.println("Full list, confirmed ID, changed list and protected faces passed");
  }
+ static void add(DialFlow f){
+  assert f.stage==DialFlow.Stage.CHOOSE&&f.next()==null&&f.add();
+  assert Arrays.equals(f.next(),new byte[]{14,2});ok(f,14,2,0);
+ }
+ static void inspect(){
+  for(int n:new int[]{0,4,5}){
+   byte[] list=Arrays.copyOf(inventory(),3+5*n);list[2]=(byte)n;
+   DialFlow f=new DialFlow();profile(f,true);
+   assert Arrays.equals(f.next(),new byte[]{14,2});
+   f.written();assert f.reply(false,list);
+   assert f.stage==DialFlow.Stage.DONE&&f.next()==null&&!f.add()&&!f.choose(4);
+   assert f.report().contains(n+" / 5");
+  }
+  byte[] four=Arrays.copyOf(inventory(),23);four[2]=4;four[22]=9;
+  DialFlow f=full(four,true);
+  assert f.room()&&!f.choose(3)&&f.next()==null&&f.add();
+  f.next();f.written();assert f.reply(false,inventory())&&f.ended()&&f.next()==null;
+  f=full(four,true);assert f.add();f.next();f.written();assert f.reply(false,four);
+  command(f,1);
+  System.out.println("Read-only inventory, 4/5 free-slot confirmation and changed count passed");
+ }
  static DialFlow start(byte[] data,int mtu){
   DialFlow f=new DialFlow(data,mtu);
   profile(f,mtu>64);
   assert Arrays.equals(f.next(),new byte[]{14,2});
   assert !f.reply(true,new byte[]{14,2,0});
-  ok(f,14,2,0);
+  ok(f,14,2,0);add(f);
   command(f,1);
   ok(f,3,228,1);
   byte[] file=f.next();
@@ -71,10 +92,10 @@ public final class DialTest {
   return f;
  }
  public static void main(String[] args)throws Exception{
-  slots();
+  inspect();slots();
   for(String rx:new String[]{"27F7","27F2","2762","2763","2764"}){
    DialFlow f=new DialFlow(new byte[]{1,2,3},247);
-   profile(f,true);f.next();ok(f,14,2,0);command(f,1);ok(f,3,228,1);
+   profile(f,true);f.next();ok(f,14,2,0);add(f);command(f,1);ok(f,3,228,1);
    byte[] ack={(byte)209,1,0};
    assert !f.receive(rx,ack);
    byte[] header=f.next();
@@ -134,7 +155,7 @@ public final class DialTest {
   profile(rejected,false);
   for(boolean ext:new boolean[]{true,false}){
    DialFlow decline=new DialFlow(new byte[]{42},64);
-   profile(decline,ext);decline.next();ok(decline,14,2,0);
+   profile(decline,ext);decline.next();ok(decline,14,2,0);add(decline);
    command(decline,1);ok(decline,3,228,2);
    assert decline.ended()&&decline.next()==null&&decline.offset==0&&decline.error.contains("code 2");
   }

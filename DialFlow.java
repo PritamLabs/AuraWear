@@ -11,6 +11,20 @@ final class DialFlow {
  boolean extended;
  int installed=-1,slots,replacement;
  byte[] inventory;
+ boolean confirmedChoice;
+ boolean inspecting(){return file==null;}
+ DialFlow(){file=null;md5=null;chunk=0;}
+ boolean room(){return installed>=0&&slots>installed;}
+ boolean add(){
+  if(inspecting()||stage!=Stage.CHOOSE||!room())return false;
+  confirmedChoice=true;stage=Stage.LIST;return true;
+ }
+ String summary(){
+  if(slots==0||installed>slots)return "Capacity unclear • sending blocked";
+  if(room())return (slots-installed)+" free by count • no replacement needed";
+  for(int i=0;i<installed;i++)if(eligible(i))return "Full • only inactive removable faces can be replaced";
+  return "Full • no safe replacement found";
+ }
  int id(int index){
   return ByteBuffer.wrap(inventory).order(ByteOrder.LITTLE_ENDIAN).getInt(3+index*5);
  }
@@ -28,35 +42,37 @@ final class DialFlow {
   int f=flags(index);
   String type=new String[]{"Face","Static","Dynamic","Photo"}[(f>>2)&3];
   return "#"+(index+1)+" · "+type+" · ID "+Integer.toUnsignedString(id(index))+
-   ((f&2)!=0?" · active":(f&1)==0?" · protected":eligible(index)?"":" · unavailable");
+   ((f&2)!=0?" · active":(f&1)==0?" · protected":eligible(index)?" · removable":" · unavailable");
  }
  String report(){
   StringBuilder out=new StringBuilder("Watch faces · "+installed+" / "+slots);
   for(int i=0;i<installed;i++)out.append("\n").append(slotLabel(i));
-  return out.toString();
+  return out.append("\n\n").append(summary()).toString();
  }
  boolean choose(int index){
-  if(stage!=Stage.CHOOSE||!eligible(index))return false;
-  replacement=id(index);
+  if(inspecting()||room()||stage!=Stage.CHOOSE||!eligible(index))return false;
+  confirmedChoice=true;replacement=id(index);
   stage=Stage.LIST; // Read again after the user confirms.
   return true;
  }
  void list(byte[] packet,int count){
   if(count>64||packet.length<3+5*count){fail("invalid dial list");return;}
   byte[] fresh=Arrays.copyOf(packet,3+count*5);
-  if(replacement!=0){
+  if(confirmedChoice){
    if(!Arrays.equals(fresh,inventory)){fail("Face list changed • select again");return;}
    stage=Stage.OPEN;return;
   }
   installed=count;inventory=fresh;
-  if(slots==0||count<slots){stage=Stage.OPEN;return;}
+  if(inspecting()){stage=Stage.DONE;return;}
+  if(slots==0||count>slots){fail(report());return;}
+  if(room()){stage=Stage.CHOOSE;return;}
   if(count==slots&&extended){
    for(int i=0;i<count;i++)if(eligible(i)){stage=Stage.CHOOSE;return;}
   }
   fail(report()+"\nNo safe replacement available. If the removable face is active, switch to a built-in face on the watch first.");
  }
  String detail(){
-  return installed<0?"":" • "+(extended?"photo 16":"short 7")+(replacement==0?"":" • replace ID "+replacement)+" • listed "+installed+" • slot field "+slots+" • "+file.length+" B";
+  return inspecting()||installed<0?"":" • "+(extended?"photo 16":"short 7")+(replacement==0?"":" • replace ID "+replacement)+" • listed "+installed+" • slot field "+slots+" • "+file.length+" B";
  }
  final byte[] file,md5;
  final int chunk;

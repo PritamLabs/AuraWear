@@ -37,7 +37,7 @@ import android.bluetooth.*;
 class WatchLink{
  int seq; byte[] frame; TgSession tg; BluetoothGatt gatt=new BluetoothGatt(); BluetoothDevice watch=new BluetoothDevice();
  String result="";boolean restore,finderOff,busy;long lastRing=-10000;static WatchLink screen;WatchLink finderText=this,ring=this;
- void setupResult(TgSession s){} void showTg(){}void setText(String a){}void clearFinder(){}boolean sounding;
+ int saves; void saveReading(int part,String result){saves++;} void setupResult(TgSession s){} void showTg(){}void setText(String a){}void clearFinder(){}boolean sounding;
  boolean play(int s){return sounding=true;}void stop(){sounding=false;}
 }''',
 'Run.java':'''package in.aurawear.lab;
@@ -81,6 +81,18 @@ class Run {
   s.ui.timeout.run();check(s.g.last[14]==0);
   s.ui.timeout.run();check(!s.active&&s.data.values[1].equals("62 bpm"));
   s.one(3);check(s.g.last[1]==4);s.ui.timeout.run();check(!s.active);
+  check(s.owner.saves==0);
+  for(int pass=1;pass<=2;pass++){
+   s.sync();s.incoming("27F7",new byte[]{8,-18});
+   s.incoming("27F7",new byte[]{8,7,1,10,-22,7,12,29,0,0,0,1,0,4});
+   s.incoming("27F7",new byte[]{8,7,3,2,1,64});
+   s.incoming("27F7",new byte[]{8,-18});
+   check(s.owner.saves==pass);
+   s.ui.timeout.run();s.ui.timeout.run();
+   check(!s.active&&s.owner.saves==pass);
+  }
+  s.one(3);s.incoming("27F7",new byte[]{8,4,1,10,-22,7,12,29,0,0,-107,1,0,0});
+  s.incoming("27F7",new byte[]{8,-18});check(s.owner.saves==3);
   System.out.println("Simulated TouchGUI session tests passed");
  }
 }'''

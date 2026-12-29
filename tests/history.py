@@ -1,0 +1,30 @@
+"""Run the app's schema and actual lookup SQL against a reopened SQLite file."""
+import re,sqlite3,tempfile,pathlib
+src=(pathlib.Path(__file__).resolve().parents[1]/'HealthLog.java').read_text()
+last,timeline=[re.search(k+'="([^"]+)"',src)[1] for k in ('LAST','LIST')]
+with tempfile.TemporaryDirectory() as tmp:
+ name=tmp+'/fitness.db'
+ db=sqlite3.connect(name)
+ for ddl in re.findall(r'execSQL\("([^"]+)"',src):db.execute(ddl)
+ for watch in ('A','B'):
+  for i in range(73):
+   db.execute('insert into readings(watch,metric,synced,result) values(?,?,?,?)',(watch,i%4,10000-i,watch+' repeated'))
+ db.commit()
+ db.close()
+ db=sqlite3.connect(name)
+ for watch,top in [('A',73),('B',146)]:
+  for metric in range(4):
+   row=db.execute(last,(watch,str(metric))).fetchone()
+   assert row[0]==top-(-metric%4) and row[3]==watch+' repeated'
+  before=2**63-1
+  ids=[]
+  while True:
+   rows=db.execute(timeline,(watch,str(before))).fetchall()
+   ids.extend(r[0] for r in rows[:12])
+   if len(rows)<=12:break
+   before=rows[11][0]
+  assert ids==list(range(top,top-73,-1))
+ assert not db.execute(timeline,('C','9999')).fetchall()
+ assert db.execute('pragma integrity_check').fetchone()==('ok',)
+ db.close()
+ print('146 saved rows, reopen, repeated values, watch isolation, newest per metric and pagination passed')

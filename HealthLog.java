@@ -1,0 +1,78 @@
+package in.aurawear.lab;
+
+import android.content.*;
+import android.database.Cursor;
+import android.database.sqlite.*;
+import android.os.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.function.Consumer;
+
+final class HealthLog extends SQLiteOpenHelper {
+ private static HealthLog db;
+ static synchronized HealthLog get(Context context){
+  if(db==null)db=new HealthLog(context.getApplicationContext());
+  return db;
+ }
+ private HealthLog(Context app){super(app,"fitness.db",null,1);}
+ public void onCreate(SQLiteDatabase db){
+  db.execSQL("CREATE TABLE readings (id INTEGER PRIMARY KEY, watch TEXT NOT NULL, metric INTEGER NOT NULL, synced INTEGER NOT NULL, result TEXT NOT NULL)");
+  db.execSQL("CREATE INDEX recent ON readings(watch, metric, id)");
+  db.execSQL("CREATE INDEX timeline ON readings(watch, id)");
+ }
+ public void onUpgrade(SQLiteDatabase db,int from,int to){throw new IllegalStateException("Missing fitness migration");}
+ private final ExecutorService io=Executors.newSingleThreadExecutor();
+ private final Handler main=new Handler(Looper.getMainLooper());
+ long revision;
+ final Set<String> failed=new HashSet<>();
+ void append(String watch,int metric,String result){
+  long time=System.currentTimeMillis();
+  io.execute(()->{
+   boolean saved=false;
+   try{
+    ContentValues row=new ContentValues();
+    row.put("watch",watch);row.put("metric",metric);row.put("synced",time);row.put("result",result);
+    saved=getWritableDatabase().insertOrThrow("readings",null,row)>0;
+   }catch(RuntimeException e){/* Report storage failure without logging health data. */}
+   final boolean success=saved;
+   main.post(()->{
+    if(!success)failed.add(watch);
+    revision++;
+    if(WatchLink.screen!=null)WatchLink.screen.refreshHealth();
+   });
+  });
+ }
+ static final int SIZE=12;
+ static final class Entry {
+  final long id,time; final int metric; final String result;
+  Entry(Cursor c){id=c.getLong(0);metric=c.getInt(1);time=c.getLong(2);result=c.getString(3);}
+  String stamp(){return new java.text.SimpleDateFormat("dd MMM yyyy · HH:mm:ss",Locale.getDefault()).format(new Date(time));}
+ }
+ static final class Page {
+  final Entry[] latest=new Entry[4];
+  final ArrayList<Entry> rows=new ArrayList<>();
+  boolean more;
+ }
+ static final String LAST="SELECT id,metric,synced,result FROM readings WHERE watch=? AND metric=? ORDER BY id DESC LIMIT 1";
+ static final String LIST="SELECT id,metric,synced,result FROM readings WHERE watch=? AND id<? ORDER BY id DESC LIMIT 13";
+ void read(String watch,long before,Consumer<Page> callback){
+  io.execute(()->{
+   Page page=new Page();
+   try{
+    SQLiteDatabase sql=getReadableDatabase();
+    for(int k=0;k<4;k++){
+     try(Cursor c=sql.rawQuery(LAST,new String[]{watch,""+k})){
+      if(c.moveToFirst())page.latest[k]=new Entry(c);
+     }
+    }
+    try(Cursor c=sql.rawQuery(LIST,new String[]{watch,""+before})){
+     while(c.moveToNext()){
+      if(page.rows.size()==SIZE){page.more=true;break;}
+      page.rows.add(new Entry(c));
+     }
+    }
+   }catch(RuntimeException e){main.post(()->callback.accept(null));return;}
+   main.post(()->callback.accept(page));
+  });
+ }
+}

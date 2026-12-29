@@ -73,6 +73,72 @@ public class Main extends Activity {
  TextView syncMessage,locateMessage;
  TextView[] readings=new TextView[4];
  Button syncHealth,locateWatch;
+ String logWatch="";
+ long logRevision=-1,loadToken;
+ HealthLog.Page logPage;
+ final Deque<Long> pages=new ArrayDeque<>();
+ TextView logSummary;
+ Button historyToggle,older,newer;
+ LinearLayout logRows,logBody;
+ boolean logError;
+ void historyPanel(LinearLayout box){
+  logSummary=txt(box,"",14,gray);
+  historyToggle=button(box,"View saved readings",()->{
+   boolean opening=logBody.getVisibility()!=View.VISIBLE;
+   logBody.setVisibility(opening?View.GONE:View.VISIBLE);
+   historyToggle.setText(opening?"Hide saved readings":"View saved readings");
+   if(opening){pages.clear();logRevision=-1;refreshHealth();}
+  });
+  logBody=new LinearLayout(this);logBody.setOrientation(1);box.addView(logBody);
+  logBody.setVisibility(View.GONE);
+  txt(logBody,"Reading history",20,-1);
+  txt(logBody,"Newest sync first. Times are when Aura saved the result. The date in each result comes from the watch. Repeated syncs can show the same measurement.",14,gray);
+  newer=button(logBody,"Newer readings",()->{if(!pages.isEmpty()){pages.pop();logRevision=-1;refreshHealth();}});
+  logRows=new LinearLayout(this);logRows.setOrientation(1);logBody.addView(logRows);
+  older=button(logBody,"Older readings",()->{
+   if(logPage!=null&&logPage.more){pages.push(logPage.rows.get(logPage.rows.size()-1).id);logRevision=-1;refreshHealth();}
+  });
+ }
+ void loadHistory(){
+  HealthLog log=HealthLog.get(this);
+  String address=savedAddress();
+  if(!address.equals(logWatch)){
+   logWatch=address;pages.clear();logPage=null;logRevision=-1;logRows.removeAllViews();
+  }
+  if(logRevision==log.revision)return;
+  logRevision=log.revision;long token=++loadToken;
+  newer.setEnabled(false);older.setEnabled(false);
+  log.read(address,pages.isEmpty()?Long.MAX_VALUE:pages.peek(),page->{
+   if(token!=loadToken||isDestroyed())return;
+   logError=page==null;
+   if(!logError)logPage=page;
+   logRows.removeAllViews();
+   newer.setEnabled(true);older.setEnabled(true);
+   newer.setVisibility(pages.isEmpty()?View.GONE:View.VISIBLE);
+   older.setVisibility(page!=null&&page.more?View.VISIBLE:View.GONE);
+   if(page==null)txt(logRows,"Could not open history. Close and reopen to retry.",15,accent);
+   else if(page.rows.isEmpty())txt(logRows,"No saved readings yet. Run Sync health.",15,gray);
+   else for(HealthLog.Entry e:page.rows){
+    TextView label=txt(logRows,Health.names[e.metric]+"  •  "+e.stamp(),14,accent);
+    label.setPadding(0,dp(14),0,dp(2));
+    txt(logRows,e.result,16,-1);
+   }
+   refreshHealth();
+  });
+ }
+ void displayHistory(TgSession s){
+  loadHistory();
+  boolean failed=HealthLog.get(this).failed.contains(logWatch);
+  logSummary.setText(failed?"Some readings could not be saved. Check phone storage.":logError?"History unavailable":"Auto-save on  •  Stored on this phone for this watch");
+  for(int i=0;i<4;i++){
+   HealthLog.Entry saved=logPage==null?null:logPage.latest[i];
+   String current=s==null?"Not read":s.data.values[i];
+   boolean idle=current.equals("Not read");
+   boolean fresh=s!=null&&s.data.success[i];
+   if(saved==null||fresh&&!saved.result.equals(current))readings[i].setText(idle?"—":current);
+   else readings[i].setText(saved.result+"\nSaved "+saved.stamp()+((idle||current.equals(saved.result))?"":"\n"+current));
+  }
+ }
  void healthPanel(){
   LinearLayout box=section(plum);
   txt(box,"Daily activity",22,-1);
@@ -85,7 +151,8 @@ public class Main extends Activity {
    TgSession s=session();if(s!=null&&s.available())s.sync();
    else Toast.makeText(this,"Wait for watch setup or the current transfer",Toast.LENGTH_SHORT).show();
   });
-  txt(box,"Saved watch records only. Calories and distance are raw watch values. Units need confirmation. Readings clear on disconnect or status setup.",14,gray);
+  historyPanel(box);
+  txt(box,"Calories and distance are raw watch values. Units need confirmation.",14,gray);
   controls.add(button(box,"Read saved SpO₂",()->{TgSession s=session();if(s!=null)s.one(2);}));
   txt(box,"Take an SpO₂ reading on the watch first. If the current request times out, Aura checks history once. Check the displayed date.",14,gray);
   LinearLayout sleep=section(iris);
@@ -112,7 +179,7 @@ public class Main extends Activity {
   boolean locating=s!=null&&s.locating;
   boolean ok=s!=null&&s.owner.compatible();
   syncMessage.setText(ok?s.syncStatus:"Waiting for paired Optimus 2 Pro");
-  for(int i=0;i<4;i++)readings[i].setText(ok?s.data.values[i]:"—");
+  displayHistory(ok?s:null);
   syncHealth.setEnabled(enabled);
   for(Button control:controls)control.setEnabled(enabled);
   if(settingText!=null)settingText.setText(ok?s.settingStatus:"Waiting for paired Optimus 2 Pro");
@@ -219,7 +286,7 @@ public class Main extends Activity {
   if(foreground){ui.removeCallbacks(checkPower);ui.post(checkPower);}
  }
  protected void onResume(){
-  super.onResume();foreground=true;
+  super.onResume();foreground=true;refreshHealth();
   ui.removeCallbacks(checkPower);ui.postDelayed(checkPower,150);
  }
  protected void onPause(){
@@ -494,7 +561,7 @@ public class Main extends Activity {
   super.onCreate(b);getWindow().setStatusBarColor(ink);
   ScrollView scroll=new ScrollView(this);scroll.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{ink,0xff1b0e2a,ink}));
   page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(16),dp(18),dp(24));scroll.addView(page);navigation(scroll);
-  txt(page,"A U R A    /    WEAR      •      0.1.19",13,accent);
+  txt(page,"A U R A    /    WEAR      •      0.1.20",13,accent);
   heading=txt(page,"My watch",29,-1);
   tgPanel();group=1;healthPanel();finderPanel();group=2;alertPanel();group=3;settingsPanel();group=0;
   audio=new AudioPanel(this);group=4;
@@ -509,7 +576,7 @@ public class Main extends Activity {
   listen=button(card,"Start 40 s comparison",this::subscribe);
   listen.setVisibility(View.GONE);
   copy=button(card,"Copy BLE report",()->{
-   String text="Aura Wear 0.1.19\n"+tgText.getText()+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
+   String text="Aura Wear 0.1.20\n"+tgText.getText()+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("BLE report",text));
    Toast.makeText(this,"Report copied",Toast.LENGTH_SHORT).show();
   });

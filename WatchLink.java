@@ -151,6 +151,9 @@ public final class WatchLink extends Service {
    }
   }catch(SecurityException ex){finishLink("Nearby devices access required");}
  }
+ void saveReading(int metric,String result){
+  HealthLog.get(this).append(watch.getAddress(),metric,result);
+ }
  void setupResult(TgSession s){
   if(s!=tg||gatt!=s.g)return;
   if(compatible()){

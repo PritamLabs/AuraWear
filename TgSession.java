@@ -153,7 +153,7 @@ final class TgSession {
  }
  void sync(){
   if(!available())return;
-  active=syncing=true;history=single=false;Arrays.fill(data.values,0,3,"Waiting");readPart(0);
+  active=syncing=true;history=single=false;Arrays.fill(data.success,0,3,false);Arrays.fill(data.values,0,3,"Waiting");readPart(0);
  }
  void readPart(int part){
   if(!live()||!syncing)return;
@@ -180,6 +180,7 @@ final class TgSession {
  String androidTime(){return new java.text.SimpleDateFormat("HH:mm",Locale.getDefault()).format(new Date());}
  boolean gap;
  void advance(){
+  if(data.valid)owner.saveReading(data.index,data.values[data.index]);
   gap=true;int tag=++serial;render();
   ui.postDelayed(()->{if(live()&&syncing&&tag==serial){gap=false;readPart(single||data.index==2?-1:data.index+1);}},500);
  }

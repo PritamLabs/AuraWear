@@ -5,6 +5,8 @@ import java.util.*;
 final class Health {
  static final String[] names={"Activity","Heart rate","SpO₂","Sleep"};
  final String[] values={"Not read","Not read","Not read","Not read"};
+ final boolean[] success=new boolean[4];
+ boolean valid;
  int index,seq,received,expected,hr,count,packets;
  byte[] oxygen;
  LocalDate day;
@@ -17,7 +19,7 @@ final class Health {
   return request(part,serial,false);
  }
  byte[] request(int part,int serial,boolean history){
-  index=part;seq=serial;received=expected=hr=count=packets=0;oxygen=null;day=null;totals=null;
+  valid=success[part]=false;index=part;seq=serial;received=expected=hr=count=packets=0;oxygen=null;day=null;totals=null;
   values[index]="Reading…";
   if(part==3)return new byte[]{8,4,1};
   if(part<2)return new byte[]{8,(byte)(part==0?3:7),1};
@@ -31,14 +33,15 @@ final class Health {
   if(year<2000||year>2100)return null;
   try{return LocalDate.of(year,b.get(i+2)&255,b.get(i+3)&255);}catch(DateTimeException e){return null;}
  }
+ boolean reading(String value){valid=success[index]=true;return done(value);}
  boolean done(String value){values[index]=value;oxygen=null;return true;}
  boolean accept(byte[] b){
   if(b==null||b.length<2)return false;
   if(index==2)return oxygenPart(b);
   if(b[0]!=8)return false;
   if((b[1]&255)==238){
-   if((index==3||index==0)&&totals!=null)return done(totals);
-   if(index==1&&hr>0)return done(day+"  •  "+hr+" bpm (last stored)");
+   if((index==3||index==0)&&totals!=null)return reading(totals);
+   if(index==1&&hr>0)return reading(day+"  •  "+hr+" bpm (last stored)");
    if(index==1&&day!=null&&expected==0)return done(day+"  •  No saved samples reported");
    if(index==1&&day!=null)return done("No usable sample • "+count+"/"+expected+" received");
    return done("No usable record • "+packets+" data packets");
@@ -108,6 +111,6 @@ final class Health {
    int value=r.get(p+4)&255;
    if(value>0&&value<=100&&time>=latest){latest=time;level=value;}
   }
-  return done(level>0?d+"  •  "+level+"% (last stored)":"No stored reading");
+  return level>0?reading(d+"  •  "+level+"% (last stored)"):done("No stored reading");
  }
 }

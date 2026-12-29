@@ -1,0 +1,132 @@
+package in.aurawear.lab;
+import android.bluetooth.*;
+import android.os.*;
+import java.util.*;
+import static in.aurawear.lab.TgFrames.Request;
+final class TgSession {
+ final WatchLink owner;
+ final BluetoothGatt g;
+ final Handler ui=new Handler(Looper.getMainLooper());
+ final ArrayDeque<BluetoothGattDescriptor> queue=new ArrayDeque<>();
+ BluetoothGattDescriptor pending;
+ BluetoothGattCharacteristic tx;
+ Request waiting;
+ int serial,pair=-1,level=-1,model=-1,protocol=-1,bt=-1;
+ boolean active,canBind,ready,blocked,find,afterBind;
+ String address,phase="Ready",notes="";
+ TgSession(WatchLink w){owner=w;g=w.gatt;}
+ static UUID uuid(int code){return UUID.fromString("0000"+Integer.toHexString(code)+"-0000-1000-8000-00805f9b34fb");}
+ boolean live(){return owner.tg==this&&owner.gatt==g;}
+ void render(){if(live()&&WatchLink.screen!=null)WatchLink.screen.showTg();}
+ void cancel(){ui.removeCallbacksAndMessages(null);active=false;find=false;waiting=null;pending=null;serial++;}
+ void finish(String status){
+  active=false;phase=status;waiting=null;pending=null;serial++;ui.removeCallbacksAndMessages(null);render();
+ }
+ String summary(){
+  return phase+"\nBattery  "+(level<0?"Unavailable":level+"%")+"    Watch pairing  "+(pair==1?"Yes":pair==0?"No":"Unknown")+
+   (model<0?"":"\nDevice ID "+model+"  •  Protocol "+(protocol<0?"?":protocol)+"  •  BT flag "+(bt<0?"?":bt))+
+   (address==null?"":"\nCalling address ends "+address.substring(12)+(address.equals(owner.watch.getAddress())?" • same":" • separate"))+
+   (find?"\nFind Phone listener on":"")+notes;
+ }
+ void begin(){
+  if(!live()||active||owner.busy||blocked)return;
+  try{
+   if(owner.watch.getBondState()!=BluetoothDevice.BOND_BONDED||!Fastrack.matches(owner.watch.getName())){finish("Pair the named watch in Android first");return;}
+   active=true;phase="Enabling notifications…";render();
+   BluetoothGattService s=g.getService(uuid(0x27f0));
+   tx=s==null?null:s.getCharacteristic(uuid(0x27f1));
+   if(tx==null||(tx.getProperties()&4)==0){finish("No compatible command channel");return;}
+   for(int id:new int[]{0x27f2,0x27f7,0x2763,0x2764}){
+    BluetoothGattService svc=id>=0x27f0?s:g.getService(uuid(0x2760));
+    BluetoothGattCharacteristic ch=svc==null?null:svc.getCharacteristic(uuid(id));
+    BluetoothGattDescriptor d=ch==null?null:ch.getDescriptor(uuid(0x2902));
+    if(d!=null&&(ch.getProperties()&16)!=0)queue.add(d);
+    else if(id==0x27f2){finish("Missing response channel");return;}
+   }
+   next();
+  }catch(RuntimeException ex){finish("Bluetooth permission or link unavailable");}
+ }
+ void next(){
+  while(!queue.isEmpty()){
+   BluetoothGattDescriptor d=queue.remove();boolean ok=false;
+   try{
+    if(g.setCharacteristicNotification(d.getCharacteristic(),true)){
+     byte[] value=BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE;
+     ok=Build.VERSION.SDK_INT>=33?g.writeDescriptor(d,value)==0:d.setValue(value)&&g.writeDescriptor(d);
+    }
+   }catch(RuntimeException ignored){}
+   if(ok){pending=d;ui.postDelayed(()->{if(live()&&pending==d)finish("Subscription timeout");},7000);return;}
+   if(d.getCharacteristic().getUuid().equals(uuid(0x27f2))){finish("Could not subscribe to replies");return;}
+  }
+  ready=true;send(Request.INFO);
+ }
+ void descriptor(BluetoothGattDescriptor d,int status){
+  if(pending!=d)return;
+  pending=null;
+  if(status!=0&&d.getCharacteristic().getUuid().equals(uuid(0x27f2))){finish("Response channel error "+status);return;}
+  next();
+ }
+ void bind(){
+  if(!live()||!canBind||pair!=0||active||owner.busy||blocked)return;
+  canBind=false;afterBind=true;active=true;send(Request.PAIR);
+ }
+ void send(Request request){
+  if(!live()||!active)return;
+  waiting=request;int stamp=++serial;
+  phase=request==Request.PAIR?"Confirm on the watch if prompted":"Reading "+request.name().toLowerCase(Locale.ROOT).replace('_',' ')+"…";render();
+  byte[] data=request.bytes();
+  boolean sent=false;
+  try{
+   if(owner.watch.getBondState()!=BluetoothDevice.BOND_BONDED){finish("Android pairing required");return;}
+   if(Build.VERSION.SDK_INT>=33)sent=g.writeCharacteristic(tx,data,BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)==0;
+   else{tx.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE);sent=tx.setValue(data)&&g.writeCharacteristic(tx);}
+  }catch(RuntimeException ignored){}
+  if(!sent){finish("Request unavailable • "+request);return;}
+  ui.postDelayed(()->{
+   if(!live()||stamp!=serial||waiting!=request)return;
+   if(request==Request.BATTERY){notes+="\nNo battery reply";completeReads();}
+   else finish("No reply • "+request);
+  },request==Request.PAIR?30000:8000);
+ }
+ void later(Request req){
+  waiting=null;serial++;ui.postDelayed(()->send(req),400);
+ }
+ void completeReads(){
+  if(pair==1)later(Request.CALL_ADDRESS);
+  else finish(canBind?"Watch pairing required":"Status read • pairing unconfirmed");
+ }
+ void incoming(String id,byte[] b){
+  if(!live()||!ready||id.equals("2762"))return;
+  if(find&&TgFrames.phone(b)>=0){
+   if(b[2]==1){owner.ring.stop();owner.lastRing=-10000;}
+   else if(SystemClock.elapsedRealtime()-owner.lastRing>9000){
+    owner.lastRing=SystemClock.elapsedRealtime();boolean played=owner.ring.play(8);
+    if(WatchLink.screen!=null)WatchLink.screen.finderText.setText(played?"Find Phone received • alert started":"Find Phone received • audio error");
+   }
+   return;
+  }
+  if(waiting==null||!waiting.matches(b))return;
+  switch(waiting){
+   case INFO:
+    if(!TgFrames.info(b)){finish("Short device reply • pairing skipped");return;}
+    model=(b[2]&255)|((b[3]&255)<<8);
+    pair=b[8]&255;
+    if(b.length>=16)protocol=(b[14]&255)|((b[15]&255)<<8);
+    if(b.length>=17)bt=b[16]&255;
+    canBind=pair==0&&!afterBind&&model>1&&model<65535&&b[5]==0;
+    if(pair==1){find=true;owner.clearFinder();}
+    later(Request.BATTERY);break;
+   case BATTERY:
+    level=TgFrames.battery(b);
+    if(level<0)notes+="\nUnrecognized battery reply";
+    completeReads();break;
+   case PAIR:
+    if(b.length<4||b[2]!=0){finish("Watch pairing not confirmed");return;}
+    if(b[3]!=0){blocked=true;finish("Additional vendor verification required • stopped");return;}
+    pair=-1;later(Request.INFO);break;
+   case CALL_ADDRESS:
+    address=TgFrames.address(b);
+    finish(address==null?"No usable calling address":"Calling address received • check Android audio");break;
+  }
+ }
+}

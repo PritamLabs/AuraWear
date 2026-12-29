@@ -107,6 +107,20 @@ final class DialFlow {
   writing=false;
   if(early!=null){byte[] b=early;early=null;reply(fileChannel(),b);}
  }
+ // The file opcode identifies the transfer. Some devices may notify on a
+ // different characteristic from the one paired with the write.
+ int notifications;
+ String lastRx="none",fileRx="none";
+ boolean receive(String id,byte[] packet){
+  if(!"27F7".equals(id)&&!"27F2".equals(id)&&!"2762".equals(id)&&!"2763".equals(id)&&!"2764".equals(id))return false;
+  if(!fileChannel())return "27F2".equals(id)&&reply(false,packet);
+  if((stage==Stage.FILE&&!waitReply)||packet==null||packet.length<2)return false;
+  notifications++;
+  lastRx=id+" ("+packet.length+" B)";
+  if((packet[0]&255)!=209)return false;
+  fileRx=id+" D1/"+(packet[1]&255);
+  return reply(true,packet);
+ }
  boolean reply(boolean channel,byte[] b){
   if(ended()||stage==Stage.CHOOSE||b==null||b.length<2||channel!=fileChannel())return false;
   int group=channel?209:stage==Stage.PROFILE?2:stage==Stage.LIST?14:3;

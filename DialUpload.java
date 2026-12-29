@@ -7,7 +7,19 @@ import android.os.SystemClock;
 final class DialUpload {
  final WatchLink link;
  final Runnable timeout=()->timedOut();
- void timedOut(){if(choosing(flow)){stop("Selection expired • no transfer");return;}stop((flow==null?"MTU":flow.stage.toString())+" • No reply • reconnect before retrying");}
+ boolean fileReady;
+ Runnable settle;
+ boolean reconnectRequired;
+ void timedOut(){
+  if(choosing(flow)){stop("Selection expired • no transfer");return;}
+  String stage=flow==null?"MTU":flow.stage.toString();
+  String info="";
+  if(flow!=null&&flow.fileChannel()){
+   info="\nTX 27F6 · "+(flow.writing?"write callback missing":"write completed")+" · MTU "+mtu+
+     "\nRX "+flow.notifications+" · last "+flow.lastRx+" · file "+flow.fileRx;
+  }
+  stop(stage+" • No reply"+info+"\nWait for the normal watch screen, then reconnect.");
+ }
  DialFlow flow;
  byte[] prepared;
  String status="No transfer yet";
@@ -17,7 +29,9 @@ final class DialUpload {
  DialUpload(WatchLink owner){link=owner;}
  String check(){
   if(active())return "A dial transfer is running";
+  if(reconnectRequired)return "Wait for the normal watch screen, then reconnect before sending again";
   if(!link.compatible())return "Connect and pair an Optimus 2 Pro first";
+  if(!link.tg.fileSubscribed)return "File notifications unavailable • reconnect before sending";
   if(!link.tg.available()||link.tg.locating||link.probe!=null)return "Finish the current watch task first";
   if(link.tg.level<30||link.tg.level>100)return "Refresh watch status and charge to at least 30%";
   try{
@@ -31,7 +45,7 @@ final class DialUpload {
  void start(byte[] data){
   String why=check();
   if(why!=null){if(!active())status=why;return;}
-  link.busy=true;prepared=data;started=SystemClock.elapsedRealtime();
+  fileReady=false;link.busy=true;prepared=data;started=SystemClock.elapsedRealtime();
   status="Checking Bluetooth packet size…";
   if(mtu>=41){begin();return;}
   arm(12000);
@@ -71,10 +85,24 @@ final class DialUpload {
   if(SystemClock.elapsedRealtime()-started>600000){stop("Transfer exceeded ten minutes");return;}
   if(flow.writing||flow.waitReply)return;
   if(!link.compatible()){stop("Watch connection changed");return;}
+  if(flow.stage==DialFlow.Stage.FILE&&!fileReady){
+   // Let the watch enter its receive screen before the single file header.
+   if(settle!=null)return;
+   link.h.removeCallbacks(timeout);
+   status="Watch accepted • preparing file transfer…";
+   DialFlow expected=flow;
+   settle=()->{
+    if(flow!=expected||expected.stage!=DialFlow.Stage.FILE)return;
+    settle=null;fileReady=true;pump();
+   };
+   link.h.postDelayed(settle,900);
+   return;
+  }
   tx=flow.fileChannel()?0x27f6:0x27f1;
   byte[] packet=flow.next();
   status=flow.stage+"  ·  "+(100*flow.confirmed/prepared.length)+"% confirmed";
-  arm(flow.stage==DialFlow.Stage.FINISH?60000:flow.stage==DialFlow.Stage.VERIFY?30000:15000);
+  if(flow.stage==DialFlow.Stage.FILE)status="FILE • waiting for watch acknowledgement";
+  arm(flow.stage==DialFlow.Stage.FILE?30000:flow.stage==DialFlow.Stage.FINISH?60000:flow.stage==DialFlow.Stage.VERIFY?30000:15000);
   if(!link.tg.write(tx,packet))stop("Bluetooth write failed at "+flow.stage+" • reconnect");
  }
  void written(BluetoothGattCharacteristic c,int code){
@@ -83,15 +111,17 @@ final class DialUpload {
   flow.written();pump();
  }
  boolean incoming(String id,byte[] b){
-  if(flow==null||!("27F7".equals(id)||"27F2".equals(id)))return false;
-  if(!flow.reply("27F7".equals(id),b))return false;
+  if(flow==null||!flow.receive(id,b))return false;
   pump();return true;
  }
  void stop(String reason){
   if(!active())return;
   link.h.removeCallbacks(timeout);
+  if(settle!=null){link.h.removeCallbacks(settle);settle=null;}
+  if(flow!=null&&(flow.fileChannel()||flow.stage==DialFlow.Stage.FINISH||flow.stage==DialFlow.Stage.FAILED&&fileReady))
+   reconnectRequired=true;
   status=reason+(flow==null?"":" • "+flow.confirmed+" B confirmed");
   prepared=null;flow=null;link.busy=false;
  }
- void disconnected(){mtu=0;stop("Link lost • dial not confirmed");}
+ void disconnected(){mtu=0;stop("Link lost • dial not confirmed");reconnectRequired=false;}
 }

@@ -1,8 +1,5 @@
 name: Capture app screens
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/screens.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,8 +8,6 @@ jobs:
     if: github.repository == 'PritamLabs/AuraWear' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -61,14 +56,10 @@ jobs:
             adb exec-out screencap -p > "docs/screens/$tab.png"
           done
           test "$(sha256sum docs/screens/*.png | cut -d' ' -f1 | sort -u | wc -l)" -eq 5
-      - name: Save only the five emulator screenshots
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add docs/screens/{Watch,Fitness,Alerts,Settings,Lab}.png
-          git diff --cached --quiet && exit 0
-          git commit -m 'Capture the five Aura Wear tabs on Android 14'
-          gh auth setup-git
-          git push origin HEAD:main
+      - name: Save emulator screenshots for review
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: android-14-screens
+          path: docs/screens/*.png
+          retention-days: 7
+          if-no-files-found: error

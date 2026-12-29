@@ -4,11 +4,20 @@
 
 Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and choose which apps can send alerts to your wrist. PritamLabs develops Aura Wear independently of the manufacturer.
 
-**[Download the 0.1.24 test APK](artifacts/AuraWear-0.1.24.apk?raw=true)** · [Checksums](docs/APK-SHA256SUMS) · [Verify the signature](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
+**[Download the 0.1.24 test APK](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk)** · [Checksums](docs/APK-SHA256SUMS) · [Verify the signature](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
 
 > This build uses a test certificate. Saved stress readings still need confirmation on a physical watch. Use it for testing and keep any important records separately.
 
 ## Explore the app
+
+<p>
+  <img src="docs/screens/Watch.png" width="31%" alt="My watch on a fresh installation">
+  <img src="docs/screens/Fitness.png" width="31%" alt="Fitness sync controls">
+  <img src="docs/screens/Alerts.png" width="31%" alt="Notification forwarding options">
+</p>
+
+Captured on an Android 14 emulator without a paired watch. [Settings](docs/screens/Settings.png) · [Connection lab](docs/screens/Lab.png) · [Release notes](docs/0.1.24.md)
+
 
 | Tab | What you can do |
 | --- | --- |

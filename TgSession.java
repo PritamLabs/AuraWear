@@ -163,6 +163,10 @@ final class TgSession {
  boolean history,single;
  String channel;
  int fragments,firstFragments;
+ void stressHistory(){
+  if(!available())return;
+  automatic=false;received=firstFragments=0;active=syncing=single=history=true;repeated=false;readPart(4);
+ }
  void one(int part){
   if(!available()||part<0||part>=Health.names.length)return;
   automatic=false;received=0;active=syncing=single=true;history=false;readPart(part);
@@ -211,13 +215,26 @@ final class TgSession {
   syncStatus="Reading "+Health.names[part]+" • "+Integer.bitCount(requested&((1<<(part+1))-1))+"/"+Integer.bitCount(requested);
   if(single)syncStatus="Reading "+Health.names[part]+"…";
   if(history)syncStatus=Health.names[part]+" • checking saved history";
-  if(!history){firstFragments=0;repeated=false;}
+  if(!history){firstFragments=0;repeated=false;}else if(part==4)repeated=false;
   if(repeated)syncStatus="Retrying "+Health.names[part]+"…";
   channel=null;fragments=0;
   owner.seq=owner.seq%65534+1;
   byte[] request=data.request(part,owner.seq,history);
   render();
-  if(!write(0x27f6,request)){data.done("Request unavailable");advance();return;}
+  if(!write(0x27f6,request)){
+   if(part==4&&!repeated){
+    repeated=true;gap=true;syncStatus="Stress • waiting for Bluetooth";
+    ui.postDelayed(()->{if(live()&&syncing&&serial==tag){gap=false;
+     if(!write(0x27f6,request)){data.done("Request unavailable");advance();}
+     else waitStored(part,tag);
+    }},850);
+    return;
+   }
+   data.done("Request unavailable");advance();return;
+  }
+  waitStored(part,tag);
+ }
+ void waitStored(int part,int tag){
   ui.postDelayed(()->{
    if(live()&&syncing&&serial==tag){if((part==2||part==4)&&!history){
     firstFragments=fragments;history=true;gap=true;serial++;ui.postDelayed(()->{if(live()&&syncing&&serial==tag+1){gap=false;readPart(part);}},650);return;
@@ -236,9 +253,7 @@ final class TgSession {
    ui.postDelayed(()->{if(live()&&syncing&&serial==guard){gap=false;readPart(part);}},900);
    return;
   }
-  if(!data.valid&&!history&&(data.index==2||data.index==4)&&
-     (data.values[data.index].startsWith("Incomplete")||
-      data.values[data.index].equals("No stored reading")||data.values[data.index].startsWith("Short reply"))){
+  if(!data.valid&&!history&&(data.index==2||data.index==4)&&!data.values[data.index].equals("Request unavailable")){
    int part=data.index,guard=++serial;
    firstFragments=fragments;history=true;gap=true;syncStatus="Checking saved "+Health.names[part];render();
    ui.postDelayed(()->{if(live()&&syncing&&serial==guard){gap=false;readPart(part);}},650);

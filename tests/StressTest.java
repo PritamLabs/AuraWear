@@ -16,6 +16,9 @@ class StressTest {
    .putInt(38,200).put(42,(byte)47).putInt(44,100).put(48,(byte)35);
   Health h=read(b,true);
   check(h.valid&&Metric.display(4,h.values[4])[0].equals("47"));
+  Health.le(b).putInt(20,0);
+  check(read(b,true).valid);
+  Health.le(b).putInt(20,12);
   b[42]=44;check(!read(b,false).valid);
   b[12]=1;check(!read(b,true).valid);
   b[12]=16;b[42]=-1;b[48]=0;check(!read(b,true).valid);

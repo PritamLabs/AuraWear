@@ -70,7 +70,7 @@ final class HealthLog extends SQLiteOpenHelper {
    try{
     SQLiteDatabase sql=getReadableDatabase();
     for(int k=0;k<Health.names.length;k++){
-     try(Cursor c=sql.rawQuery(LAST,new String[]{watch,""+k})){
+     try(Cursor c=sql.rawQuery("SELECT id,metric,synced,result FROM readings WHERE watch=? AND metric=? ORDER BY substr(result,1,10) DESC,id DESC LIMIT 1",new String[]{watch,""+k})){
       if(c.moveToFirst())page.latest[k]=new Entry(c);
      }
     }

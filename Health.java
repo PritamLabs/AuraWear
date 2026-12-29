@@ -6,6 +6,7 @@ final class Health {
  static final String[] names={"Activity","Heart rate","SpO₂","Sleep","Stress"};
  final String[] values={"Not read","Not read","Not read","Not read","Not read"};
  final boolean[] success=new boolean[names.length];
+ final String[] lastValid=new String[names.length];
  boolean valid;
  int index,seq,received,expected,hr,count,packets;
  byte[] frame;
@@ -33,7 +34,9 @@ final class Health {
   if(year<2000||year>2100)return null;
   try{return LocalDate.of(year,b.get(i+2)&255,b.get(i+3)&255);}catch(DateTimeException e){return null;}
  }
- boolean reading(String value){valid=success[index]=true;return done(value);}
+ boolean reading(String value){
+  if(lastValid[index]==null||value.substring(0,10).compareTo(lastValid[index].substring(0,10))>=0)lastValid[index]=value;
+  valid=success[index]=true;return done(value);}
  boolean done(String value){values[index]=value;frame=null;return true;}
  boolean accept(byte[] b){
   if(b==null||b.length<2)return false;
@@ -105,11 +108,15 @@ final class Health {
   if(index==4&&received>=14&&(r.get(11)!=0||r.get(12)!=16))return done("Unexpected stress reply");
   if(received<25)return done("Short reply • no sample decoded");
   int n=r.getShort(16)&65535;
-  if(index==4&&n>0&&(r.getInt(20)&0xffffffffL)<6L*n)return done("Incomplete stress data");
+  if(index==4&&n>0){
+   long declared=r.getInt(20)&0xffffffffL;
+   // Some saved pages omit the length. Only accept an exact, CRC-checked payload then.
+   if(declared==0?received!=40+6*n:declared<6L*n)return done("Incomplete stress data");
+  }
   if(n==0)return done("No stored reading");
   if(received<46)return done("Incomplete sample");
   LocalDate d=date(r,25);
-  if(d==null||n>(received-40)/6)return done("No usable record");
+  if(d==null||n>(received-40)/6)return done("Incomplete or invalid stored record");
   long latest=-1;int level=0;
   for(int p=38,i=0;i<n;i++,p+=6){
    long time=r.getInt(p)&0xffffffffL;

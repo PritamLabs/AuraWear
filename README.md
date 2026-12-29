@@ -1,12 +1,22 @@
 # Aura Wear
 
-[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.32
+[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.33
 
 Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and send a fixed test alert. PritamLabs develops Aura Wear independently of the manufacturer.
 
 **[Archived 0.1.24 test APK](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk)** · [Checksums](docs/APK-SHA256SUMS) · [Verify the signature](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
 
 > This build uses a test certificate. Saved stress readings still need confirmation on a physical watch. Use it for testing and keep any important records separately.
+
+## 0.1.33 • Saved readings, QR setup and Face store
+
+Fitness keeps the last valid watch value and date visible while waiting, after a failed sync and after an older response. A saved reading can be old. Stress supports an explicit history read and a bounded retry of a rejected Bluetooth write. The parser accepts an omitted stress byte count only for an exact, checksum-verified payload. Physical verification remains pending. Blood pressure has a separate manual notebook for each watch profile. No automatic blood pressure reading is available.
+
+Watch → Scan watch QR uses the camera on demand or a selected image. Aura handles identifiers locally, never opens QR links and checks live BLE results against the supported watch names. Confirm the watch before pairing. A vendor download link may require selecting a nearby device. Android and watch approvals, vendor verification and optional calling setup remain separate.
+
+Settings → Face store generates six styles with new colour and shape variations. Tap a design to save it on the phone, export its PNG background or customise in Studio. The gallery works offline. Direct dial transfer remains experimental.
+
+Building requires curl and sha256sum. The build fetches ZXing Core 3.5.3 from Maven Central and verifies a pinned SHA-256. For offline builds place the matching jar in out/zxing-3.5.3.jar. See assets/ZXing.txt for the Apache license.
 
 ## 0.1.32 • Experimental digital watch faces
 
@@ -114,7 +124,7 @@ bash test.sh
 
 This runs the local tests, compiles Java and resources, packages the APK and verifies its signature. No Gradle or vendor APK is needed. The local test output is out/emulator-only.apk. Never distribute it. To build without running tests, use bash build.sh.
 
-**Signing matters.** Fresh builds generate a new local test key. A different signing certificate cannot update the installed test app. Run `bash build.sh update` to produce `out/AuraWear-0.1.27.apk` and its checksum. A certificate mismatch stops the build. Use a protected copy of the 0.1.25 release PKCS12 with AURA_KEYSTORE and AURA_STORE_PASS in your local environment for compatible updates. Do not commit the key or password. Check the installed-build signer fingerprint against docs/continuity.md before distributing. The old test certificate is archived for reference.
+**Signing matters.** Fresh builds generate a new local test key. A different signing certificate cannot update the installed test app. Run `bash build.sh update` to produce `out/AuraWear-0.1.33.apk` and its checksum. A certificate mismatch stops the build. Use a protected copy of the 0.1.25 release PKCS12 with AURA_KEYSTORE and AURA_STORE_PASS in your local environment for compatible updates. Do not commit the key or password. Check the installed-build signer fingerprint against docs/continuity.md before distributing. The old test certificate is archived for reference.
 
 ## Project map
 

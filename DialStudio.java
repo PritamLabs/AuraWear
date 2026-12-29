@@ -29,6 +29,7 @@ final class DialStudio {
   view=new Dial();
   box.addView(view,-1,a.dp(218));
   a.txt(box,"Phone preview • send Orbit or Stack as a digital face. Classic is preview only.",14,a.gray);
+  a.button(box,"Check watch faces",this::inspect);
   a.button(box,"Send to watch",this::transfer);
   WatchLink lastLink=WatchLink.current;
   if(lastLink!=null&&!"No transfer yet".equals(lastLink.dial.status))a.txt(box,lastLink.dial.status,13,a.gray);
@@ -106,13 +107,43 @@ final class DialStudio {
    },"Aura-dial").start();
   });
  }
+ void inspect(){
+  WatchLink link=WatchLink.current;
+  if(link==null||!link.compatible()){note("Connect your paired watch first");return;}
+  TgSession session=link.tg;
+  session.editing();
+  AlertDialog wait=new AlertDialog.Builder(a).setTitle("Check watch faces")
+   .setMessage("Waiting for the current watch task…").setNegativeButton("Cancel",null).show();
+  new Runnable(){
+   int tries;
+   public void run(){
+    if(!wait.isShowing()||a.isDestroyed())return;
+    if(link!=WatchLink.current||link.tg!=session||!link.compatible()||WatchLink.screen!=a){
+     wait.dismiss();note("Reconnect and check again");return;
+    }
+    if(!session.available()&&!link.busy&&tries++<90){a.ui.postDelayed(this,500);return;}
+    wait.dismiss();
+    String why=link.dial.check(true);
+    if(why!=null){note(why);return;}
+    link.dial.inspect();progress(link);
+   }
+  }.run();
+ }
  void picker(LinearLayout rows,DialUpload upload,DialFlow snapshot){
   rows.removeAllViews();
   a.txt(rows,"Choose within 90 seconds. Numbers follow the watch list. If unsure, cancel.",14,a.gray);
+  if(snapshot.room()){
+   a.txt(rows,"The watch chooses the slot. No installed ID will be targeted. Installation is experimental and may fail.",14,a.accent);
+   a.button(rows,"Add without replacing",()->{
+    if(!upload.choosing(snapshot))return;
+    if(WatchLink.current!=upload.link||WatchLink.screen!=a){upload.stop("Connection changed");return;}
+    upload.replace(snapshot,-1);
+   });
+  }
   for(int i=0;i<snapshot.installed;i++){
    int slot=i;
    String label=snapshot.slotLabel(i);
-   if(!snapshot.eligible(i)){a.txt(rows,label,14,a.gray);continue;}
+   if(snapshot.room()||!snapshot.eligible(i)){a.txt(rows,label,14,a.gray);continue;}
    a.button(rows,label,()->{
     if(!upload.choosing(snapshot))return;
     rows.removeAllViews();
@@ -138,7 +169,7 @@ final class DialStudio {
   TextView info=a.txt(panel,"Starting…",16,a.paper);
   LinearLayout rows=new LinearLayout(a);rows.setOrientation(LinearLayout.VERTICAL);panel.addView(rows);
 
-  AlertDialog p=new AlertDialog.Builder(a).setTitle("Watch face transfer")
+  AlertDialog p=new AlertDialog.Builder(a).setTitle(link.dial.inspecting?"Watch faces · read only":"Watch face transfer")
    .setView(scroll).setCancelable(false).setPositiveButton("Close",null).show();
   p.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   new Runnable(){

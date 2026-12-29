@@ -25,27 +25,30 @@ final class DialUpload {
  String status="No transfer yet";
  int mtu,tx;
  long started;
- boolean active(){return prepared!=null;}
+ boolean inspecting;
+ boolean active(){return inspecting||prepared!=null;}
  DialUpload(WatchLink owner){link=owner;}
- String check(){
+ String check(){return check(false);}
+ String check(boolean readOnly){
   if(active())return "A dial transfer is running";
   if(reconnectRequired)return "Wait for the normal watch screen, then reconnect before sending again";
   if(!link.compatible())return "Connect and pair an Optimus 2 Pro first";
-  if(!link.tg.fileSubscribed)return "File notifications unavailable • reconnect before sending";
+  if(!readOnly&&!link.tg.fileSubscribed)return "File notifications unavailable • reconnect before sending";
   if(!link.tg.available()||link.tg.locating||link.probe!=null)return "Finish the current watch task first";
-  if(link.tg.level<30||link.tg.level>100)return "Refresh watch status and charge to at least 30%";
+  if(!readOnly&&(link.tg.level<30||link.tg.level>100))return "Refresh watch status and charge to at least 30%";
   try{
    if(link.watch.getBondState()!=BluetoothDevice.BOND_BONDED)return "Pair in Android first";
    BluetoothGattService s=link.gatt.getService(TgSession.uuid(0x27f0));
-   for(int id:new int[]{0x27f1,0x27f6})
+   for(int id:(readOnly?new int[]{0x27f1}:new int[]{0x27f1,0x27f6}))
     if((s.getCharacteristic(TgSession.uuid(id)).getProperties()&4)==0)return "Dial channel unavailable";
   }catch(RuntimeException e){return "Check Bluetooth access and reconnect";}
   return null;
  }
+ void inspect(){start(null);}
  void start(byte[] data){
-  String why=check();
+  String why=check(data==null);
   if(why!=null){if(!active())status=why;return;}
-  fileReady=false;link.busy=true;prepared=data;started=SystemClock.elapsedRealtime();
+  inspecting=data==null;fileReady=false;link.busy=true;prepared=data;started=SystemClock.elapsedRealtime();
   status="Checking Bluetooth packet size…";
   if(mtu>=41){begin();return;}
   arm(12000);
@@ -58,7 +61,7 @@ final class DialUpload {
   mtu=size;begin();
  }
  void begin(){
-  flow=new DialFlow(prepared,mtu);pump();
+  flow=inspecting?new DialFlow():new DialFlow(prepared,mtu);pump();
  }
  void arm(int ms){
   link.h.removeCallbacks(timeout);link.h.postDelayed(timeout,ms);
@@ -68,7 +71,7 @@ final class DialUpload {
  }
  void replace(DialFlow expected,int slot){
   if(!choosing(expected))return;
-  if(!link.compatible()||link.tg.level<30||link.tg.level>100||!flow.choose(slot)){
+  if(!link.compatible()||link.tg.level<30||link.tg.level>100||!(slot==-1?flow.add():flow.choose(slot))){
    stop("Could not verify slot or battery • no transfer");return;
   }
   pump();
@@ -76,10 +79,15 @@ final class DialUpload {
  void pump(){
   if(flow==null)return;
   if(choosing(flow)){
-   status="All "+flow.slots+" slots are listed. Select an inactive, removable face or cancel.";
+   status="Watch faces · "+flow.installed+" / "+flow.slots+"\n"+flow.summary();
    arm(90000);return;
   }
   if(flow.ended()){
+   if(inspecting){
+    String previous=link.syncPrefs==null?"":link.syncPrefs.getString("dialLastTarget","");
+    stop(flow.error!=null?flow.error:flow.report()+(previous.isEmpty()?"":"\n\nLast requested replacement · "+previous)+"\n\nRead only • no faces changed");
+    return;
+   }
    stop(flow.error==null?"Watch acknowledged the dial • check its display":flow.error+flow.detail()+" • MTU "+mtu+(flow.stage==DialFlow.Stage.FAILED&&flow.error.startsWith("OPEN • watch code")?" • request declined, no file data sent":" • reconnect before retrying"));return;
   }
   if(SystemClock.elapsedRealtime()-started>600000){stop("Transfer exceeded ten minutes");return;}
@@ -100,7 +108,11 @@ final class DialUpload {
   }
   tx=flow.fileChannel()?0x27f6:0x27f1;
   byte[] packet=flow.next();
-  status=flow.stage+"  ·  "+(100*flow.confirmed/prepared.length)+"% confirmed";
+  if(flow.stage==DialFlow.Stage.OPEN&&flow.replacement>0&&link.syncPrefs!=null){
+   for(int i=0;i<flow.installed;i++)if(flow.id(i)==flow.replacement)
+    link.syncPrefs.edit().putString("dialLastTarget",flow.slotLabel(i)).apply();
+  }
+  status=inspecting?"Reading watch faces…":flow.stage+"  ·  "+(100*flow.confirmed/prepared.length)+"% confirmed";
   if(flow.stage==DialFlow.Stage.FILE)status="FILE • waiting for watch acknowledgement";
   arm(flow.stage==DialFlow.Stage.FILE?30000:flow.stage==DialFlow.Stage.FINISH?60000:flow.stage==DialFlow.Stage.VERIFY?30000:15000);
   if(!link.tg.write(tx,packet))stop("Bluetooth write failed at "+flow.stage+" • reconnect");
@@ -120,8 +132,8 @@ final class DialUpload {
   if(settle!=null){link.h.removeCallbacks(settle);settle=null;}
   if(flow!=null&&(flow.fileChannel()||flow.stage==DialFlow.Stage.FINISH||flow.stage==DialFlow.Stage.FAILED&&fileReady))
    reconnectRequired=true;
-  status=reason+(flow==null?"":" • "+flow.confirmed+" B confirmed");
-  prepared=null;flow=null;link.busy=false;
+  status=reason+(inspecting||flow==null?"":" • "+flow.confirmed+" B confirmed");
+  inspecting=false;prepared=null;flow=null;link.busy=false;
  }
  void disconnected(){mtu=0;stop("Link lost • dial not confirmed");reconnectRequired=false;}
 }

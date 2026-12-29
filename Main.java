@@ -123,7 +123,7 @@ public class Main extends Activity {
  TextView syncMessage,locateMessage;
  TextView[] readings=new TextView[Health.names.length];
  Button autoSettings;
- Switch autoSleep;
+ Switch autoSleep,quickReads;
  TextView autoStatus;
  Button syncHealth,locateWatch;
  String logWatch="";
@@ -320,6 +320,17 @@ public class Main extends Activity {
   LinearLayout smart=section(plum);
   sheets[group].removeView(smart);sheets[group].addView(smart,1);
   txt(smart,"Smart automation",21,paper);
+  quickReads=toggle();quickReads.setText("Auto steps & stress");quickReads.setSaveEnabled(false);
+  smart.addView(quickReads,-1,dp(52));
+  txt(smart,"Independent of full sync. When connected, check steps / saved stress every 20 s / 1 min here, or 2 / 5 min in background. Timing depends on watch availability.",14,gray);
+  quickReads.setOnClickListener(v->{
+   TgSession s=session();
+   if(s!=null&&s.owner==WatchLink.current&&s.owner.compatible()){
+    s.owner.syncPrefs.edit().putBoolean("quick",quickReads.isChecked()).apply();
+    s.owner.trackVisible(foreground);
+   }
+   refreshHealth();
+  });
   autoStatus=txt(smart,"",14,gray);
   autoSettings=button(smart,"Auto sync interval",()->{
    WatchLink w=WatchLink.current;
@@ -363,7 +374,7 @@ public class Main extends Activity {
   TgSession s=session();
   if(s==null||!s.owner.compatible()){autoStatus.setText("Paused • connect a paired watch");return;}
   Automation plan=s.owner.automation;
-  if(plan.interval==0){autoStatus.setText("Auto health sync off");return;}
+  if(plan.interval==0){autoStatus.setText("Full sync off");return;}
   long left=(plan.health-SystemClock.elapsedRealtime()+999)/1000;
   String next=left<=0?"Due • waiting for watch":(plan.retrying?"Retry in ":"Next in ")+String.format(Locale.ROOT,"%d:%02d",left/60,left%60);
   autoStatus.setText("Every "+plan.interval+" min   ·   "+next+"\n"+plan.last);
@@ -379,7 +390,7 @@ public class Main extends Activity {
   if(autoSettings!=null&&autoSleep!=null){
    Automation plan=ok?s.owner.automation:null;
    int minutes=plan==null?0:plan.interval;
-   autoSettings.setEnabled(ok);autoSleep.setEnabled(ok&&minutes>0);
+   quickReads.setEnabled(ok);quickReads.setChecked(ok&&plan.quick);autoSettings.setEnabled(ok);autoSleep.setEnabled(ok&&minutes>0);
    autoSleep.setChecked(ok&&plan.includeSleep);
    refreshSchedule();
   }
@@ -409,7 +420,7 @@ public class Main extends Activity {
    WatchLink w=WatchLink.current;
    if(w==null||!w.sendTestAlert())Toast.makeText(this,"Wait for watch setup or finish other tests",Toast.LENGTH_SHORT).show();
   });
-  txt(box,"Core edition • This test sends a fixed sample alert. Aura Wear Check cannot read or forward your phone notifications.",14,gray);
+  txt(box,"Core edition • This test sends a fixed sample alert. Aura Wear Track cannot read or forward your phone notifications.",14,gray);
   refreshAlerts();
  }
  void refreshAlerts(){
@@ -472,11 +483,11 @@ public class Main extends Activity {
  }
  protected void onResume(){
   super.onResume();foreground=true;refreshHealth();
-  if(WatchLink.current!=null)WatchLink.current.checkDue();
+  if(WatchLink.current!=null)WatchLink.current.trackVisible(true);
   ui.removeCallbacks(checkPower);ui.postDelayed(checkPower,150);
  }
  protected void onPause(){
-  foreground=false;ui.removeCallbacks(checkPower);super.onPause();
+  foreground=false;if(WatchLink.current!=null)WatchLink.current.trackVisible(false);ui.removeCallbacks(checkPower);super.onPause();
  }
  Switch autoOpen;
  TextView callingState;
@@ -549,7 +560,7 @@ public class Main extends Activity {
   hero.addView(face,dp(side),dp(side));
   hero.setOnClickListener(v->{
    TgSession active=session();
-   new AlertDialog.Builder(this).setTitle("Aura Wear Check · v0.1.25.1")
+   new AlertDialog.Builder(this).setTitle("Aura Wear Track · v0.1.25.2")
     .setMessage(active==null?tgText.getText():active.summary()).setPositiveButton("Close",null).show();
   });
   tgText=txt(box,"Tap Scan to connect your watch.",14,gray);
@@ -680,6 +691,7 @@ public class Main extends Activity {
    hint.clearFocus();
    getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(hint.getWindowToken(),0);
   }
+  if(index==1&&tab!=1&&foreground&&WatchLink.current!=null)WatchLink.current.trackVisible(true);
   tab=index;if(index==1)refreshSchedule();
   for(int i=0;i<nav.length;i++){
    boolean active=i==index;
@@ -709,7 +721,7 @@ public class Main extends Activity {
    heading.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
    ImageView mark=new ImageView(this);mark.setImageResource(R.drawable.emblem);
    mark.setBackground(shape(0xff463560,20));mark.setContentDescription("About Aura Wear");
-   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear Check").setMessage("Version 0.1.25.1\nFastrack Optimus 2 Pro").setPositiveButton("Close",null).show());
+   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear Track").setMessage("Version 0.1.25.2\nFastrack Optimus 2 Pro").setPositiveButton("Close",null).show());
    brand.addView(mark,dp(48),dp(48));brand.setPadding(dp(3),0,dp(3),dp(14));sheet.addView(brand,-1,-2);
    TextView item=nav[i]=new TextView(this);item.setText(tabs[i]);item.setGravity(Gravity.CENTER);
    item.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));item.setSingleLine(true);item.setIncludeFontPadding(false);
@@ -826,7 +838,7 @@ public class Main extends Activity {
   listen=button(card,"Start 40 s comparison",this::subscribe);
   listen.setVisibility(View.GONE);
   copy=button(card,"Copy BLE report",()->{
-   String text="Aura Wear 0.1.25.1\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
+   String text="Aura Wear 0.1.25.2\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("BLE report",text));
    Toast.makeText(this,"Report copied",Toast.LENGTH_SHORT).show();
   });

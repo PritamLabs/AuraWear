@@ -111,6 +111,19 @@ class Run {
   }
   check(s.data.index==4&&!s.data.success[2]);s.ui.timeout.run();s.ui.timeout.run();
   check(!s.active&&s.owner.automaticCount==0&&s.owner.saves==4&&s.syncStatus.contains("0/4"));
+  for(int n=1;n<=2;n++){
+   s.one(0);check(s.active&&s.g.last[1]==3);
+   s.incoming("27F7",new byte[]{8,3,1,9,-22,7,12,29,0,0,0,0,0});
+   byte[] stats=new byte[20];stats[0]=8;stats[1]=3;stats[2]=2;Health.le(stats).putInt(4,n*100);
+   s.incoming("27F7",stats);s.incoming("27F7",new byte[]{8,-18});
+   check(!s.active&&s.data.values[0].contains(n*100+" steps"));
+  }
+  s.one(4);Health.le(raw).putShort(9,(short)s.owner.seq).putShort(16,(short)0).putShort(44,(short)Alerts.crc(raw,0,44));
+  for(int i=0;i<46;i+=19)s.incoming("27F7",Alerts.chunk(raw,i));
+  check(s.history&&s.active&&s.g.last[14]==0);
+  Health.le(raw).putShort(9,(short)s.owner.seq).putShort(16,(short)1).put(42,(byte)37).putShort(44,(short)Alerts.crc(raw,0,44));
+  for(int i=0;i<46;i+=19)s.incoming("27F7",Alerts.chunk(raw,i));
+  check(!s.active&&s.data.values[4].contains("37 stress")&&s.owner.saves==7);
   System.out.println("Simulated TouchGUI session tests passed");
  }
 }'''

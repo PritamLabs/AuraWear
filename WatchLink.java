@@ -139,7 +139,7 @@ public final class WatchLink extends Service {
  void setupResult(TgSession s){
   if(s!=tg||gatt!=s.g)return;
   if(compatible()){
-   setupFailures=0;remembered=true;requireBond=true; schedule();
+   setupFailures=0;remembered=true;requireBond=true; trackVisible(screen!=null&&screen.foreground);
    getSharedPreferences("link",0).edit().putString("device",watch.getAddress()).apply();
    return;
   }
@@ -199,6 +199,12 @@ public final class WatchLink extends Service {
  public void onDestroy(){if(watchingRadio)unregisterReceiver(radio);release();if(current==this){current=null;last="Service stopped";if(screen!=null)screen.ended(last);}super.onDestroy();}
  Automation automation;
  SharedPreferences syncPrefs;
+ void trackVisible(boolean front){
+  if(automation==null||syncPrefs==null)return;
+  automation.tracking(SystemClock.elapsedRealtime(),syncPrefs.getBoolean("quick",false),front);
+  schedule();
+  if(front)checkDue();
+ }
  void applySchedule(){
   automation.configure(SystemClock.elapsedRealtime(),syncPrefs.getInt("minutes",0),syncPrefs.getBoolean("sleep",false));
   schedule();
@@ -229,6 +235,8 @@ public final class WatchLink extends Service {
     automation.last="Auto #"+automation.attempts+" started at "+tg.androidTime();
     tg.sync(true);
    }
+   else if(task==Automation.STEPS)tg.one(0);
+   else if(task==Automation.STRESS)tg.one(4);
    else if(task==Automation.SLEEP)tg.one(3);
    else tg.poll();
   }

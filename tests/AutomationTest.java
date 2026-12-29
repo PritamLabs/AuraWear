@@ -21,6 +21,16 @@ class AutomationTest {
   a.started(2,76000);a.completed(77000,0);
   assert a.health==976000&&!a.retrying&&a.attempts==2;
   a.configure(80000,0,false);assert a.due(80000)!=2;
+  Automation q=new Automation();q.connected(0);q.tracking(0,true,true);
+  assert q.due(0)==4;q.started(4,0);assert q.due(500)==5;q.started(5,500);
+  assert q.due(19999)==0&&q.due(20000)==4;
+  q.tracking(21000,true,false);assert q.due(119999)==0&&q.due(120000)==4;
+  q.tracking(30000,true,true);assert q.due(30000)==4;q.started(4,30000);
+  assert q.due(30001)==5;q.started(5,30001);q.tracking(31000,true,true);
+  assert q.due(31000)==0;
+  q.configure(32000,15,false);assert q.due(47000)==2;
+  q.started(2,47000);assert q.due(47001)==0;
+  q.tracking(48000,false,true);assert q.due(80000)==0;
   System.out.println("Automation opt-in, reconnect, busy deferral and pacing passed");
  }
 }

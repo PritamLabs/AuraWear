@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 tree = ET.parse(sys.argv[1])
 matches = []
 for node in tree.iter("node"):
-    if node.get("package") != "in.aurawear.check":
+    if node.get("package") != "in.aurawear.track":
         continue
     if node.get("text") == sys.argv[2] or node.get("content-desc") == sys.argv[2]:
         left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))

@@ -35,8 +35,8 @@ public final class WatchLink extends Service {
    if(g!=gatt)return;
    if(dial.incoming(id,frame))return;
    if(probe!=null)probe.event(id,frame,t);
-   if(this.frame!=null&&id.equals("27F7")){
-    int result=Alerts.reply(frame,seq);
+   if(this.frame!=null&&offset==this.frame.length&&(id.equals("27F7")||id.equals("27F2"))){
+    int result=(id.equals("27F7")?fileAck:controlAck).accept(frame,seq);
     if(result>=0)endAlert("Watch replied • code "+result+" • check display");
    }
    if(tg!=null)tg.incoming(id,frame);
@@ -59,6 +59,30 @@ public final class WatchLink extends Service {
  void endAlert(String text){frame=null;alertTx=null;alertNote(text);}
  boolean compatible(){return tg!=null&&WatchProfiles.controls(tg.model,tg.protocol,tg.pair)&&!tg.blocked&&tg.ready&&gatt!=null;}
  final Wrist wrist=new Wrist(this);
+ Alerts.Ack fileAck,controlAck;
+ Alerts.Pending pendingReminder;
+ boolean canRemind(){
+  if(!compatible()||current!=this||token!=generation||dial.active()||tg.locating||probe!=null)return false;
+  try{return watch.getBondState()==BluetoothDevice.BOND_BONDED;}catch(RuntimeException e){return false;}
+ }
+ void manualReminder(String body){
+  if(pendingReminder!=null){pendingReminder=null;alertNote("Reminder cancelled");return;}
+  if(!canRemind()){alertNote("Check pairing and finish any watch transfer first");return;}
+  pendingReminder=new Alerts.Pending(body,SystemClock.elapsedRealtime());
+  drainReminder(pendingReminder);
+ }
+ void drainReminder(Alerts.Pending task){
+  if(pendingReminder!=task)return;
+  if(!canRemind()||task.expired(SystemClock.elapsedRealtime())){
+   pendingReminder=null;alertNote("Reminder expired or connection changed • not sent");return;
+  }
+  if(!tg.available()){
+   if(screen!=null)screen.refreshAlerts();
+   h.postDelayed(()->drainReminder(task),500);return;
+  }
+  pendingReminder=null;
+  sendMessage(task.body);
+ }
  boolean sendTestAlert(){return sendMessage("Test alert");}
  boolean sendMessage(String body){
   if(!compatible()||!tg.available()||tg.locating||token!=generation||current!=this)return false;
@@ -68,15 +92,16 @@ public final class WatchLink extends Service {
    if(alertTx==null||(alertTx.getProperties()&4)==0){alertNote("Alert channel unavailable");return false;}
   }catch(RuntimeException e){alertNote("Check Bluetooth access");return false;}
   seq=seq%65534+1;offset=0;
+  fileAck=new Alerts.Ack();controlAck=new Alerts.Ack();
   byte[] currentFrame=frame=Alerts.message(seq,"Aura Wear",body);
   alertNote("Sending alert…");
-  h.postDelayed(()->{if(frame==currentFrame)endAlert(offset==frame.length?"No watch reply • check display":"Transfer timed out");},5000);
+  h.postDelayed(()->{if(frame==currentFrame)endAlert(offset==frame.length?"Bluetooth accepted the alert • watch did not confirm. Check display":"Transfer timed out");},5000);
   part();return frame!=null;
  }
  void part(){
   if(frame==null)return;
   if(offset==frame.length){alertNote("Sent • waiting for watch reply");return;}
-  byte[] packet=Alerts.chunk(frame,offset);
+  byte[] packet=Alerts.chunk(frame,offset,dial.mtu);
   try{
    boolean ok;
    if(Build.VERSION.SDK_INT>=33)ok=gatt.writeCharacteristic(alertTx,packet,1)==0;
@@ -182,6 +207,7 @@ public final class WatchLink extends Service {
   }catch(RuntimeException e){finishLink("Check Nearby devices and Bluetooth");}
  }
  void release(){
+  pendingReminder=null;
   dial.disconnected();
   probe=null;
   wrist.disconnected();
@@ -244,7 +270,7 @@ public final class WatchLink extends Service {
   if(current!=this||token!=generation||!compatible()||tg.blocked)return;
   long now=SystemClock.elapsedRealtime();
   int task=automation.due(now);
-  if(task!=0&&tg.available()&&!tg.locating){
+  if(task!=0&&pendingReminder==null&&tg.available()&&!tg.locating){
    if(task==Automation.HEALTH&&automation.retrying){
     automation.pending&=tg.missing;
     if(automation.pending==0){automation.retrying=false;automation.health=automation.regular;schedule();return;}

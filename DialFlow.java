@@ -6,8 +6,13 @@ import java.util.*;
 
 /** One outstanding GATT write. Notifications may arrive before its callback. */
 final class DialFlow {
- enum Stage {LIST,OPEN,FILE,WINDOW,DATA,VERIFY,FINISH,DONE,FAILED}
- Stage stage=Stage.LIST;
+ enum Stage {PROFILE,LIST,OPEN,FILE,WINDOW,DATA,VERIFY,FINISH,DONE,FAILED}
+ Stage stage=Stage.PROFILE;
+ boolean extended;
+ int installed=-1,slots;
+ String detail(){
+  return installed<0?"":" • "+(extended?"photo 16":"short 7")+" • listed "+installed+" • slot field "+slots+" • "+file.length+" B";
+ }
  final byte[] file,md5;
  final int chunk;
  int offset,sum,inWindow,window=10,confirmed;
@@ -23,15 +28,20 @@ final class DialFlow {
  static ByteBuffer frame(int n,int group,int sub){
   return ByteBuffer.allocate(n).order(ByteOrder.LITTLE_ENDIAN).put((byte)group).put((byte)sub);
  }
- boolean fileChannel(){return stage.ordinal()>=2&&stage.ordinal()<=5;}
+ boolean fileChannel(){return stage==Stage.FILE||stage==Stage.WINDOW||stage==Stage.DATA||stage==Stage.VERIFY;}
  boolean ended(){return stage==Stage.FAILED||stage==Stage.DONE;}
  void fail(String cause){error=stage+" • "+cause;stage=Stage.FAILED;}
  byte[] next(){
   if(writing||waitReply||ended())return null;
   writing=waitReply=true;
   switch(stage){
+   case PROFILE:return new byte[]{2,9};
    case LIST:return new byte[]{14,2};
-   case OPEN:case FINISH:return frame(7,3,228).put((byte)(stage==Stage.OPEN?1:3)).putInt(0).array();
+   case OPEN:case FINISH:
+    ByteBuffer dial=frame(extended?16:7,3,228).put((byte)(stage==Stage.OPEN?1:3)).putInt(0);
+    // Photo type and file size on capable watches. Never target an installed dial for removal.
+    if(extended)dial.put((byte)3).putInt(file.length).putInt(0);
+    return dial.array();
    case FILE:return frame(21,209,1).put((byte)19).putInt(file.length).put((byte)0)
      .put("cfg_res.watch".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).array();
    case WINDOW:return new byte[]{(byte)209,5,10};
@@ -54,8 +64,8 @@ final class DialFlow {
  }
  boolean reply(boolean channel,byte[] b){
   if(ended()||b==null||b.length<2||channel!=fileChannel())return false;
-  int group=channel?209:stage==Stage.LIST?14:3;
-  int cmd=channel?(stage==Stage.FILE?1:stage==Stage.WINDOW?5:stage==Stage.DATA?2:3):stage==Stage.LIST?2:228;
+  int group=channel?209:stage==Stage.PROFILE?2:stage==Stage.LIST?14:3;
+  int cmd=channel?(stage==Stage.FILE?1:stage==Stage.WINDOW?5:stage==Stage.DATA?2:3):stage==Stage.PROFILE?9:stage==Stage.LIST?2:228;
   if((b[0]&255)!=group||(b[1]&255)!=cmd)return false;
   if(!waitReply){fail("unexpected response");return true;}
   if(writing){if(early==null)early=b.clone();else fail("duplicate response");return true;}
@@ -63,7 +73,14 @@ final class DialFlow {
   if(b.length<3){fail("short response");return true;}
   int status=b[2]&255;
   switch(stage){
+   case PROFILE:
+    if(b.length<13){fail("Incomplete capability reply");break;}
+    extended=(b[12]&128)!=0;
+    slots=status&15;
+    stage=Stage.LIST;
+    break;
    case LIST:
+    installed=status;
     if(status>64||b.length<3+status*5)fail("invalid dial list");else stage=Stage.OPEN;
     break;
    case OPEN:case FINISH:

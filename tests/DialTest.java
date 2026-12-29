@@ -7,12 +7,27 @@ public final class DialTest {
   f.written();
   assert f.reply(group==209,new byte[]{(byte)group,(byte)cmd,(byte)code});
  }
+ static void profile(DialFlow f,boolean extended){
+  assert Arrays.equals(f.next(),new byte[]{2,9});
+  byte[] response=new byte[13];response[0]=2;response[1]=9;response[2]=5;
+  if(extended)response[12]=(byte)128;
+  assert f.reply(false,response);
+  f.written();
+  assert f.extended==extended&&f.slots==5;
+ }
+ static void command(DialFlow f,int mode){
+  byte[] packet=f.next();
+  ByteBuffer d=ByteBuffer.wrap(packet).order(ByteOrder.LITTLE_ENDIAN);
+  assert packet.length==(f.extended?16:7)&&packet[0]==3&&(packet[1]&255)==228&&packet[2]==mode&&d.getInt(3)==0;
+  if(f.extended)assert packet[7]==3&&d.getInt(8)==f.file.length&&d.getInt(12)==0;
+ }
  static DialFlow start(byte[] data,int mtu){
   DialFlow f=new DialFlow(data,mtu);
+  profile(f,mtu>64);
   assert Arrays.equals(f.next(),new byte[]{14,2});
   assert !f.reply(true,new byte[]{14,2,0});
   ok(f,14,2,0);
-  assert f.next()[2]==1;
+  command(f,1);
   ok(f,3,228,1);
   byte[] file=f.next();
   assert file.length==21&&file[2]==19&&new String(file,8,13).equals("cfg_res.watch");
@@ -53,7 +68,7 @@ public final class DialTest {
    for(byte x:MessageDigest.getInstance("MD5").digest(file))hex.append(String.format("%02x",x));
    assert verify.length==38&&hex.toString().equals(new String(verify,6,32));
    ok(f,209,3,0);
-   assert f.next()[2]==3;ok(f,3,228,1);
+   command(f,3);ok(f,3,228,1);
    assert f.stage==DialFlow.Stage.DONE&&f.next()==null;
    System.out.println("Digital face "+file.length+" bytes transferred in simulation");
   }
@@ -65,6 +80,16 @@ public final class DialTest {
    assert f.stage==DialFlow.Stage.FAILED&&f.next()==null;
   }
   DialFlow rejected=new DialFlow(new byte[]{1},64);
+  profile(rejected,false);
+  for(boolean ext:new boolean[]{true,false}){
+   DialFlow decline=new DialFlow(new byte[]{42},64);
+   profile(decline,ext);decline.next();ok(decline,14,2,0);
+   command(decline,1);ok(decline,3,228,2);
+   assert decline.ended()&&decline.next()==null&&decline.offset==0&&decline.error.contains("code 2");
+  }
+  DialFlow badProfile=new DialFlow(new byte[]{42},64);
+  badProfile.next();ok(badProfile,2,9,1);
+  assert badProfile.ended()&&badProfile.next()==null;
   assert rejected.next()!=null;ok(rejected,14,2,3);
   assert rejected.ended()&&rejected.next()==null;
   System.out.println("Dial rejection, offset, partial reply and checksum tests passed");

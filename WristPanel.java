@@ -37,7 +37,7 @@ final class WristPanel {
   config=a.button(card,"Set reminder",this::edit);
   send=a.button(card,"Send now",()->{
    Wrist r=live();
-   if(r!=null&&!r.w.sendMessage(r.message()))Toast.makeText(a,"Watch busy or unavailable",Toast.LENGTH_SHORT).show();
+   if(r!=null)r.w.manualReminder(r.message());
   });
   a.txt(card,"Repeats only while connected. Quiet from 10 pm to 7 am. Reconnect restarts the interval. Use non-sensitive text visible on your watch.",14,a.gray);
   card=a.section(a.grape);a.txt(card,"Focus timer",22,-1);
@@ -75,6 +75,10 @@ final class WristPanel {
  void render(){
   Wrist r=live();Walk x=r==null?null:r.walk;
   for(Button b:new Button[]{start,config,send,timer})b.setEnabled(r!=null);
+  boolean queued=r!=null&&r.w.pendingReminder!=null;
+  send.setText(queued?"Cancel queued reminder":"Send now");
+  send.setEnabled(r!=null&&(queued||r.w.frame==null));
+  config.setEnabled(r!=null&&!queued);
   start.setText(x==null?"Start walk":"Finish walk");
   timer.setText(r!=null&&r.focus!=0?"Cancel focus":"Start focus");
   progress.setMax(x==null?100:x.goal);progress.setProgress(x==null||x.base<0?0:x.steps());
@@ -82,6 +86,6 @@ final class WristPanel {
   long now=r.now();
   walk.setText(x==null?"Choose a step goal":x.base<0?"Waiting for today’s first watch total…":x.stats()+"\nLast read "+clock(now-x.seen)+" ago");
   focus.setText(r.focus!=0?clock(r.focus-now)+" left":r.focusNote.isEmpty()?"Ready":r.focusNote);
-  nudge.setText(r.message()+"\n"+r.w.alertStatus+"\n"+(r.minutes()==0?"Repeat off":"Every "+r.minutes()+" min • check in "+clock(r.reminder-now)));
+  nudge.setText(r.message()+"\n"+(queued?"Waiting for current watch task • up to 60 s":r.w.alertStatus)+"\n"+(r.minutes()==0?"Repeat off":"Every "+r.minutes()+" min • check in "+clock(r.reminder-now)));
  }
 }

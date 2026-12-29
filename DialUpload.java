@@ -6,7 +6,8 @@ import android.os.SystemClock;
 /** Owned by the active service. No activity references or automatic retries. */
 final class DialUpload {
  final WatchLink link;
- final Runnable timeout=()->stop("No reply • reconnect before retrying");
+ final Runnable timeout=()->timedOut();
+ void timedOut(){stop((flow==null?"MTU":flow.stage.toString())+" • No reply • reconnect before retrying");}
  DialFlow flow;
  byte[] prepared;
  String status="No transfer yet";
@@ -51,7 +52,7 @@ final class DialUpload {
  void pump(){
   if(flow==null)return;
   if(flow.ended()){
-   stop(flow.error==null?"Watch acknowledged the dial • check its display":flow.error+" • reconnect before retrying");return;
+   stop(flow.error==null?"Watch acknowledged the dial • check its display":flow.error+flow.detail()+" • MTU "+mtu+(flow.stage==DialFlow.Stage.FAILED&&flow.error.startsWith("OPEN • watch code")?" • request declined, no file data sent":" • reconnect before retrying"));return;
   }
   if(SystemClock.elapsedRealtime()-started>600000){stop("Transfer exceeded ten minutes");return;}
   if(flow.writing||flow.waitReply)return;

@@ -1,0 +1,72 @@
+package in.aurawear.lab;
+import java.nio.*;
+import java.util.*;
+import java.security.*;
+public final class DialTest {
+ static void ok(DialFlow f,int group,int cmd,int code){
+  f.written();
+  assert f.reply(group==209,new byte[]{(byte)group,(byte)cmd,(byte)code});
+ }
+ static DialFlow start(byte[] data,int mtu){
+  DialFlow f=new DialFlow(data,mtu);
+  assert Arrays.equals(f.next(),new byte[]{14,2});
+  assert !f.reply(true,new byte[]{14,2,0});
+  ok(f,14,2,0);
+  assert f.next()[2]==1;
+  ok(f,3,228,1);
+  byte[] file=f.next();
+  assert file.length==21&&file[2]==19&&new String(file,8,13).equals("cfg_res.watch");
+  ok(f,209,1,0);
+  assert f.next()[1]==5;ok(f,209,5,10);
+  return f;
+ }
+ public static void main(String[] args)throws Exception{
+  for(boolean stack:new boolean[]{true,false}){
+   byte[] file=DialFile.make(stack,(id,w,h)->{int[] p=new int[w*h];p[0]=0xff0000;return p;});
+   ByteBuffer b=ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN);
+   int bank=b.getInt(20)+4,index=b.getInt(12)+4;
+   assert b.getInt(0)==0xffaa22&&b.getInt(index)==42&&bank+b.getInt(24)==file.length;
+   for(int i=0;i<42;i++){
+    int entry=index+4+i*16;
+    assert b.getShort(entry)==i;
+    int off=bank+b.getInt(entry+12);
+    assert file[off]==(byte)248&&file[off+1]==0;
+    assert off+2*b.getShort(entry+2)*b.getShort(entry+4)==(i==41?file.length:bank+b.getInt(entry+28));
+   }
+   DialFlow f=start(file,stack?517:64);
+   int offset=0,sum=0;
+   while(f.stage==DialFlow.Stage.DATA){
+    byte[] frame=f.next();
+    assert frame.length<=(stack?244:61)&&f.next()==null;
+    for(int j=3;j<frame.length;j++){
+     assert frame[j]==file[offset++];sum+=frame[j]&255;
+    }
+    if(f.waitReply){
+     byte[] ack=DialFlow.frame(11,209,2).put((byte)0).putInt(sum).putInt(offset).array();
+     assert f.reply(true,ack);
+    }
+    f.written();
+   }
+   assert f.confirmed==file.length;
+   byte[] verify=f.next();
+   StringBuilder hex=new StringBuilder();
+   for(byte x:MessageDigest.getInstance("MD5").digest(file))hex.append(String.format("%02x",x));
+   assert verify.length==38&&hex.toString().equals(new String(verify,6,32));
+   ok(f,209,3,0);
+   assert f.next()[2]==3;ok(f,3,228,1);
+   assert f.stage==DialFlow.Stage.DONE&&f.next()==null;
+   System.out.println("Digital face "+file.length+" bytes transferred in simulation");
+  }
+  for(int i=0;i<4;i++){
+   DialFlow f=start(new byte[]{1,2},247);
+   byte[] data=f.next();f.written();
+   byte[] bad=DialFlow.frame(11,209,2).put((byte)(i==2?127:0)).putInt(i==1?4:3).putInt(i==0?1:2).array();
+   assert f.reply(true,i==3?Arrays.copyOf(bad,3):bad);
+   assert f.stage==DialFlow.Stage.FAILED&&f.next()==null;
+  }
+  DialFlow rejected=new DialFlow(new byte[]{1},64);
+  assert rejected.next()!=null;ok(rejected,14,2,3);
+  assert rejected.ended()&&rejected.next()==null;
+  System.out.println("Dial rejection, offset, partial reply and checksum tests passed");
+ }
+}

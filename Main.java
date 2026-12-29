@@ -658,7 +658,7 @@ public class Main extends Activity {
   hero.addView(face,dp(side),dp(side));
   hero.setOnClickListener(v->{
    TgSession active=session();
-   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.31")
+   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.32")
     .setMessage(active==null?tgText.getText():active.summary()).setPositiveButton("Close",null).show();
   });
   tgText=txt(box,"Tap Scan to connect your watch.",14,gray);
@@ -824,7 +824,7 @@ public class Main extends Activity {
    heading.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
    ImageView mark=new ImageView(this);mark.setImageResource(R.drawable.emblem);
    mark.setBackground(shape(0xff463560,20));mark.setContentDescription("About Aura Wear");
-   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.31\nFastrack Optimus 2 Pro + standard BLE explorer").setPositiveButton("Close",null).show());
+   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.32\nFastrack Optimus 2 Pro + standard BLE explorer").setPositiveButton("Close",null).show());
    brand.addView(mark,dp(48),dp(48));brand.setPadding(dp(3),0,dp(3),dp(14));sheet.addView(brand,-1,-2);
    TextView item=nav[i]=new TextView(this);item.setText(tabs[i]);item.setGravity(Gravity.CENTER);
    item.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));item.setSingleLine(true);item.setIncludeFontPadding(false);
@@ -998,7 +998,7 @@ public class Main extends Activity {
   listen=button(card,"Start 40 s comparison",this::subscribe);
   listen.setVisibility(View.GONE);
   copy=button(card,"Copy BLE report",()->{
-   String text="Aura Wear 0.1.31\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
+   String text="Aura Wear 0.1.32\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("BLE report",text));
    Toast.makeText(this,"Report copied",Toast.LENGTH_SHORT).show();
   });
@@ -1213,7 +1213,7 @@ public class Main extends Activity {
  BluetoothGattDescriptor pending;
  void subscribe(){
   BluetoothGatt g=link;
-  if(g==null||WatchLink.current==null||WatchLink.current.frame!=null||(session()!=null&&session().active))return;
+  if(g==null||WatchLink.current==null||WatchLink.current.busy||WatchLink.current.frame!=null||(session()!=null&&session().active))return;
   pair.setVisibility(View.GONE);listen.setVisibility(View.GONE);
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   WatchLink.current.busy=true;refreshHealth();trial=new Trial();
@@ -1322,7 +1322,7 @@ public class Main extends Activity {
   explorer.close();prompt.leave();ui.removeCallbacks(openWatch);preview.stop();audio.stop();
   if(WatchLink.screen==this){
    WatchLink.screen=null;
-   if(WatchLink.current!=null)WatchLink.current.busy=false;
+   if(WatchLink.current!=null&&!WatchLink.current.dial.active())WatchLink.current.busy=false;
   }
   if(scan!=null)status.setText("Scan paused • scan again");
   detach();super.onStop();

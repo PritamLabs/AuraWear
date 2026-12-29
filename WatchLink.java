@@ -19,6 +19,7 @@ public final class WatchLink extends Service {
  int retries; boolean restore, finderOff;
  long token;
  boolean busy;
+ final DialUpload dial=new DialUpload(this);
  ButtonLab probe;
  TgSession tg;
  final PhoneTone ring=new PhoneTone(this);
@@ -32,6 +33,7 @@ public final class WatchLink extends Service {
   byte[] frame=value==null?null:value.clone();
   h.post(()->{
    if(g!=gatt)return;
+   if(dial.incoming(id,frame))return;
    if(probe!=null)probe.event(id,frame,t);
    if(this.frame!=null&&id.equals("27F7")){
     int result=Alerts.reply(frame,seq);
@@ -180,6 +182,7 @@ public final class WatchLink extends Service {
   }catch(RuntimeException e){finishLink("Check Nearby devices and Bluetooth");}
  }
  void release(){
+  dial.disconnected();
   probe=null;
   wrist.disconnected();
   frame=null;alertTx=null;alertStatus="Send a test first. Check the watch display.";
@@ -310,7 +313,11 @@ public final class WatchLink extends Service {
   });}
   public void onReadRemoteRssi(BluetoothGatt g,int r,int c){h.post(()->{if(g==gatt&&stats!=null)stats.sample(SystemClock.elapsedRealtime(),r,c,screen==null);});}
   public void onDescriptorWrite(BluetoothGatt g,BluetoothGattDescriptor d,int c){h.post(()->{if(g==gatt&&tg!=null&&tg.pending==d){tg.descriptor(d,c);return;}if(g==gatt&&screen!=null&&screen.pending==d)screen.callback.onDescriptorWrite(g,d,c);});}
+  public void onMtuChanged(BluetoothGatt g,int mtu,int code){
+   h.post(()->{if(g==gatt)dial.negotiated(mtu,code);});
+  }
   public void onCharacteristicWrite(BluetoothGatt g,BluetoothGattCharacteristic ch,int status){h.post(()->{
+   if(g==gatt&&dial.active()){dial.written(ch,status);return;}
    if(g!=gatt||frame==null||ch!=alertTx)return;
    if(status!=0){endAlert("Watch write error "+status);return;}
    byte[] sent=frame;h.postDelayed(()->{if(frame==sent)part();},70);

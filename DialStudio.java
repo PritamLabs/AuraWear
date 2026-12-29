@@ -28,7 +28,10 @@ final class DialStudio {
   int p=a.dp(20);box.setPadding(p,p/2,p,p);
   view=new Dial();
   box.addView(view,-1,a.dp(218));
-  a.txt(box,"Phone preview • export as artwork. Direct transfer to the watch is unavailable.",14,a.gray);
+  a.txt(box,"Phone preview • send Orbit or Stack as a digital face. Classic is preview only.",14,a.gray);
+  a.button(box,"Send to watch",this::transfer);
+  WatchLink lastLink=WatchLink.current;
+  if(lastLink!=null&&!"No transfer yet".equals(lastLink.dial.status))a.txt(box,lastLink.dial.status,13,a.gray);
   LinearLayout colors=new LinearLayout(a);box.addView(colors);
   String[] labels={"Lilac","Mint","Peach","Sky","Rose"};
   for(int i=0;i<palette.length;i++){
@@ -65,6 +68,58 @@ final class DialStudio {
   });
   ScrollView scroll=new ScrollView(a);scroll.addView(box);
   new AlertDialog.Builder(a).setTitle("Watch face studio").setView(scroll).setPositiveButton("Done",null).show();
+ }
+ void transfer(){
+  WatchLink link=WatchLink.current;
+  if(link!=null&&link.dial.active()){progress(link);return;}
+  if(style==1){note("Classic is preview only. Choose Orbit or Stack to send a digital dial.");return;}
+  android.bluetooth.BluetoothGatt original=link==null?null:link.gatt;
+  DialDesign design=new DialDesign(this);
+  ScrollView scroll=new ScrollView(a);
+  LinearLayout body=new LinearLayout(a);body.setOrientation(1);
+  body.setPadding(a.dp(18),a.dp(6),a.dp(18),a.dp(10));scroll.addView(body);
+  ImageView preview=new ImageView(a);preview.setImageBitmap(design.preview);
+  preview.setContentDescription("Digital watch preview");body.addView(preview,-1,a.dp(200));
+  a.txt(body,"Optimus 2 Pro  ·  466 × 466",18,a.paper);
+  a.txt(body,"The watch supplies the time. Only your artwork, signature and digital digits are included.",14,a.gray);
+  a.txt(body,"Experimental • untested on this model. May replace your custom face or leave it blank. Keep the watch nearby and charged. Do not disconnect while sending.",14,a.accent);
+  String why=link==null?"Connect your Optimus 2 Pro first":link.dial.check();
+  if(why!=null)a.txt(body,why,15,a.paper);
+  AlertDialog prompt=new AlertDialog.Builder(a).setTitle("Watch preview").setView(scroll)
+   .setPositiveButton("Send now",null).setNegativeButton("Back",null).show();
+  Button send=prompt.getButton(AlertDialog.BUTTON_POSITIVE);
+  send.setEnabled(why==null);
+  send.setOnClickListener(v->{
+   send.setEnabled(false);send.setText("Preparing…");
+   new Thread(()->{
+    try{
+     byte[] data=DialFile.make(design.stack,design);
+     a.ui.post(()->{
+      if(!prompt.isShowing()||a.isDestroyed())return;
+      prompt.dismiss();
+      if(link!=WatchLink.current||link.gatt!=original||WatchLink.screen!=a){note("Connection changed. Preview again.");return;}
+      String error=link.dial.check();
+      if(error!=null){note(error);return;}
+      link.dial.start(data);progress(link);
+     });
+    }catch(RuntimeException e){a.ui.post(()->{prompt.dismiss();note("Could not prepare this design");});}
+   },"Aura-dial").start();
+  });
+ }
+ void progress(WatchLink link){
+  AlertDialog p=new AlertDialog.Builder(a).setTitle("Watch face transfer")
+   .setMessage("Starting…").setCancelable(false).setPositiveButton("Close",null).show();
+  p.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  new Runnable(){
+   public void run(){
+    if(!p.isShowing()||a.isDestroyed())return;
+    boolean live=link.dial.active();
+    p.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(!live);
+    p.setMessage(link.dial.status+(live?"\n\nKeep the watch close and leave Bluetooth on.":""));
+    if(live)a.ui.postDelayed(this,350);
+    else p.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+   }
+  }.run();
  }
  void choice(LinearLayout box,String[] names,int initial,boolean layout){
   Spinner s=new Spinner(a);s.setSaveEnabled(false);

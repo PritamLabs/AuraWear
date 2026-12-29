@@ -215,7 +215,7 @@ public final class WatchLink extends Service {
    h.postDelayed(autoTask,automation.delay(SystemClock.elapsedRealtime()));
  }
  void autoFinished(int count){
-  if(automation.interval==0)return;
+  if(automation.interval==0||automation.attempts==0)return;
   boolean retry=automation.retrying;
   automation.pending=tg.missing;
   automation.completed(SystemClock.elapsedRealtime(),count);
@@ -263,7 +263,7 @@ public final class WatchLink extends Service {
  }
  final Runnable sample=new Runnable(){
   public void run(){
-   if(gatt==null||stats==null)return;
+   if(gatt==null||stats==null||current!=WatchLink.this||token!=generation)return;
    checkDue();
    if(frame==null&&!busy&&(tg==null||!tg.active))try{gatt.readRemoteRssi();}catch(RuntimeException ignored){}
    h.postDelayed(this,screen==null?15000:5000);
@@ -280,6 +280,7 @@ public final class WatchLink extends Service {
     },450);
     return;
    }
+   if(code==0&&(state==1||state==3))return;
    retry("Link lost ("+code+")");
   });}
   public void onServicesDiscovered(BluetoothGatt g,int code){h.post(()->{

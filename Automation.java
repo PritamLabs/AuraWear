@@ -44,9 +44,9 @@ final class Automation {
   if(interval>0&&now>=health)return HEALTH;
   if(includeSleep&&now>=sleep)return SLEEP;
   if(now>=battery)return BATTERY;
-  if(quick&&now>=stress&&stress<steps)return STRESS;
+  if(quick&&now>=stress&&stress<steps&&!stressPending())return STRESS;
   if(quick&&now>=steps)return STEPS;
-  return quick&&now>=stress?STRESS:0;
+  return quick&&!stressPending()&&now>=stress?STRESS:0;
  }
  void started(int task,long now){
   if(quick&&((task==HEALTH&&(!retrying||(pending&1)!=0))||task==STEPS)){lastSteps=now;steps=now+(visible?20000:2*MIN);}
@@ -57,8 +57,9 @@ final class Automation {
   if(task==SLEEP)sleep=now+6*60*MIN;
   if(task==BATTERY)battery=now+5*MIN;
  }
+ boolean stressPending(){return retrying&&(pending&16)!=0;}
  long delay(long now){
-  long next=quick?Math.min(battery,Math.min(steps,stress)):battery;
+  long next=quick?Math.min(battery,Math.min(steps,stressPending()?Long.MAX_VALUE:stress)):battery;
   if(interval>0)next=Math.min(next,health);
   if(includeSleep)next=Math.min(next,sleep);
   return Math.max(3000,next-now);

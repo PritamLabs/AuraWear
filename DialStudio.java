@@ -1,0 +1,149 @@
+package in.aurawear.lab;
+import android.app.*;
+import android.content.*;
+import android.graphics.*;
+import android.net.Uri;
+import android.view.*;
+import android.widget.*;
+import java.util.*;
+import java.time.*;
+import java.time.format.DateTimeFormatter;
+
+final class DialStudio {
+ static final int PHOTO=701,PNG=702,CSV=703;
+ final Main a;
+ final SharedPreferences prefs;
+ Bitmap photo,output;
+ Dial view;
+ int color,style,font;
+ String watch;
+ static final int[] palette={0xffd5baff,0xffa7f3d0,0xffffbe96,0xff99dcff,0xffffb3cd};
+ DialStudio(Main host){
+  a=host;prefs=a.getSharedPreferences("dial",0);
+  color=prefs.getInt("color",0);style=prefs.getInt("style",0);font=prefs.getInt("font",0);
+ }
+ void open(){
+  LinearLayout box=new LinearLayout(a);box.setOrientation(1);
+  int p=a.dp(20);box.setPadding(p,p/2,p,p);
+  view=new Dial();
+  box.addView(view,-1,a.dp(218));
+  a.txt(box,"Phone preview • export as artwork. Direct transfer to the watch is unavailable.",14,a.gray);
+  LinearLayout colors=new LinearLayout(a);box.addView(colors);
+  String[] labels={"Lilac","Mint","Peach","Sky","Rose"};
+  for(int i=0;i<palette.length;i++){
+   final int k=i;
+   Button b=new Button(a);b.setTextColor(0xff101018);b.setBackground(a.shape(palette[k],24));
+   b.setContentDescription(labels[k]);b.setPadding(0,0,0,0);
+   LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(0,a.dp(48),1);size.setMargins(4,6,4,6);
+   colors.addView(b,size);
+   b.setOnClickListener(v->{color=k;save();for(int j=0;j<colors.getChildCount();j++)((Button)colors.getChildAt(j)).setText(j==color?"✓":"");});
+   b.setText(k==color?"✓":"");
+  }
+  choice(box,new String[]{"Orbit · digital","Classic · hands","Stack · digital"},style,true);
+  choice(box,new String[]{"Rounded","Serif","Mono"},font,false);
+  a.button(box,"Choose photo",()->launch(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),PHOTO));
+  a.button(box,"Remove photo",()->{photo=null;view.invalidate();});
+  a.button(box,"Save PNG",()->{
+   output=Bitmap.createBitmap(1080,1080,Bitmap.Config.ARGB_8888);
+   paint(new Canvas(output),1080,1080);
+   launch(create("image/png","Aura-Dial.png"),PNG);
+  });
+  ScrollView scroll=new ScrollView(a);scroll.addView(box);
+  new AlertDialog.Builder(a).setTitle("Watch face studio").setView(scroll).setPositiveButton("Done",null).show();
+ }
+ void choice(LinearLayout box,String[] names,int initial,boolean layout){
+  Spinner s=new Spinner(a);s.setSaveEnabled(false);
+  s.setAdapter(new ArrayAdapter<String>(a,android.R.layout.simple_spinner_dropdown_item,names));
+  s.setSelection(initial);box.addView(s,-1,a.dp(50));
+  s.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+   public void onNothingSelected(AdapterView<?> parent){}
+   public void onItemSelected(AdapterView<?> parent,View v,int pos,long id){
+    if(layout)style=pos;else font=pos;save();
+   }
+  });
+ }
+ void save(){prefs.edit().putInt("style",style).putInt("color",color).putInt("font",font).apply();view.invalidate();}
+ Intent create(String type,String title){
+  return new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type).putExtra(Intent.EXTRA_TITLE,title);
+ }
+ void launch(Intent intent,int code){
+  try{a.startActivityForResult(intent,code);}catch(RuntimeException e){note("File picker unavailable");}
+ }
+ void export(){
+  watch=a.savedAddress();
+  if(watch.isEmpty()){note("Connect your watch first");return;}
+  new AlertDialog.Builder(a).setTitle("Export health history?")
+   .setMessage("The CSV contains personal readings and dates for this watch. Choose a private location. No Bluetooth address is included.")
+   .setPositiveButton("Choose location",(d,i)->launch(create("text/csv","Aura-Health.csv"),CSV)).setNegativeButton("Cancel",null).show();
+ }
+ void note(String msg){a.ui.post(()->{if(!a.isDestroyed())Toast.makeText(a,msg,Toast.LENGTH_LONG).show();});}
+ void result(int code,int result,Intent data){
+  if(result!=Activity.RESULT_OK||data==null||data.getData()==null){output=null;return;}
+  Uri uri=data.getData();if(!"content".equals(uri.getScheme())){note("Select a document provider");return;}
+  ContentResolver r=a.getContentResolver();
+  if(code==CSV){
+   if(watch==null||!watch.equals(a.savedAddress())){note("Watch changed. Export again.");return;}
+   HealthLog.get(a).csv(watch,r,uri,this::note);return;
+  }
+  Bitmap image=output;output=null;
+  new Thread(()->{
+   try{
+    if(code==PHOTO){
+     Bitmap chosen=ImageDecoder.decodeBitmap(ImageDecoder.createSource(r,uri),(decoder,info,src)->{
+      decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+      int w=info.getSize().getWidth(),h=info.getSize().getHeight();
+      float scale=Math.min(1f,1440f/Math.max(w,h));
+      decoder.setTargetSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)));
+     });
+     a.ui.post(()->{if(!a.isDestroyed()&&view!=null){photo=chosen;view.invalidate();}});
+    }else if(code==PNG&&image!=null){
+     try(java.io.OutputStream out=r.openOutputStream(uri,"wt")){
+      if(out==null||!image.compress(Bitmap.CompressFormat.PNG,100,out))throw new java.io.IOException();
+     }
+     note("Saved 1080 × 1080 PNG");
+    }else note("Open the studio and try again");
+   }catch(Exception e){note("File unavailable. Try another file or location.");}
+  },"Aura-artwork").start();
+ }
+ final class Dial extends View{
+  Dial(){super(a);setContentDescription("Watch face preview");}
+  protected void onDraw(Canvas c){paint(c,getWidth(),getHeight());}
+ }
+ void paint(Canvas c,int width,int height){
+  c.save();c.translate(width/2f,height/2f);float scale=Math.min(width,height)/500f;c.scale(scale,scale);
+  Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);int tone=palette[color];
+  Path clip=new Path();clip.addCircle(0,0,248,Path.Direction.CW);c.clipPath(clip);
+  p.setShader(new RadialGradient(60,-150,370,new int[]{0xff40325a,0xff161321,0xff080910},null,Shader.TileMode.CLAMP));
+  c.drawCircle(0,0,250,p);p.setShader(null);
+  if(photo!=null){
+   int w=photo.getWidth(),h=photo.getHeight(),side=Math.min(w,h);
+   c.drawBitmap(photo,new Rect((w-side)/2,(h-side)/2,(w+side)/2,(h+side)/2),new RectF(-250,-250,250,250),p);
+   c.drawColor(0x80000000);
+  }
+  p.setStrokeCap(Paint.Cap.ROUND);
+  for(int i=0;i<60;i++){
+   p.setColor(i%5==0?tone:0x80ffffff);p.setStrokeWidth(i%5==0?5:2);
+   c.drawLine(0,-232,0,i%5==0?-215:-227,p);c.rotate(6);
+  }
+  LocalDateTime t=LocalDateTime.now();
+  p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.create(new String[]{"sans-serif-medium","serif","monospace"}[font],Typeface.BOLD));
+  p.setColor(tone);p.setTextSize(22);c.drawText("A U R A",0,style==2?-144:-100,p);
+  p.setColor(Color.WHITE);
+  if(style==1){
+   p.setTextSize(23);c.drawText(t.format(DateTimeFormatter.ofPattern("EEE d")),0,98,p);
+   for(int i=0;i<3;i++){
+    c.save();c.rotate(i==0?t.getHour()*30+t.getMinute()/2f:i==1?t.getMinute()*6:t.getSecond()*6);
+    p.setStrokeWidth(i==0?15:i==1?9:3);p.setColor(i==2?tone:Color.WHITE);
+    c.drawLine(0,20,0,i==0?-108:i==1?-167:-190,p);c.restore();
+   }
+   c.drawCircle(0,0,11,p);
+  }else{
+   p.setTextSize(104);
+   if(style==0)c.drawText(t.format(DateTimeFormatter.ofPattern("HH:mm")),0,32,p);
+   else{c.drawText(t.format(DateTimeFormatter.ofPattern("HH")),0,-25,p);p.setColor(tone);c.drawText(t.format(DateTimeFormatter.ofPattern("mm")),0,77,p);}
+   p.setTextSize(23);p.setColor(tone);c.drawText(t.format(DateTimeFormatter.ofPattern("EEE  dd MMM")),0,style==2?132:103,p);
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(6);c.drawArc(-196,-196,196,196,-90,t.getSecond()*6,false,p);
+  }
+  c.restore();
+ }
+}

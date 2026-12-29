@@ -148,10 +148,13 @@ final class TgSession {
  String channel;
  int fragments,firstFragments;
  void one(int part){
-  if(!available()||(part!=0&&part!=2&&part!=3&&part!=4))return;
+  if(!available()||part<0||part>=Health.names.length)return;
   automatic=false;received=0;active=syncing=single=true;history=false;readPart(part);
  }
  boolean automatic;
+ boolean repeated;
+ String fullReport="No full sync in this session";
+ final String[] results=new String[Health.names.length];
  int received;
  static final int FULL=(1<<0)|(1<<1)|(1<<2)|(1<<4);
  int requested,missing;
@@ -181,14 +184,18 @@ final class TgSession {
    active=syncing=false;
    int total=single?1:Integer.bitCount(requested);
    syncStatus=(single?Health.names[data.index]+" • ":"")+(automatic?"Auto • ":"")+(received==total?"Read complete":received==0?"No valid reply":"Partial read")+" · "+received+"/"+total+" · "+androidTime();
-   if(automatic)owner.autoFinished(received);
+   if(!single){
+    fullReport=syncStatus+(missing==0?"":"\nUnavailable · "+missingNames());
+    if(automatic)owner.autoFinished(received);
+   }
    automatic=false;render();return;
   }
   int tag=++serial;
   syncStatus="Reading "+Health.names[part]+" • "+Integer.bitCount(requested&((1<<(part+1))-1))+"/"+Integer.bitCount(requested);
   if(single)syncStatus="Reading "+Health.names[part]+"…";
   if(history)syncStatus=Health.names[part]+" • checking saved history";
-  if(!history)firstFragments=0;
+  if(!history){firstFragments=0;repeated=false;}
+  if(repeated)syncStatus="Retrying "+Health.names[part]+"…";
   channel=null;fragments=0;
   owner.seq=owner.seq%65534+1;
   byte[] request=data.request(part,owner.seq,history);
@@ -196,7 +203,7 @@ final class TgSession {
   if(!write(0x27f6,request)){data.done("Request unavailable");advance();return;}
   ui.postDelayed(()->{
    if(live()&&syncing&&serial==tag){if((part==2||part==4)&&!history){
-    firstFragments=fragments;history=true;gap=true;serial++;ui.postDelayed(()->{if(live()&&syncing){gap=false;readPart(part);}},650);return;
+    firstFragments=fragments;history=true;gap=true;serial++;ui.postDelayed(()->{if(live()&&syncing&&serial==tag+1){gap=false;readPart(part);}},650);return;
    }
    data.done((part==2||part==4)?Health.names[part]+" • "+(data.packets>0?"incomplete reply":fragments+firstFragments>0?"unmatched or incomplete reply":"no reply on either request")+" • current "+firstFragments+" / history "+fragments+" packets"+(channel==null?"":" on "+channel):data.packets==0?"No matching reply within 12 s":"Incomplete • "+data.packets+" packets");advance();}
   },12000);
@@ -204,6 +211,14 @@ final class TgSession {
  String androidTime(){return new java.text.SimpleDateFormat("HH:mm",Locale.getDefault()).format(new Date());}
  boolean gap;
  void advance(){
+  if(!data.valid&&!repeated&&(data.index==1||data.index==3)&&
+     (data.values[data.index].startsWith("No usable record")||data.values[data.index].startsWith("Incomplete")||
+      data.values[data.index].startsWith("No matching reply"))){
+   int part=data.index,guard=++serial;
+   repeated=true;history=true;gap=true;syncStatus="Empty or partial reply • waiting to retry";render();
+   ui.postDelayed(()->{if(live()&&syncing&&serial==guard){gap=false;readPart(part);}},900);
+   return;
+  }
   if(!data.valid&&!history&&(data.index==2||data.index==4)&&
      (data.values[data.index].startsWith("Incomplete")||
       data.values[data.index].equals("No stored reading")||data.values[data.index].startsWith("Short reply"))){
@@ -212,6 +227,7 @@ final class TgSession {
    ui.postDelayed(()->{if(live()&&syncing&&serial==guard){gap=false;readPart(part);}},650);
    return;
   }
+  results[data.index]=androidTime()+" · "+(data.valid?"Record received":data.values[data.index])+(history?" · retry":"");
   if(data.valid){if(!single)missing&=~(1<<data.index);received++;owner.saveReading(data.index,data.values[data.index]);}
   gap=true;int tag=++serial;render();
   ui.postDelayed(()->{if(live()&&syncing&&tag==serial){gap=false;history=false;readPart(single?-1:nextMetric(data.index+1));}},500);

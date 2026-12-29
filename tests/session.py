@@ -77,7 +77,7 @@ class Run {
   s.incoming("27F2",update);check(s.level==39&&!s.active);
   s.sync();check(s.active&&s.g.last[1]==3);
   s.incoming("27F7",new byte[]{8,-18});check(s.data.index==1&&s.g.last[1]==7);
-  s.ui.timeout.run();check(s.data.index==2&&s.g.last[0]==51);
+  s.ui.timeout.run();check(s.data.index==1&&s.repeated);s.ui.timeout.run();check(s.data.index==2&&s.g.last[0]==51);
   s.ui.timeout.run();check(s.active&&s.history&&s.g.last[14]==0);s.ui.timeout.run();check(s.active&&!s.history&&s.g.last[13]==16&&s.g.last[14]==1);
   s.ui.timeout.run();check(s.history&&s.g.last[14]==0);s.ui.timeout.run();check(!s.active&&!s.syncing);
   s.configure(WatchSettings.WAKE,true,0,0);check(s.active&&s.g.last[1]==40);
@@ -87,7 +87,7 @@ class Run {
   s.data.values[1]="62 bpm";s.one(2);check(s.active&&s.g.last[14]==1);
   s.ui.timeout.run();check(s.g.last[14]==0);
   s.ui.timeout.run();check(!s.active&&s.data.values[1].equals("62 bpm"));
-  s.one(3);check(s.g.last[1]==4);s.ui.timeout.run();check(!s.active);
+  s.one(3);check(s.g.last[1]==4);s.ui.timeout.run();check(s.active&&s.repeated);s.ui.timeout.run();check(!s.active);
   check(s.owner.saves==0);
   for(int pass=1;pass<=2;pass++){
    s.sync();s.incoming("27F7",new byte[]{8,-18});
@@ -107,7 +107,7 @@ class Run {
    .putInt(38,200).put(42,(byte)42).putShort(44,(short)Alerts.crc(raw,0,44));
   for(int i=0;i<46;i+=19)s.incoming("27F7",Alerts.chunk(raw,i));
   check(!s.active&&s.owner.saves==4&&s.data.values[4].contains("42 stress"));
-  s.sync(true);s.incoming("27F7",new byte[]{8,-18});s.ui.timeout.run();
+  s.sync(true);s.incoming("27F7",new byte[]{8,-18});s.ui.timeout.run();s.ui.timeout.run();
   for(int n=0;n<2;n++){
    byte[] small=new byte[30];
    Health.le(small).putInt(0xaddaadda).put((byte)1).putShort((short)28).putShort((short)4).putShort((short)s.owner.seq)
@@ -135,15 +135,21 @@ class Run {
   byte[] walk=new byte[20];walk[0]=8;walk[1]=3;walk[2]=2;Health.le(walk).putInt(4,350);
   s.incoming("27F7",walk);s.incoming("27F7",new byte[]{8,-18});
   s.incoming("27F7",new byte[]{8,-18});
+  check(s.data.index==1&&s.repeated);s.incoming("27F7",new byte[]{8,-18});
   for(int i=0;i<4;i++)s.ui.timeout.run();
   check(!s.active&&s.missing==22&&s.owner.automaticCount==1&&s.missingNames().contains("Stress"));
   s.sync(true,s.missing);check(s.data.index==1&&s.data.success[0]);
-  s.ui.timeout.run();check(s.data.index==2);
+  s.ui.timeout.run();check(s.data.index==1&&s.repeated);s.ui.timeout.run();check(s.data.index==2);
   Health.le(raw).putShort(9,(short)s.owner.seq).put(12,(byte)1).putShort(16,(short)0).putShort(44,(short)Alerts.crc(raw,0,44));
   for(int i=0;i<46;i+=19)s.incoming("27F7",Alerts.chunk(raw,i));
   check(s.history&&s.g.last[14]==0);
   s.ui.timeout.run();check(s.data.index==4);s.ui.timeout.run();s.ui.timeout.run();
   check(!s.active&&s.syncStatus.contains("0/3")&&s.data.values[0].contains("350 steps"));
+  s.one(1);s.incoming("27F7",new byte[]{8,-18});check(s.repeated);
+  s.incoming("27F7",new byte[]{8,7,1,10,-22,7,12,29,0,0,0,1,0,4});
+  s.incoming("27F7",new byte[]{8,7,3,2,1,72});
+  s.incoming("27F7",new byte[]{8,-18});
+  check(!s.active&&s.data.success[1]&&s.results[1].contains("retry")&&s.fullReport.contains("0/3"));
   System.out.println("Simulated TouchGUI session tests passed");
  }
 }'''

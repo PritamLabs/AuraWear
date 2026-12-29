@@ -15,6 +15,7 @@ final class Trends {
  LocalDate start(int i){
   if(period==0)return today.minusDays(i);
   if(period==1)return today.with(java.time.DayOfWeek.MONDAY).minusWeeks(i);
+  if(period==3)return today.withDayOfYear(1).minusYears(i);
   return today.withDayOfMonth(1).minusMonths(i);
  }
  void add(String record){
@@ -30,13 +31,14 @@ final class Trends {
  int[] bucket(int i){
   LocalDate begin=start(i),end=i==0?today.plusDays(1):start(i-1);
   long sum=0;int count=0;
-  for(LocalDate d=begin;d.isBefore(end);d=d.plusDays(1)){
-   Integer v=days.get(d);if(v!=null){count++;sum+=v;}
+  for(Map.Entry<LocalDate,Integer> e:days.entrySet()){
+   LocalDate d=e.getKey();
+   if(!d.isBefore(begin)&&d.isBefore(end)){count++;sum+=e.getValue();}
   }
   return new int[]{count==0?0:(int)Math.round((double)sum/count),count};
  }
  String label(int i){
-  return start(i).format(DateTimeFormatter.ofPattern(period==2?"MMM yy":"d MMM",Locale.getDefault()));
+  return start(i).format(DateTimeFormatter.ofPattern(period==3?"yyyy":period==2?"MMM yy":"d MMM",Locale.getDefault()));
  }
 
  String format(int value){

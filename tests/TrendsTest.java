@@ -14,6 +14,9 @@ class TrendsTest {
   stress.add("2026-01-01  •  40 stress (last stored)");assert stress.bucket(0)[0]==40;
   assert sleep.format(435).equals("7 h 15 min")&&weekly.summary().contains("3 recorded days");
   assert weekly.summary().contains("Low 0 steps")&&weekly.summary().contains("High 500 steps");
+  Trends year=new Trends(0,3,today);
+  year.add("2024-02-29  •  900 steps");year.add("2024-12-31  •  100 steps");
+  assert year.bucket(2)[0]==500&&year.bucket(2)[1]==2&&year.bucket(1)[1]==0;
   System.out.println("Trend dates, missing values, sleep, repeats and boundaries passed");
  }
 }

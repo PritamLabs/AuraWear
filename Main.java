@@ -11,6 +11,8 @@ import java.util.*;
 import static android.Manifest.permission.*;
 
 public class Main extends Activity {
+ DialStudio studio;
+ TextView goalText;ProgressBar goalBar;
  final WatchExplorer explorer=new WatchExplorer(this);
  final Handler ui=new Handler(Looper.getMainLooper());
  int accent=0xffd2baff,gray=0xffcac4d2,paper=0xfffaf5ff,ink=0xff121016;
@@ -142,7 +144,7 @@ public class Main extends Activity {
   panel.setPadding(dp(20),dp(8),dp(20),dp(10));
   Spinner metric=new Spinner(this),period=new Spinner(this);
   metric.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,Health.names));
-  period.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Daily","Weekly","Monthly"}));
+  period.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Daily","Weekly","Monthly","Yearly"}));
   panel.addView(metric,-1,dp(50));panel.addView(period,-1,dp(50));
   LinearLayout bars=new LinearLayout(this);bars.setOrientation(1);panel.addView(bars);
   ScrollView scroll=new ScrollView(this);scroll.addView(panel);
@@ -167,7 +169,7 @@ public class Main extends Activity {
      int[] colours={0xffccef98,0xffffb0bd,0xff9cd8ff,0xffdcc3ff,0xffffc990};
      int color=colours[m];
      txt(bars,t.summary(),15,color);
-     txt(bars,p==0?"Last synced record for each watch date":"Mean of recorded days only • "+(p==1?"Monday starts the week":"calendar months"),13,gray);
+     txt(bars,p==0?"Last synced record for each watch date":"Mean of recorded days only • "+(p==1?"Monday starts the week":p==3?"calendar years":"calendar months"),13,gray);
      renderBars(bars,t,color);
      txt(bars,"Watch dates  ·  newest first",16,paper);
      for(int j=0;j<7;j++){
@@ -216,6 +218,7 @@ public class Main extends Activity {
  }
  void historyPanel(LinearLayout box){
   logSummary=txt(box,"",14,gray);
+  button(box,"Export CSV",studio::export);
   historyToggle=button(box,"View saved readings",()->{
    boolean opening=logBody.getVisibility()!=View.VISIBLE;
    logBody.setVisibility(opening?View.VISIBLE:View.GONE);
@@ -259,7 +262,7 @@ public class Main extends Activity {
   log.read(address,pages.isEmpty()?Long.MAX_VALUE:pages.peek(),historyFilter,page->{
    if(token!=loadToken||isDestroyed())return;
    logError=page==null;
-   if(!logError)logPage=page;
+   logPage=page;
    logRows.removeAllViews();
    newer.setEnabled(true);older.setEnabled(true);
    newer.setVisibility(pages.isEmpty()?View.GONE:View.VISIBLE);
@@ -314,6 +317,23 @@ public class Main extends Activity {
   }else if(i==2)spec.leftMargin=dp(9);
   row.addView(tile,spec);metric(tile,i);
  }
+ void chooseGoal(){
+  int[] goals={0,3000,5000,6000,8000,10000,12000,15000,20000};
+  new AlertDialog.Builder(this).setTitle("Daily steps · phone only")
+   .setItems(new String[]{"Off","3,000","5,000","6,000","8,000","10,000","12,000","15,000","20,000"},(dialog,k)->{
+    getSharedPreferences("ui",0).edit().putInt("goal",goals[k]).apply();refreshHealth();
+   }).show();
+ }
+ void showGoal(){
+  if(goalBar==null)return;
+  int target=getSharedPreferences("ui",0).getInt("goal",0);
+  goalBar.setVisibility(target==0?View.GONE:View.VISIBLE);
+  if(target==0){goalText.setText("Set a daily step goal  ›");return;}
+  HealthLog.Entry e=logPage==null||logError?null:logPage.latest[0];
+  Integer steps=e!=null&&e.result.startsWith(java.time.LocalDate.now().toString())?Changes.value(0,e.result):null;
+  goalBar.setMax(target);goalBar.setProgress(steps==null?0:Math.min(target,steps),true);
+  goalText.setText(steps==null?"Goal "+target+" · no record today":steps+" / "+target+" saved today  ·  "+(steps>=target?"Goal met":(target-steps)+" to go"));
+ }
  void healthPanel(){
   LinearLayout box=section(0xff253222);
   metric(box,0);
@@ -328,6 +348,18 @@ public class Main extends Activity {
    if(logBody.getVisibility()!=View.VISIBLE)historyToggle.performClick();
    else pager.screens[1].smoothScrollTo(0,((View)logBody.getParent()).getTop());
   });
+  button(box,"Sync details",()->{
+   TgSession s=session();
+   StringBuilder text=new StringBuilder(s==null?"No active session":s.fullReport);
+   if(s!=null)for(int i=0;i<Health.names.length;i++)
+    text.append("\n\n").append(Health.names[i]).append("\n").append(s.results[i]==null?"Not checked":s.results[i]);
+   new AlertDialog.Builder(this).setTitle("Latest watch replies").setMessage(text.toString()).setPositiveButton("Close",null).show();
+  });
+  goalText=txt(box,"Set a daily step goal  ›",16,0xffccef98);
+  goalText.setOnClickListener(v->chooseGoal());
+  goalBar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+  goalBar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffccef98));
+  box.addView(goalBar,-1,dp(12));
   txt(box,"Calories and distance use unconfirmed watch units.",13,gray);
   LinearLayout pair=new LinearLayout(this);
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);
@@ -337,6 +369,7 @@ public class Main extends Activity {
   }
   vital(pair,1,0xff402530);vital(pair,2,0xff1b3046);
   LinearLayout oxygen=section(iris);
+  controls.add(button(oxygen,"Read saved pulse",()->{TgSession s=session();if(s!=null)s.one(1);}));
   controls.add(button(oxygen,"Read saved SpO₂",()->{TgSession s=session();if(s!=null)s.one(2);}));
   txt(oxygen,"Measure on the watch first. Aura reads saved values and checks history once if the request times out.",14,gray);
   LinearLayout stress=section(0xff36291f);
@@ -351,7 +384,7 @@ public class Main extends Activity {
   txt(smart,"Smart automation",21,paper);
   quickReads=toggle();quickReads.setText("Auto steps & stress");quickReads.setSaveEnabled(false);
   smart.addView(quickReads,-1,dp(52));
-  txt(smart,"Independent of full sync. When connected, check steps / saved stress every 20 s / 1 min here, or 2 / 5 min in background. Timing depends on watch availability.",14,gray);
+  txt(smart,"Steps / stress • 20 s / 1 min while open, 2 / 5 min in background. Independent of full sync.",14,gray);
   quickReads.setOnClickListener(v->{
    TgSession s=session();
    if(s!=null&&s.owner==WatchLink.current&&s.owner.compatible()){
@@ -415,7 +448,7 @@ public class Main extends Activity {
   boolean locating=s!=null&&s.locating;
   boolean ok=s!=null&&s.owner.compatible();
   syncMessage.setText(ok?s.syncStatus:"Waiting for paired Optimus 2 Pro");
-  displayHistory(ok?s:null);
+  displayHistory(ok?s:null);showGoal();
   if(autoSettings!=null&&autoSleep!=null){
    Automation plan=ok?s.owner.automation:null;
    int minutes=plan==null?0:plan.interval;
@@ -505,6 +538,7 @@ public class Main extends Activity {
  }
  protected void onActivityResult(int request,int result,android.content.Intent data){
   super.onActivityResult(request,result,data);
+  if(request>=DialStudio.PHOTO&&request<=DialStudio.CSV){studio.result(request,result,data);return;}
   if(request!=BluetoothPrompt.ENABLE)return;
   if(result!=RESULT_OK){powerOff("Bluetooth off • tap below to retry.");return;}
   prompt.result(true);
@@ -589,7 +623,7 @@ public class Main extends Activity {
   hero.addView(face,dp(side),dp(side));
   hero.setOnClickListener(v->{
    TgSession active=session();
-   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.26")
+   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.27")
     .setMessage(active==null?tgText.getText():active.summary()).setPositiveButton("Close",null).show();
   });
   tgText=txt(box,"Tap Scan to connect your watch.",14,gray);
@@ -603,11 +637,12 @@ public class Main extends Activity {
   LinearLayout quick=actions(box);
   syncTg=button(quick,"Refresh",()->{
    WatchLink w=WatchLink.current;
-   if(link==null||stats==null||w==null||w.frame!=null||w.gatt!=link||checking!=null||trial!=null){
+   if(link==null||stats==null||w==null||w.busy||w.frame!=null||w.gatt!=link||checking!=null||trial!=null){
     Toast.makeText(this,"Connect BLE and finish other tests first",Toast.LENGTH_SHORT).show();return;
    }
    if(w.tg!=null){
     if(w.tg.active||w.tg.blocked)return;
+    if(w.compatible()){w.tg.poll();return;}
     w.tg.cancel();
    }
    w.tg=new TgSession(w);w.tg.begin();
@@ -652,9 +687,9 @@ public class Main extends Activity {
   watchState.setText(paired?"●  Connected":link!=null?"Checking watch":WatchLink.current!=null?"Connecting…":"Offline");
   watchState.setTextColor(paired?0xffcbf89b:accent);
   boolean running=s!=null&&s.active;
-  if(s!=null)tgText.setText(paired?"":s.summary());
+  if(s!=null)tgText.setText(paired?(s.level<0?"Battery unavailable":"Watch battery · "+s.level+"%"):s.summary());
   else tgText.setText(link==null?(WatchLink.current==null?"Tap Scan to connect your watch.":WatchLink.current.message):"BLE ready • checking paired watch…");
-  syncTg.setEnabled(link!=null&&!running&&(s==null||!s.blocked));
+  syncTg.setEnabled(link!=null&&!readingStandard&&!running&&(s==null||!s.blocked));
   bindTg.setVisibility(s!=null&&s.canBind&&!running?View.VISIBLE:View.GONE);
   callTg.setVisibility(s!=null&&s.address!=null&&!running?View.VISIBLE:View.GONE);
   listen.setEnabled(!running);
@@ -750,7 +785,7 @@ public class Main extends Activity {
    heading.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
    ImageView mark=new ImageView(this);mark.setImageResource(R.drawable.emblem);
    mark.setBackground(shape(0xff463560,20));mark.setContentDescription("About Aura Wear");
-   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.26\nFastrack Optimus 2 Pro + standard BLE explorer").setPositiveButton("Close",null).show());
+   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.27\nFastrack Optimus 2 Pro + standard BLE explorer").setPositiveButton("Close",null).show());
    brand.addView(mark,dp(48),dp(48));brand.setPadding(dp(3),0,dp(3),dp(14));sheet.addView(brand,-1,-2);
    TextView item=nav[i]=new TextView(this);item.setText(tabs[i]);item.setGravity(Gravity.CENTER);
    item.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));item.setSingleLine(true);item.setIncludeFontPadding(false);
@@ -789,6 +824,12 @@ public class Main extends Activity {
  void settingsPanel(){
   LinearLayout box=section(plum);
   txt(box,"Appearance",21,paper);
+  button(box,"Watch face studio",studio::open);
+  Switch black=toggle();black.setText("AMOLED black");black.setSaveEnabled(false);
+  black.setChecked(getSharedPreferences("ui",0).getBoolean("amoled",false));
+  box.addView(black,-1,dp(52));
+  black.setOnClickListener(v->{getSharedPreferences("ui",0).edit().putBoolean("amoled",black.isChecked()).apply();recreate();});
+  button(box,"Daily step goal",this::chooseGoal);
   Switch dynamic=toggle();dynamic.setText("Wallpaper colours");dynamic.setSaveEnabled(false);
   dynamic.setChecked(getSharedPreferences("ui",0).getBoolean("dynamic",false));
   box.addView(dynamic,-1,dp(52));
@@ -845,13 +886,14 @@ public class Main extends Activity {
   b.setOnClickListener(v->action.run());box.addView(b,layout);return b;
  }
  public void onCreate(Bundle b){
-  super.onCreate(b);
+  super.onCreate(b);studio=new DialStudio(this);
   if(getSharedPreferences("ui",0).getBoolean("dynamic",false)){
    accent=getColor(android.R.color.system_accent1_200);
    plum=getColor(android.R.color.system_accent1_800);
    iris=grape=dusk=getColor(android.R.color.system_neutral2_900);
    ink=getColor(android.R.color.system_neutral1_900);
   }
+  if(getSharedPreferences("ui",0).getBoolean("amoled",false)){ink=0xff000000;dusk=iris=grape=0xff101014;}
   getWindow().setStatusBarColor(ink);
   navigation();
   tgPanel();group=1;healthPanel();finderPanel();group=2;alertPanel();group=3;settingsPanel();group=0;
@@ -874,7 +916,7 @@ public class Main extends Activity {
   listen=button(card,"Start 40 s comparison",this::subscribe);
   listen.setVisibility(View.GONE);
   copy=button(card,"Copy BLE report",()->{
-   String text="Aura Wear 0.1.26\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
+   String text="Aura Wear 0.1.27\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("BLE report",text));
    Toast.makeText(this,"Report copied",Toast.LENGTH_SHORT).show();
   });
@@ -932,7 +974,7 @@ public class Main extends Activity {
  void detach(){
   finderReset();endSignal();
   getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-  pair.setVisibility(View.GONE);subscriptions.clear();pending=null;began=-1;listen.setVisibility(View.GONE);stop();BluetoothGatt g=link;link=null;reads.clear();
+  pair.setVisibility(View.GONE);subscriptions.clear();pending=null;began=-1;listen.setVisibility(View.GONE);stop();BluetoothGatt g=link;link=null;reads.clear();standardRead=null;readingStandard=false;
   trial=null;showTg();
  }
  void found(BluetoothDevice d,String advertised,int source){
@@ -1009,8 +1051,15 @@ public class Main extends Activity {
   BluetoothGattCharacteristic c=s.getCharacteristic(uuid(id));if(c!=null && (c.getProperties()&2)!=0)reads.add(c);else info.append(id==0x2a19?"\nBattery unavailable":"\nFirmware unavailable");
  }
  UUID uuid(int n){return UUID.fromString("0000"+Integer.toHexString(n)+"-0000-1000-8000-00805f9b34fb");}
+ BluetoothGattCharacteristic standardRead;boolean readingStandard;
  void next(BluetoothGatt g){
-  try{while(!reads.isEmpty()){if(g.readCharacteristic(reads.remove()))return;info.append("\nRead request rejected");}}catch(RuntimeException ex){info.append("\nRead interrupted");}
+  try{while(!reads.isEmpty()){BluetoothGattCharacteristic item=reads.remove();
+   if(g.readCharacteristic(item)){
+    standardRead=item;
+    ui.postDelayed(()->{if(link==g&&standardRead==item){standardRead=null;reads.clear();info.append("\nStandard read timed out");next(g);}},4000);
+    return;
+   }info.append("\nRead request rejected");}}catch(RuntimeException ex){info.append("\nRead interrupted");}
+  if(WatchLink.current!=null&&WatchLink.current.gatt==g&&readingStandard){readingStandard=false;WatchLink.current.busy=false;standardRead=null;}
   if(!info.getText().toString().contains("\n"))info.append("\nNo standard values readable.");
   if(g.getService(uuid(0x27f0))!=null && g.getService(uuid(0x2760))!=null){
    profile=detail.getText().toString();
@@ -1150,12 +1199,18 @@ public class Main extends Activity {
     }
    }
    detail.setText(report.toString());detail.setVisibility(View.VISIBLE);copy.setVisibility(View.VISIBLE);
-   queue(g,0x180f,0x2a19);queue(g,0x180a,0x2a26);next(g);
+   WatchLink w=WatchLink.current;
+   if(w!=null&&w.gatt==g&&w.tg==null&&!w.busy){
+    readingStandard=w.busy=true;
+    queue(g,0x180f,0x2a19);queue(g,0x180a,0x2a26);
+   }
+   next(g);
   });}
   public void onCharacteristicRead(BluetoothGatt g,BluetoothGattCharacteristic c,int code){read(g,c,c.getValue(),code);}
   public void onCharacteristicRead(BluetoothGatt g,BluetoothGattCharacteristic c,byte[] value,int code){read(g,c,value,code);}
   void read(BluetoothGatt g,BluetoothGattCharacteristic c,byte[] v,int code){ui.post(()->{
    if(link!=g)return;
+   if(standardRead!=c)return;standardRead=null;
    if(code==0 && v!=null && v.length>0){
     if(c.getUuid().equals(uuid(0x2a19))){if((v[0]&255)<=100)info.append("\nBattery   "+(v[0]&255)+"%");}
     else info.append("\nFirmware   "+new String(v,0,Math.min(36,v.length)).replaceAll("[^ -~]",""));

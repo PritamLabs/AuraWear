@@ -48,11 +48,11 @@ jobs:
           set -eu
           if AURA_KEYSTORE=out/test.p12 AURA_STORE_PASS=android bash build.sh update > out/rejection.log 2>&1; then exit 1; fi
           grep -F 'Signer mismatch' out/rejection.log
-          test ! -e out/AuraWear-0.1.26.apk
+          test ! -e out/AuraWear-0.1.27.apk
       - name: Check out the original source for an isolated upgrade test
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: a1d8f885e94368a28bb8adaba5c66f83a701bb22
+          ref: e51928e1535585173c44f703be301d44d6e4f6f1
           path: baseline
           persist-credentials: false
       - name: Build both versions with the same disposable identity
@@ -98,7 +98,7 @@ jobs:
           adb shell am force-stop in.aurawear.lab
           adb install -r out/emulator-only.apk
           test "$before" = "$(adb shell pm list packages -U in.aurawear.lab)"
-          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=31 '
+          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=32 '
           adb shell am start -W -n in.aurawear.lab/.Main
           sleep 3
           mkdir -p out/screens
@@ -121,6 +121,21 @@ jobs:
           adb shell uiautomator dump /sdcard/view.xml
           adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
           grep -q "Find BLE devices" "$RUNNER_TEMP/view.xml"
+          adb shell input keyevent 4
+          sleep 1
+      - name: Open the studio and verify the design tools
+        run: |
+          set -eu
+          for item in Settings "Watch face studio"; do
+            adb shell uiautomator dump /sdcard/view.xml
+            adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
+            python3 tests/tap.py "$RUNNER_TEMP/view.xml" "$item"
+            sleep 1
+          done
+          adb shell uiautomator dump /sdcard/view.xml
+          adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
+          grep -q 'Phone preview' "$RUNNER_TEMP/view.xml"
+          adb exec-out screencap -p > out/screens/Studio.png
           adb shell input keyevent 4
           sleep 1
       - name: Open trends without inserting sample measurements
@@ -147,7 +162,16 @@ jobs:
           sleep 1
           adb shell uiautomator dump /sdcard/view.xml
           adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
-          python3 tests/tap.py "$RUNNER_TEMP/view.xml" 'Compare readings'
+          python3 tests/tap.py "$RUNNER_TEMP/view.xml" 'Sync details'
+          sleep 1
+          adb shell uiautomator dump /sdcard/view.xml
+          adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
+          grep -q 'Latest watch replies' "$RUNNER_TEMP/view.xml"
+          adb shell input keyevent 4
+          sleep 1
+          adb shell uiautomator dump /sdcard/view.xml
+          adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
+          python3 tests/tap.py "$RUNNER_TEMP/view.xml" 'Compare readings' 
           sleep 2
           adb shell uiautomator dump /sdcard/view.xml
           adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"

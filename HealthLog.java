@@ -90,6 +90,20 @@ final class HealthLog extends SQLiteOpenHelper {
   });
  }
 
+ void csv(String watch,ContentResolver resolver,android.net.Uri uri,Consumer<String> done){
+  new Thread(()->{
+   int rows=0;
+   try(Cursor c=getReadableDatabase().rawQuery("SELECT synced,metric,result FROM readings WHERE watch=? ORDER BY id",new String[]{watch});
+       java.io.BufferedWriter out=new java.io.BufferedWriter(new java.io.OutputStreamWriter(resolver.openOutputStream(uri,"wt"),java.nio.charset.StandardCharsets.UTF_8))){
+    out.write(SnapshotCsv.HEADER);
+    while(c.moveToNext()){
+     String line=SnapshotCsv.line(c.getLong(0),c.getInt(1),c.getString(2));
+     if(line!=null){out.write(line);rows++;}
+    }
+   }catch(Exception e){done.accept("Export incomplete. Discard the file and try again.");return;}
+   done.accept(rows+" saved records exported");
+  },"Aura-export").start();
+ }
  void trends(String watch,int metric,int period,Consumer<Trends> ready){
   io.execute(()->{
    Trends t=new Trends(metric,period,java.time.LocalDate.now());

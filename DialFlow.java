@@ -11,6 +11,7 @@ final class DialFlow {
  boolean extended;
  int installed=-1,slots,replacement;
  byte[] inventory;
+ boolean checking33,stillListed;
  boolean confirmedChoice,freeOnly,removeSent,removed;
  int target;
  // The Optimus allocates positive IDs independently of list order.
@@ -30,7 +31,7 @@ final class DialFlow {
  }
  int verifyCode=-1,finishCode=-1;
  String receipt(){
-  return (removeSent?(removed?"Removal confirmed • ":"Removal uncertain • check faces before retrying • "):"")+"Target ID "+target+" · Transfer "+confirmed+" / "+file.length+" B · packet "+chunk+" B · batch "+inWindow+"/"+window+" · VERIFY "+(verifyCode<0?"—":verifyCode)+" · FINISH "+(finishCode<0?"—":finishCode);
+  return (checking33?"REMOVE 33 • ":"")+(removeSent?(stillListed?"Face still listed • ":removed?"Removal confirmed • ":"Removal uncertain • check faces before retrying • "):"")+"Target ID "+target+" · Transfer "+confirmed+" / "+file.length+" B · packet "+chunk+" B · batch "+inWindow+"/"+window+" · VERIFY "+(verifyCode<0?"—":verifyCode)+" · FINISH "+(finishCode<0?"—":finishCode);
  }
  String compare(DialFlow before){
   if(!inspecting()||stage!=Stage.DONE||before.inventory==null)throw new IllegalStateException();
@@ -130,6 +131,16 @@ final class DialFlow {
   // Only the declared five-byte records describe faces. Transport tails may differ between reads.
   byte[] fresh=Arrays.copyOf(packet,3+count*5);
   if(removeSent){
+   if(checking33&&count==installed){
+    ByteBuffer result=ByteBuffer.wrap(fresh).order(ByteOrder.LITTLE_ENDIAN);
+    for(int i=0;i<installed;i++){
+     boolean match=false;
+     for(int j=0;j<count;j++)if(result.getInt(3+j*5)==id(i)&&(fresh[7+j*5]&255)==flags(i))match=true;
+     if(!match){fail("List changed • check watch faces before sending");return;}
+    }
+    stillListed=true;
+    fail("ID "+target+" is still on the watch • "+count+"/"+slots+" faces. No upload. Do not delete another face.");return;
+   }
    if(removed||count!=installed-1){fail("Removal not confirmed • check faces");return;}
    ByteBuffer list=ByteBuffer.wrap(fresh).order(ByteOrder.LITTLE_ENDIAN);
    for(int i=0;i<installed;i++){
@@ -139,7 +150,9 @@ final class DialFlow {
      if(list.getInt(3+j*5)==id(i)&&(fresh[7+j*5]&255)==flags(i))found=true;
     if(!found){fail("Unexpected list after removal • check faces");return;}
    }
-   removed=true;stage=Stage.OPEN;return;
+   removed=true;
+   if(checking33){fail("ID "+target+" is no longer listed • "+count+"/"+slots+" faces. Upload stopped. Check faces before adding without replacement.");return;}
+   stage=Stage.OPEN;return;
   }
   if(confirmedChoice){
    if(!Arrays.equals(fresh,inventory)||(replacement==0&&(target==0||target!=unusedId()))){fail("Face list changed • select again");return;}
@@ -276,7 +289,8 @@ final class DialFlow {
     list(b,status);
     break;
    case REMOVE:
-    if(status!=1)fail("watch code "+status+" • stopped before upload");
+    if(status==33){checking33=true;stage=Stage.LIST;}
+    else if(status!=1)fail("watch code "+status+" • stopped before upload");
     else stage=Stage.LIST;
     break;
    case OPEN:case FINISH:

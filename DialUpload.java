@@ -50,7 +50,7 @@ final class DialUpload {
  String check(){return check(false);}
  String check(boolean readOnly){
   if(active())return "A dial transfer is running";
-  if(reconnectRequired)return "Wait for the normal watch screen, then reconnect before sending again";
+  if(!readOnly&&reconnectRequired)return "Wait for the normal watch screen, then reconnect before sending again";
   if(!link.compatible())return "Connect and pair an Optimus 2 Pro first";
   if(!readOnly&&!link.tg.fileSubscribed)return "File notifications unavailable • reconnect before sending";
   if(!link.tg.available()||link.tg.locating||link.probe!=null)return "Finish the current watch task first";
@@ -126,6 +126,7 @@ final class DialUpload {
     return;
    }
    if(flow.error==null){checkInstall();return;}
+   if(flow.checking33){stop(flow.error);return;}
    if(flow.error.startsWith("LIST •")&&!flow.removeSent){stop(flow.error+"\nNo changes made");return;}
    stop(flow.error+flow.detail()+" • MTU "+mtu+(flow.stage==DialFlow.Stage.FAILED&&flow.error.startsWith("OPEN • watch code")?" • request declined, no file data sent":" • reconnect before retrying"));return;
   }
@@ -145,6 +146,12 @@ final class DialUpload {
    link.h.postDelayed(settle,900);
    return;
   }
+  if(flow.stage==DialFlow.Stage.REMOVE){
+   android.media.AudioManager audio=link.getSystemService(android.media.AudioManager.class);
+   if(audio!=null&&audio.getMode()!=android.media.AudioManager.MODE_NORMAL){
+    stop("Call or communication audio active • no removal sent. Wait for the call to end.");return;
+   }
+  }
   tx=flow.fileChannel()?0x27f6:0x27f1;
   byte[] packet=flow.next();
   if(flow.stage==DialFlow.Stage.OPEN&&flow.target>0){
@@ -158,7 +165,7 @@ final class DialUpload {
   status=inspecting?"Reading watch faces…":flow.stage+"  ·  "+(100*flow.confirmed/prepared.length)+"% confirmed";
   if(flow.waiting())status="Reading active face…";
   if(flow.stage==DialFlow.Stage.REMOVE)status="Removing ID "+flow.replacement+"…";
-  if(flow.stage==DialFlow.Stage.LIST&&flow.removeSent)status="Checking the freed slot…";
+  if(flow.stage==DialFlow.Stage.LIST&&flow.removeSent)status=flow.checking33?"REMOVE 33 • checking watch faces…":"Checking the freed slot…";
   if(flow.stage==DialFlow.Stage.FINISH)status="File verified • waiting for install reply";
   if(flow.stage==DialFlow.Stage.FILE)status="FILE • waiting for watch acknowledgement";
   arm(flow.lastData()?45000:flow.stage==DialFlow.Stage.FILE?30000:flow.stage==DialFlow.Stage.FINISH?60000:flow.stage==DialFlow.Stage.VERIFY?30000:15000);

@@ -51,6 +51,23 @@ public final class DialTest {
   }
   System.out.println("Padded 5/5 and 4/5 lists, ID 2, changed and truncated records passed");
  }
+ static void removal33(){
+  for(int state=0;state<5;state++){
+   byte[] list=DialFlow.frame(40,14,2).put((byte)4).putInt(1).put((byte)1).putInt(2).put((byte)1).putInt(5).put((byte)2).putInt(3).put((byte)13).array();
+   DialFlow f=full(list,true);assert f.choose(3);f.next();f.written();assert f.reply(false,list);
+   assert f.next()[2]==2;ok(f,3,228,33);
+   assert f.checking33&&Arrays.equals(f.next(),new byte[]{14,2})&&f.next()==null;
+   byte[] reply=list.clone();
+   if(state==1||state==2)reply[2]=3;
+   if(state==2)reply[3]=3;
+   if(state==3)reply=Arrays.copyOf(reply,20);
+   if(state==4)reply[8]=1;
+   f.written();assert f.reply(false,reply);
+   assert f.stillListed==(state==0)&&f.removed==(state==1);
+   assert f.ended()&&f.offset==0&&f.next()==null&&f.receipt().contains("REMOVE 33");
+  }
+  System.out.println("REMOVE 33 read-only, unchanged, absent, malformed and unexpected lists passed");
+ }
  static void photoUpdate(){
   for(int count:new int[]{4,5}){
    byte[] list=DialFlow.frame(40,14,2).put((byte)count).putInt(5).put((byte)2)
@@ -175,7 +192,7 @@ public final class DialTest {
   return f;
  }
  public static void main(String[] args)throws Exception{
-  inspect();slots();paddedList();photoUpdate();
+  removal33();inspect();slots();paddedList();photoUpdate();
   assert DialFlow.payload(219730,241,10)==239;
   assert DialFlow.payload(254008,241,10)==231;
   try{new A9504(new byte[]{1,2});throw new AssertionError();}catch(java.io.IOException expected){}

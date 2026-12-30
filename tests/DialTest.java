@@ -78,6 +78,20 @@ public final class DialTest {
     assert f.removeSent&&f.removed;
    }
    for(int flag:new int[]{12,15}){byte[] bad=list.clone();bad[22]=(byte)flag;assert full(bad,true).ended();}
+   byte[] active=list.clone();active[7]=0;active[22]=15;
+   DialFlow watch=full(active,true);
+   assert watch.waiting()&&!watch.add()&&!watch.choose(3)&&watch.next()==null;
+   for(int n=0;n<2;n++){
+    assert watch.refreshPhoto()&&Arrays.equals(watch.next(),new byte[]{14,2});
+    watch.written();assert watch.reply(false,n==0?active:list);
+   }
+   assert !watch.waiting()&&watch.next()==null&&!watch.removeSent&&watch.choose(3);
+   watch=full(active,true);
+   for(int n=0;n<20;n++){
+    assert watch.refreshPhoto()&&Arrays.equals(watch.next(),new byte[]{14,2});
+    watch.written();assert watch.reply(false,active);
+   }
+   assert !watch.refreshPhoto()&&!watch.removeSent&&!watch.choose(3);
    list[12]=13;assert full(list,true).ended();
   }
   System.out.println("4/5 and 5/5 Photo ID 3, confirmed removal, no fallback after rejection passed");
@@ -106,7 +120,7 @@ public final class DialTest {
   f=full(list,true);assert f.choose(4);f.next();f.written();
   list[27]=15;list[7]=4;
   assert f.reply(false,list)&&f.ended()&&f.next()==null&&f.offset==0;
-  assert full(list,true).ended();
+  assert full(list,true).waiting();
   for(int flags:new int[]{1,5,9}){
    list=inventory();list[27]=(byte)flags;
    for(int error:new int[]{0,1,2}){

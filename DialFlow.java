@@ -65,9 +65,15 @@ final class DialFlow {
   }
   return found;
  }
+ int awaitingPhoto,checks;
+ boolean waiting(){return awaitingPhoto>0;}
+ boolean refreshPhoto(){
+  if(!waiting()||stage!=Stage.CHOOSE||confirmedChoice||removeSent||checks>=20)return false;
+  checks++;stage=Stage.LIST;return true;
+ }
  boolean hasPhoto(){return photoIndex()!=-1;}
  boolean add(){
-  if(inspecting()||stage!=Stage.CHOOSE||hasPhoto()||!room())return false;
+  if(waiting()||inspecting()||stage!=Stage.CHOOSE||hasPhoto()||!room())return false;
   target=unusedId();if(target==0)return false;
   confirmedChoice=true;stage=Stage.LIST;return true;
  }
@@ -114,7 +120,7 @@ final class DialFlow {
   return out.append("\n\n").append(summary()).toString();
  }
  boolean choose(int index){
-  if(freeOnly||inspecting()||stage!=Stage.CHOOSE||!eligible(index))return false;
+  if(waiting()||freeOnly||inspecting()||stage!=Stage.CHOOSE||!eligible(index))return false;
   confirmedChoice=true;target=replacement=id(index);
   stage=Stage.LIST; // Read again after the user confirms.
   return true;
@@ -144,11 +150,23 @@ final class DialFlow {
    }
    stage=Stage.OPEN;return;
   }
+  if(waiting()&&count!=installed){fail("Face count changed • reopen Studio");return;}
   installed=count;inventory=fresh;
   if(inspecting()){stage=Stage.DONE;return;}
   if(slots==0||count>slots){fail(report());return;}
+  if(waiting()&&(photoIndex()<0||id(photoIndex())!=awaitingPhoto)){fail("Photo changed • reopen Studio");return;}
   if(hasPhoto()){
-   if(!freeOnly&&eligible(photoIndex()))stage=Stage.CHOOSE;
+   int photo=photoIndex();
+   if(!freeOnly&&extended&&photo>=0&&(flags(photo)==15||flags(photo)==14)&&id(photo)>0&&id(photo)<=slots){
+    boolean[] seen=new boolean[slots+1];
+    for(int j=0;j<installed;j++){
+     int n=id(j);
+     if(n<1||n>slots||seen[n]||(j!=photo&&(flags(j)&2)!=0)){fail("Ambiguous watch list");return;}
+     seen[n]=true;
+    }
+    awaitingPhoto=id(photo);stage=Stage.CHOOSE;return;
+   }
+   if(!freeOnly&&eligible(photo)){awaitingPhoto=0;stage=Stage.CHOOSE;}
    else fail(report());
    return;
   }

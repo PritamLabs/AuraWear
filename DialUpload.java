@@ -97,6 +97,20 @@ final class DialUpload {
  }
  void pump(){
   if(flow==null)return;
+  if(choosing(flow)&&flow.waiting()){
+   link.h.removeCallbacks(timeout);
+   if(settle!=null)return;
+   DialFlow expected=flow;
+   status="Photo ID "+flow.awaitingPhoto+" is still active • check "+flow.checks+"/20";
+   if(flow.checks>=20){stop("Photo still active after 20 checks. Use Save for Fastrack in the preview. No changes made.");return;}
+   settle=()->{
+    if(flow!=expected)return;
+    settle=null;
+    if(!link.compatible()||!expected.refreshPhoto()){stop("Face check stopped • no changes");return;}
+    pump();
+   };
+   link.h.postDelayed(settle,3000);return;
+  }
   if(choosing(flow)){
    status="Watch faces · "+flow.installed+" / "+flow.slots+"\n"+flow.summary();
    arm(90000);return;
@@ -142,6 +156,7 @@ final class DialUpload {
     link.syncPrefs.edit().putString("dialLastTarget",flow.slotLabel(i)).apply();
   }
   status=inspecting?"Reading watch faces…":flow.stage+"  ·  "+(100*flow.confirmed/prepared.length)+"% confirmed";
+  if(flow.waiting())status="Reading active face…";
   if(flow.stage==DialFlow.Stage.REMOVE)status="Removing ID "+flow.replacement+"…";
   if(flow.stage==DialFlow.Stage.LIST&&flow.removeSent)status="Checking the freed slot…";
   if(flow.stage==DialFlow.Stage.FINISH)status="File verified • waiting for install reply";

@@ -44,7 +44,7 @@ final class Dashboard {
   TextView avatar=action(bar,"",()->profile());avatar.setLayoutParams(new LinearLayout.LayoutParams(dp(46),dp(46)));
   avatar.setBackground(a.panel(0xff624690,0xff271e40,0x67e0cdff,28));
   avatar.setContentDescription("Edit profile");avatar.setTag("avatar");rename();
-  LinearLayout hero=column(home);hero.setBackground(new Glow(0xffbb96ff,28,true));inset(hero,18,16);
+  LinearLayout hero=column(home);hero.setBackground(a.shape(0xff35284a,28));inset(hero,18,16);
   LinearLayout top=a.horizontal(hero);top.setGravity(Gravity.CENTER_VERTICAL);
   caption=label(top,"",13,a.accent);weight(caption);caption.setLetterSpacing(.12f);
   action(top,"Edit goal",a::chooseGoal);
@@ -69,10 +69,6 @@ final class Dashboard {
   LinearLayout heading=a.horizontal(home);heading.setGravity(Gravity.CENTER_VERTICAL);
   weight(label(heading,"Your dashboard",21,a.paper));action(heading,"Edit",this::edit);
   grid=column(home);tiles();
-  LinearLayout banner=column(home);inset(banner,16,16);banner.setBackground(new Glow(0xff6f9fff,22,true));
-  label(banner,"Watch face studio",21,a.paper);
-  label(banner,"Create a dial with your photo and a native clock.",14,a.gray);
-  action(banner,"Customise  ›",a.studio::open);
   device=sheet;
   LinearLayout strip=column(device);
   device.removeView(strip);device.addView(strip,2);
@@ -87,12 +83,12 @@ final class Dashboard {
    TextView v=action(shortcuts,keys[i],()->{
     if(k==0)device(!isDevice);
     if(k==1)syncPicker();
-    if(k==2)new FaceStore(a).open();
+    if(k==2)a.studio.open();
    });
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);
    if(i==1)lp.setMargins(dp(8),0,dp(8),0);v.setLayoutParams(lp);
    v.setTextColor(i==1?0xff241238:a.paper);
-   v.setBackground(i==1?a.panel(0xffe4d5ff,a.accent,0x70ffffff,24):a.panel(0xff30293e,0xff211c2f,0x39dfcaff,24));
+   v.setBackground(a.shape(i==1?a.accent:0xff332d42,24));
   }
   TextView note=syncNotes[isDevice?1:0]=label(parent,"",13,a.gray);
   note.setGravity(Gravity.CENTER);note.setVisibility(View.GONE);
@@ -142,7 +138,7 @@ final class Dashboard {
   for(int k:new int[]{0,5,1,2,3,4}){
    if(!prefs.getBoolean("tile"+k,true))continue;
    if(count++%2==0)row=a.horizontal(grid);
-   LinearLayout cell=column(row);inset(cell,14,15);cell.setBackground(new Glow(tones[k],23,false));
+   LinearLayout cell=column(row);inset(cell,14,15);cell.setBackground(a.shape(a.dusk,21));
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(count%2==0?dp(5):0,0,count%2==1?dp(5):0,dp(11));cell.setLayoutParams(lp);
    LinearLayout top=a.horizontal(cell);
    weight(label(top,names[k],14,tones[k]));
@@ -204,28 +200,5 @@ final class Dashboard {
    if(slide==1){c.drawArc(29,29,71,71,0,270,false,p);c.drawArc(50,8,92,50,90,90,false,p);}
    else{c.save();c.rotate(-24,50,50);for(int i=0;i<2;i++){float x=40+21*i,y=34+12*i;c.drawRoundRect(x-6,y-7,x+6,y+10,6,6,p);c.drawLine(x-3,y+17,x+3,y+17,p);}c.restore();}
   }
- }
- class Glow extends Drawable{
-  final int color,r;final boolean wide;
-  Glow(int c,int radius,boolean w){color=c;r=dp(radius);wide=w;}
-  public void draw(Canvas c){
-   RectF b=new RectF(getBounds());b.inset(1,1);if(b.width()<1||b.height()<1)return;
-   Paint p=new Paint(3);int hue=color&0xffffff;
-   p.setShader(new LinearGradient(0,0,0,b.bottom,new int[]{wide?0xff3e3058:0xff24202f,wide?0xff2d2541:0xff1e1b28,wide?0xff241d36:0xff191821},new float[]{0,.65f,1},Shader.TileMode.CLAMP));
-   c.drawRoundRect(b,r,r,p);p.setShader(null);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));p.setColor(hue|0x31000000);c.drawRoundRect(b,r,r,p);
-   Path clip=new Path();clip.addRoundRect(b,r,r,Path.Direction.CW);c.save();c.clipPath(clip);
-   if(wide){
-    c.rotate(-30,b.right,b.bottom);
-    for(int i=0;i<12;i++){
-     p.setColor(hue|((68-i*5)<<24));
-     c.drawOval(b.right-dp(143+i*5),b.bottom-dp(68+i*6),b.right+dp(93+i*6),b.bottom+dp(77),p);
-    }
-   }else{
-    p.setStyle(Paint.Style.FILL);
-    p.setShader(new RadialGradient(b.right,b.bottom,b.width()*.76f,hue|0x23000000,hue,Shader.TileMode.CLAMP));c.drawRect(b,p);
-   }
-   c.restore();
-  }
-  public void setAlpha(int alpha){}public void setColorFilter(ColorFilter f){}public int getOpacity(){return PixelFormat.TRANSLUCENT;}
  }
 }

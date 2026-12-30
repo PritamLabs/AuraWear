@@ -390,10 +390,36 @@ final class DialStudio {
    .setPositiveButton("Choose location",(d,i)->launch(create("text/csv","Aura-Health.csv"),CSV)).setNegativeButton("Cancel",null).show();
  }
  void note(String msg){a.ui.post(()->{if(!a.isDestroyed())Toast.makeText(a,msg,Toast.LENGTH_LONG).show();});}
+ static final int VIDEO=706;
+ int selected=-1;
+ boolean rendering;
+ void video(int id){
+  if(rendering){note("Video export in progress");return;}
+  selected=id;
+  launch(create("video/mp4","Aura-"+Signature.names[id]+".mp4"),VIDEO);
+ }
+ void renderVideo(Uri dest){
+  if(rendering||selected<0)return;
+  int id=selected;selected=-1;rendering=true;
+  AlertDialog wait=new AlertDialog.Builder(a).setTitle("Saving animation").setMessage("Preparing video…").setCancelable(false).show();
+  new Thread(()->{
+   java.io.File file=null;
+   try{
+    file=java.io.File.createTempFile("aura",".mp4",a.getCacheDir());
+    LoopVideo.encode(id,file,n->a.ui.post(()->{if(wait.isShowing())wait.setMessage("Rendering background  ·  "+n+"%");}));
+    try(java.io.OutputStream out=a.getContentResolver().openOutputStream(dest,"wt")){
+     if(out==null)throw new java.io.IOException();java.nio.file.Files.copy(file.toPath(),out);
+    }
+    note("Animated background saved");
+   }catch(Exception ex){note("Video export failed. Check storage or try another folder.");}
+   finally{if(file!=null)file.delete();a.ui.post(()->{rendering=false;if(!a.isDestroyed())wait.dismiss();});}
+  },"Aura-video").start();
+ }
  void result(int code,int result,Intent data){
   if(result!=Activity.RESULT_OK||data==null||data.getData()==null){output=null;return;}
   Uri uri=data.getData();if(!"content".equals(uri.getScheme())){note("Select a document provider");return;}
   ContentResolver r=a.getContentResolver();
+  if(code==VIDEO){renderVideo(uri);return;}
   if(code==ART){
    new Thread(()->{
     try(java.io.InputStream in=r.openInputStream(uri)){

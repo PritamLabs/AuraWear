@@ -53,7 +53,7 @@ jobs:
           set -eu
           if AURA_KEYSTORE=out/test.p12 AURA_STORE_PASS=android bash build.sh update > out/rejection.log 2>&1; then exit 1; fi
           grep -F 'Signer mismatch' out/rejection.log
-          test ! -e out/AuraWear-0.1.52.apk
+          test ! -e out/AuraWear-0.1.53.apk
       - name: Check out the original source for an isolated upgrade test
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -103,7 +103,7 @@ jobs:
           adb shell am force-stop in.aurawear.lab
           adb install -r out/emulator-only.apk
           test "$before" = "$(adb shell pm list packages -U in.aurawear.lab)"
-          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=57 '
+          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=58 '
           adb shell am start -W -n in.aurawear.lab/.Main
           sleep 3
           mkdir -p out/screens
@@ -193,10 +193,10 @@ jobs:
           adb shell cat /sdcard/analog.xml | grep -q 'Save PNG'
           adb shell input keyevent 4
           sleep 1
-      - name: Open offline face store and generate a new page
+      - name: Open Digital gallery and animated detail
         run: |
           set -eu
-          for item in "Face store" "New set"; do
+          for item in "Face store" "Digital"; do
             adb shell uiautomator dump /sdcard/view.xml
             adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
             python3 tests/tap.py "$RUNNER_TEMP/view.xml" "$item"
@@ -206,6 +206,13 @@ jobs:
           adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
           grep -q "Afterglow" "$RUNNER_TEMP/view.xml"
           adb exec-out screencap -p > out/screens/Store.png
+          python3 tests/tap.py "$RUNNER_TEMP/view.xml" "Andromeda"
+          sleep 1
+          adb shell uiautomator dump /sdcard/preview.xml
+          adb shell cat /sdcard/preview.xml | grep -q "Export motion background"
+          adb exec-out screencap -p > out/screens/Live.png
+          adb shell input keyevent 4
+          sleep 1
           adb shell input keyevent 4
           sleep 1
       - name: Verify clock confirmation is unavailable while disconnected
@@ -272,9 +279,43 @@ jobs:
           grep -q 'All readings' "$RUNNER_TEMP/view.xml"
 
       - name: Keep clean emulator screens for layout review
+        if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: android-14-screens
           path: out/screens/*.png
           retention-days: 1
           if-no-files-found: error
+
+      - name: Verify motion on all one hundred faces
+        if: always()
+        run: |
+          set -eu
+          mkdir -p out/proof
+          cp tests/MotionProof.java.fixture out/MotionProof.java
+          jar="$ANDROID_HOME/platforms/android-35/android.jar"
+          javac -source 11 -target 11 -d out/proof -cp "$jar" out/MotionProof.java Signature.java LoopVideo.java
+          "$ANDROID_HOME/build-tools/35.0.0/d8" --lib "$jar" --min-api 31 --output out/proof.zip out/proof/in/aurawear/lab/*.class
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="in.aurawear.motionproof"><uses-sdk android:minSdkVersion="31" android:targetSdkVersion="34"/><application android:debuggable="true"><activity android:name="in.aurawear.lab.MotionProof" android:exported="true"/></application></manifest>' > out/AndroidManifest.xml
+          "$bt/aapt2" link -I "$jar" --manifest out/AndroidManifest.xml -o out/motion.apk
+          (cd out && unzip -o proof.zip classes.dex && zip -q motion.apk classes.dex)
+          "$bt/apksigner" sign --ks out/test.p12 --ks-pass pass:android out/motion.apk
+          adb install out/motion.apk
+          adb shell am start -W -n in.aurawear.motionproof/in.aurawear.lab.MotionProof
+          for i in $(seq 1 60); do
+            if adb shell run-as in.aurawear.motionproof test -f files/motion/done; then break; fi
+            sleep 1
+          done
+          adb logcat -d -s MotionProof AndroidRuntime | tail -40
+          adb exec-out run-as in.aurawear.motionproof tar -C files -cf - motion | tar -C out -xf -
+          test -f out/motion/done
+          test "$(find out/motion -name '*.png' | wc -l)" -eq 100
+          test -s out/motion/demo.mp4
+      - name: Store motion review
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: motion-proof
+          path: out/motion/
+          retention-days: 1

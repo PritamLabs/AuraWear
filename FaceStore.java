@@ -141,8 +141,9 @@ final class FaceStore {
   LinearLayout body=new LinearLayout(a);body.setOrientation(1);int pad=a.dp(18);body.setPadding(pad,0,pad,0);
   body.addView(new Live(id,true),-1,a.dp(228));
   a.txt(body,(id<50?"Crown":"Digital")+"   /   "+String.format(Locale.ROOT,"%02d",id%50+1)+" of 50",16,a.accent);
-  a.txt(body,"Animated on your phone. On the watch, choose a still frame with live digital time.",14,a.gray);
-  a.button(body,"Apply still to watch",()->studio.applyFrame(id));
+  a.txt(body,id<50?"Analog hands run on this phone only. Test the moving background with digital time on your watch.":"Test a moving background with live digital time. Watch playback is unverified.",14,a.gray);
+  a.button(body,"Try motion on watch",()->studio.applyFrame(id,true));
+  a.button(body,"Apply still to watch",()->studio.applyFrame(id,false));
   a.button(body,"Export motion background · MP4",()->studio.video(id));
   ScrollView scroll=new ScrollView(a);scroll.addView(body);
   new AlertDialog.Builder(a).setTitle(Signature.names[id]).setView(scroll).setPositiveButton("Done",null)

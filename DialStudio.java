@@ -73,10 +73,19 @@ final class DialStudio {
   launch(create("image/png","Aura-Dial.png"),PNG);
  }
  // Isolate a gallery install from the user's unfinished Custom design.
- void applyFrame(int id){
+ int motionId=-1;
+ int[] motionPixels(Signature sig,int k){
+  photo.eraseColor(Color.BLACK);
+  sig.draw(new Canvas(photo),466,466,k/(float)A9504.FRAMES,null,true);
+  Bitmap out=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
+  paint(new Canvas(out),466,466);
+  return pixels(out);
+ }
+ void applyFrame(int id,boolean moving){
   if(editor!=null&&editor.isShowing())return;
   WatchLink link=WatchLink.current;
   if(link!=null&&link.dial.active()){progress(link);return;}
+  motionId=moving?id:-1;
   int oldLayout=layoutIndex,oldColor=color,oldFont=faceFont,oldTone=clockTone;
   boolean oldAnalog=analog,oldTicks=ticks;
   int oldZoom=zoom,oldShade=shade;
@@ -92,19 +101,20 @@ final class DialStudio {
   ScrollView scroll=new ScrollView(a);scroll.addView(body);
   view=new Dial();view.setContentDescription("Watch preview with live digital clock");
   body.addView(view,-1,a.dp(184));
-  a.txt(body,"Optimus 2 Pro uses a still background and its own live digital clock. Animation and analog hands stay on the phone.",14,a.gray);
+  a.txt(body,moving?"10 frames  ·  Live digital clock\nExperimental playback. The watch may show a still image or reject this face.":"Still background with live digital time. No animation or analog hands.",14,a.gray);
   LinearLayout options=group(body);
   TextView label=a.txt(options,"Choose frame",15,a.paper);
   SeekBar seek=new SeekBar(a);seek.setMax(143);seek.setContentDescription("Animation frame");
   options.addView(seek,-1,a.dp(46));
   java.util.function.IntConsumer draw=n->{
    frame.eraseColor(Color.BLACK);
-   design.draw(target,466,466,n/144f,null,true);
+   design.draw(target,466,466,moving?n/(float)A9504.FRAMES:n/144f,null,true);
    label.setText(String.format(Locale.ROOT,"Choose frame    ·    %.2f s",n/24f));
    view.invalidate();
   };
   seek.setProgress((int)(System.currentTimeMillis()%6000)*24/1000);
-  draw.accept(seek.getProgress());
+  draw.accept(moving?0:seek.getProgress());
+  if(moving){label.setVisibility(View.GONE);seek.setVisibility(View.GONE);}
   seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
    public void onProgressChanged(SeekBar bar,int progress,boolean user){draw.accept(progress);}
    public void onStartTrackingTouch(SeekBar bar){}
@@ -120,10 +130,18 @@ final class DialStudio {
    .setView(scroll).setNegativeButton("Back",null).create();
   sheet.setOnDismissListener(d->{
    if(editor!=sheet)return;
-   pending=0;view=null;photo=oldPhoto;layoutIndex=oldLayout;color=oldColor;faceFont=oldFont;
+   motionId=-1;pending=0;view=null;photo=oldPhoto;layoutIndex=oldLayout;color=oldColor;faceFont=oldFont;
    clockTone=oldTone;analog=oldAnalog;ticks=oldTicks;zoom=oldZoom;shade=oldShade;
   });
   sheet.show();
+  if(moving)a.ui.postDelayed(new Runnable(){
+   int k;
+   public void run(){
+    if(editor!=sheet||!sheet.isShowing()||a.isDestroyed())return;
+    if(a.motion()&&view!=null&&view.hasWindowFocus())draw.accept(++k%A9504.FRAMES);
+    a.ui.postDelayed(this,A9504.INTERVAL);
+   }
+  },A9504.INTERVAL);
  }
  void open(){
   if(editor!=null&&editor.isShowing())return;
@@ -280,6 +298,12 @@ final class DialStudio {
   Bitmap sample=base.copy(Bitmap.Config.ARGB_8888,true);
   byte[] image=source.styles[index];
   final int type=faceFont,tint=inks[clockTone];
+  final DialStudio worker=custom&&motionId>=0?new DialStudio(a):null;
+  if(worker!=null){
+   worker.motionId=motionId;worker.layoutIndex=index;worker.color=color;worker.shade=shade;
+   worker.ticks=ticks;worker.backgroundOnly=true;
+   worker.photo=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
+  }
   final boolean styled=custom&&(type!=0||tint!=Color.WHITE);
   if(custom)paint(new Canvas(sample),466,466);
   else new Canvas(sample).drawBitmap(BitmapFactory.decodeByteArray(image,0,image.length),null,square,brush);
@@ -289,11 +313,12 @@ final class DialStudio {
   ImageView preview=new ImageView(a);preview.setImageBitmap(sample);
   preview.setContentDescription("Approximate template preview");body.addView(preview,-1,a.dp(200));
   a.txt(body,layouts[index]+"  ·  "+(custom?fontNames[type]:"Original")+" clock",16,a.paper);
+  if(worker!=null)a.txt(body,"Motion test with digital time. Playback is unverified. Replacing a photo can permanently remove it even if installation fails.",15,a.accent);
   a.txt(body,styled?"Experimental font or colour. Appearance and installation on this watch are unverified. Choose Original and white for the tested clock.":"The watch controls time format and date. Position is approximate.",14,styled?a.accent:a.gray);
   a.button(a.disclosure(body,"Save for Fastrack"),"Save background PNG",()->saveForFastrack(base));
   String why=link==null?"Connect your Optimus 2 Pro first":link.dial.check();
   if(why!=null)a.txt(body,why,15,a.paper);
-  AlertDialog prompt=new AlertDialog.Builder(a).setTitle(custom?"My design":"Original template").setView(scroll)
+  AlertDialog prompt=new AlertDialog.Builder(a).setTitle(worker!=null?"Motion test":custom?"My design":"Original template").setView(scroll)
    .setPositiveButton("Check slot",null).setNegativeButton("Back",null).show();
   Button send=prompt.getButton(AlertDialog.BUTTON_POSITIVE);
   send.setEnabled(why==null);
@@ -303,6 +328,10 @@ final class DialStudio {
     try{
      byte[] data=custom?source.custom(index,pixels(base),pixels(Bitmap.createScaledBitmap(base,262,262,true))):source.faces[index].clone();
      if(styled)data=A9504.clock(data,tint,type==0?null:(d,w,h)->raster(type,d,w,h));
+     if(worker!=null){
+      Signature sig=new Signature(worker.motionId);
+      data=A9504.motion(data,k->worker.motionPixels(sig,k));
+     }
      final byte[] ready=data;
      A9504.check(ready);
      a.ui.post(()->{
@@ -538,7 +567,13 @@ final class DialStudio {
   if(!analog&&layoutIndex!=6){
    p.setColor(tone);p.setTextSize(20);String label=prefs.getString("label","A U R A");
    if(p.measureText(label)>200)p.setTextSize(4000/p.measureText(label));
-   c.drawText(label,0,layoutIndex%2==0?97:-68,p);
+   int y=layoutIndex%2==0?97:-68;
+   c.drawText(label,0,y,p);
+   if(motionId>=0&&motionId<50){
+    Path mark=new Path();mark.moveTo(-19,y-42);mark.lineTo(-9,y-34);mark.lineTo(0,y-47);
+    mark.lineTo(9,y-34);mark.lineTo(19,y-42);mark.lineTo(14,y-26);mark.lineTo(-14,y-26);mark.close();
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);c.drawPath(mark,p);p.setStyle(Paint.Style.FILL);
+   }
   }
   if(!backgroundOnly){
    LocalDateTime now=LocalDateTime.now();

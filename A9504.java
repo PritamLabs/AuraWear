@@ -49,6 +49,10 @@ final class A9504 {
    throw new IllegalArgumentException("Bad WF header");
   for(int i=0;i<2;i++){
    int p=b.getInt(52+i*20),end=b.getInt(72+i*20),w=i==0?466:262;
+   checkImage(data,b,p,end,w);
+  }
+ }
+ static void checkImage(byte[] data,ByteBuffer b,int p,int end,int w){
    if(b.getShort(p)!=0x4150||b.getShort(p+4)!=w||b.getShort(p+6)!=w)throw new IllegalArgumentException("Bad image");
    int stride=b.getShort(p+10),base=p+18+2*w,cursor=base;
    for(int y=0;y<w;y++){
@@ -64,7 +68,49 @@ final class A9504 {
     if(x!=w)throw new IllegalArgumentException("Bad width");
    }
    if(cursor!=end||end!=base+w*stride+b.getShort(p+16+2*w))throw new IllegalArgumentException("Bad image length");
+ }
+ static final int FRAMES=10, INTERVAL=200, STRIDE=198;
+ static final int FRAME_SIZE=18+466*(2+STRIDE);
+ static final int TABLE=16+4*FRAMES, TRAILER=8+TABLE+FRAMES*FRAME_SIZE;
+ // A9504 motion section. Frame pointers are relative to the length word.
+ static byte[] motion(byte[] still,java.util.function.IntFunction<int[]> render){
+  check(still);
+  int base=still.length,total=base+TRAILER;
+  if(total>1200000||total>(buffer(still).getShort(8)&65535)*1024||still[14]!=1)
+   throw new IllegalArgumentException("Motion budget");
+  byte[] data=Arrays.copyOf(still,total);
+  ByteBuffer b=buffer(data);
+  data[14]|=2;
+  b.putInt(48,total);
+  b.putInt(base,TRAILER);b.putInt(base+4,0x2468);
+  b.putInt(base+8,(FRAMES<<15)|1);
+  b.putInt(base+12,(FRAMES-1)*INTERVAL);
+  int image=b.getInt(52);
+  for(int k=0;k<FRAMES;k++){
+   int pos=base+8+TABLE+k*FRAME_SIZE;
+   b.putInt(base+24+4*k,pos-base);
+   System.arraycopy(still,image,data,pos,16);
+   b.putShort(pos+10,(short)STRIDE);
+   paint(b,pos,pos+FRAME_SIZE,render.apply(k));
   }
+  b.putInt(4,sum(data));checkMotion(data,base);
+  return data;
+ }
+ static void checkMotion(byte[] data,int base){
+  check(data);
+  ByteBuffer b=buffer(data);
+  if(data[14]!=3||data.length!=base+TRAILER||b.getInt(base+8)!=((FRAMES<<15)|1)
+   ||b.getInt(base+12)!=(FRAMES-1)*INTERVAL||b.getLong(base+16)!=0
+   ||b.getInt(base)!=TRAILER||b.getInt(base+4)!=0x2468)
+   throw new IllegalArgumentException("Motion header");
+  boolean different=false;
+  for(int i=0;i<FRAMES;i++){
+   int off=base+b.getInt(base+24+4*i);
+   if(off!=base+8+TABLE+i*FRAME_SIZE)throw new IllegalArgumentException("Frame pointer");
+   checkImage(data,b,off,off+FRAME_SIZE,466);
+   if(i>0&&!different)for(int j=0;j<FRAME_SIZE;j++)if(data[off+j]!=data[base+8+TABLE+j]){different=true;break;}
+  }
+  if(!different)throw new IllegalArgumentException("Static output");
  }
  byte[] custom(int index,int[] full,int[] thumbnail){
   byte[] out=faces[index].clone();

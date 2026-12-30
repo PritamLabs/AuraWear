@@ -1,0 +1,114 @@
+package in.aurawear.lab;
+
+import java.io.*;
+import java.nio.*;
+import java.security.*;
+import java.util.*;
+import java.util.zip.*;
+
+/** Import only the reviewed A9504 archive. No downloaded code or archive paths are used. */
+final class A9504 {
+ static final String HASH="cedbb74f1438a0e0b115e65bfc5f560917534016159b335b7f7dc0d12e9193f3";
+ final byte[][] faces=new byte[7][],styles=new byte[7][];
+ byte[] background;
+ static byte[] read(InputStream in,int limit)throws IOException{
+  ByteArrayOutputStream out=new ByteArrayOutputStream();
+  byte[] buf=new byte[8192];
+  for(int n;(n=in.read(buf))!=-1;){
+   if(n+out.size()>limit)throw new IOException("File too large");
+   out.write(buf,0,n);
+  }
+  return out.toByteArray();
+ }
+ A9504(byte[] archive)throws Exception{
+  StringBuilder hex=new StringBuilder();
+  for(byte v:MessageDigest.getInstance("SHA-256").digest(archive))hex.append(String.format(Locale.ROOT,"%02x",v&255));
+  if(!HASH.equals(hex.toString()))throw new IOException("Unknown pack");
+  try(ZipInputStream zip=new ZipInputStream(new ByteArrayInputStream(archive))){
+   for(ZipEntry e;(e=zip.getNextEntry())!=null;){
+    String name=e.getName();
+    if(name.equals("bg.png"))background=read(zip,200000);
+    for(int k=0;k<7;k++){
+     if(name.equals((k+1)+"_style.png"))styles[k]=read(zip,100000);
+     if(name.equals("cfg_res"+(k+1)+".watch"))faces[k]=read(zip,260000);
+    }
+   }
+  }
+  for(byte[] file:faces)check(file);
+ }
+ static ByteBuffer buffer(byte[] data){return ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);}
+ static int sum(byte[] data){
+  int total=0;
+  for(int i=8;i<data.length;i++)total+=data[i]&255;
+  return total;
+ }
+ static void check(byte[] data){
+  ByteBuffer b=buffer(data);
+  if(b.getInt(0)!=0x02e84657||b.getInt(4)!=sum(data)||b.getInt(48)!=data.length||
+     b.getShort(42)!=466||b.getShort(44)!=466||b.getShort(10)!=262||b.getShort(12)!=262)
+   throw new IllegalArgumentException("Bad WF header");
+  for(int i=0;i<2;i++){
+   int p=b.getInt(52+i*20),end=b.getInt(72+i*20),w=i==0?466:262;
+   if(b.getShort(p)!=0x4150||b.getShort(p+4)!=w||b.getShort(p+6)!=w)throw new IllegalArgumentException("Bad image");
+   int stride=b.getShort(p+10),base=p+18+2*w,cursor=base;
+   for(int y=0;y<w;y++){
+    if(cursor!=base+y*stride+b.getShort(p+16+2*y))throw new IllegalArgumentException("Bad row");
+    int x=0;
+    while(x<w){
+     int tag=data[cursor++]&255;
+     if(tag<128){x++;continue;}
+     int n=tag&63;
+     if(n==0)throw new IllegalArgumentException("Empty run");
+     x+=n;cursor+=tag<192?2:n*2;
+    }
+    if(x!=w)throw new IllegalArgumentException("Bad width");
+   }
+   if(cursor!=end||end!=base+w*stride+b.getShort(p+16+2*w))throw new IllegalArgumentException("Bad image length");
+  }
+ }
+ byte[] custom(int index,int[] full,int[] thumbnail){
+  byte[] out=faces[index].clone();
+  ByteBuffer b=buffer(out);
+  paint(b,b.getInt(52),b.getInt(72),full);
+  paint(b,b.getInt(72),b.getInt(92),thumbnail);
+  b.putInt(4,sum(out));check(out);return out;
+ }
+ static int rgb(int p){return ((p>>>8)&0xf800)|((p>>>5)&0x7e0)|((p>>>3)&31);}
+ // Preserve both bank sizes and every font pointer. Spread a fixed run budget
+ // across rows. Keep hard edges, then use spare runs for smoother gradients.
+ static void paint(ByteBuffer b,int p,int end,int[] pixels){
+  int w=b.getShort(p+4),base=p+18+w*2,stride=b.getShort(p+10);
+  int bytes=end-base,groups=bytes/3,extra=bytes%3;
+  if(pixels.length!=w*w||extra==1)throw new IllegalArgumentException();
+  b.position(base);
+  for(int y=0;y<=w;y++){
+   int delta=b.position()-base-y*stride;
+   if((short)delta!=delta)throw new IllegalArgumentException();
+   b.putShort(p+16+y*2,(short)delta);
+   if(y==w)break;
+   int count=(y+1)*groups/w-y*groups/w, row=y*w,start=0;
+   if(y==0&&extra==2){
+    b.put((byte)194).putShort((short)rgb(pixels[0])).putShort((short)rgb(pixels[1]));
+    count--;start=2;
+   }
+   boolean[] cut=new boolean[w+1];cut[w]=true;
+   long[] rank=new long[w-start-1];
+   for(int x=start+1;x<w;x++){
+    int l=pixels[row+x-1],r=pixels[row+x];
+    int diff=Math.abs((l&255)-(r&255))+Math.abs((l>>8&255)-(r>>8&255))+Math.abs((l>>16&255)-(r>>16&255));
+    int score=(x%16==0?10000:diff*4+Integer.numberOfTrailingZeros(x));
+    rank[x-start-1]=((long)score<<32)|x;
+   }
+   Arrays.sort(rank);
+   for(int j=1;j<count;j++)cut[(int)rank[rank.length-j]]=true;
+   for(int x=start;x<w;){
+    int left=x,r=0,g=0,blue=0;
+    do{int c=pixels[row+x++];r+=c>>16&255;g+=c>>8&255;blue+=c&255;}while(!cut[x]);
+    int n=x-left;
+    if(n>63)throw new IllegalArgumentException();
+    b.put((byte)(n==1?193:128+n)).putShort((short)rgb((r/n<<16)|(g/n<<8)|blue/n));
+   }
+  }
+  if(b.position()!=end)throw new IllegalArgumentException();
+ }
+}

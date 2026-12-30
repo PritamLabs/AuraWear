@@ -52,6 +52,7 @@ public final class MotionTransferTest {
    byte[] packet=f.next();assert packet.length<=mtu-3;
    for(int i=3;i<packet.length;i++){received[pos++]=packet[i];sum+=packet[i]&255;}
    f.written();
+   if(pos==file.length)assert f.inWindow==10&&f.lastData()&&f.next()==null&&f.confirmed<pos;
    if(f.waitReply)assert f.receive("27F7",DialFlow.frame(11,209,2).put((byte)0).putInt(sum).putInt(pos).array());
   }
   assert Arrays.equals(file,received)&&pos==file.length&&f.confirmed==pos;
@@ -80,6 +81,7 @@ public final class MotionTransferTest {
   invalid(file,48,Integer.MAX_VALUE);invalid(file,48,base-8);
   invalid(file,base,file.length-base-1);invalid(file,base+4,0);
   invalid(file,base+24,65);invalid(file,base+60,64);
+  invalid(file,92,-1);invalid(file,112,Integer.MAX_VALUE);invalid(file,14,1);
   invalid(file,base+64,0);invalid(file,base+8,1);
   byte[] list=Arrays.copyOf(DialTest.inventory(),23);
   list[2]=4;list[7]=15; // Active photo, with one remaining slot.

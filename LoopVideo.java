@@ -8,6 +8,11 @@ import java.util.function.IntConsumer;
 final class LoopVideo {
  static final int N=480,FPS=24,FRAMES=FPS*6;
  static void encode(int id,File file,IntConsumer progress)throws Exception{
+  encode(id,file,false,progress);
+ }
+ static void encode(int id,File file,boolean hands,IntConsumer progress)throws Exception{
+  java.util.Calendar clock=hands?java.util.Calendar.getInstance():null;
+  long start=System.currentTimeMillis();
   Signature art=new Signature(id);
   Bitmap tile=Bitmap.createBitmap(N,N,Bitmap.Config.ARGB_8888);
   Canvas c=new Canvas(tile);int[] pixels=new int[N*N];
@@ -28,7 +33,8 @@ final class LoopVideo {
     if(in>=0){
      timeout=0;
      if(frame<FRAMES){
-      c.drawColor(Color.BLACK);art.draw(c,N,N,frame/(float)FRAMES,null,true);
+      if(clock!=null)clock.setTimeInMillis(start+frame*1000L/FPS);
+      c.drawColor(Color.BLACK);art.draw(c,N,N,frame/(float)FRAMES,clock,true);
       tile.getPixels(pixels,0,N,0,0,N,N);
       Image image=codec.getInputImage(in);if(image==null)throw new IOException("Input format");
       Image.Plane[] planes=image.getPlanes();

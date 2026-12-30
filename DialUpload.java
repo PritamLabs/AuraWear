@@ -28,9 +28,16 @@ final class DialUpload {
  long started;
  boolean inspecting,secondRead;
  DialFlow completed;
- void saveReport(String result){
-  if(link.syncPrefs!=null)link.syncPrefs.edit().putString("dialReport",java.time.LocalDateTime.now().withNano(0).toString().replace('T',' ')+"\n"+result).apply();
+ int animation=-1;
+ void record(String result,int id){
+  if(link.syncPrefs==null)return;
+  String report=java.time.LocalDateTime.now().withNano(0).toString().replace('T',' ')+
+   (id>=0?" · "+Signature.names[id]:"")+"\n"+result;
+  android.content.SharedPreferences.Editor edit=link.syncPrefs.edit().putString("dialReport",report);
+  if(id>=0)edit.putString("dialMotionReport",report);
+  edit.apply();
  }
+ void saveReport(String result){record(result,animation);}
  void checkInstall(){
   completed=flow;
   link.h.removeCallbacks(timeout);
@@ -65,8 +72,14 @@ final class DialUpload {
   }catch(RuntimeException e){return "Check Bluetooth access and reconnect";}
   return null;
  }
- void inspect(){start(null);}
- void start(byte[] data){
+ void inspect(){start(null,-1);}
+ void start(byte[] data,int expectedAnimation){
+  if(active())return;
+  if(expectedAnimation< -1||expectedAnimation>=Signature.names.length||
+     (expectedAnimation>=0)!=(data!=null&&A9504.isMotion(data))){
+   status="Wrong face type • nothing sent";return;
+  }
+  animation=expectedAnimation;
   String why=check(data==null);
   if(why!=null){if(!active())status=why;return;}
   secondRead=false;inspecting=data==null;fileReady=false;link.busy=true;prepared=data;started=SystemClock.elapsedRealtime();
@@ -224,13 +237,16 @@ final class DialUpload {
    reconnectRequired=true;
   if(completed!=null){
    if(completed.motion&&reason.startsWith("Link lost"))reason="Link lost • motion installation unconfirmed. Check the watch before retrying.";
-   status=reason+"\n"+completed.receipt();
+   status=reason+"\n"+completed.receipt()+" · MTU "+mtu;
    saveReport(status);completed=null;
   }else if(!inspecting&&flow!=null&&(fileReady||flow.target>0||flow.motion)){
-   status=reason+"\n"+flow.receipt();
+   status=reason+"\n"+flow.receipt()+" · MTU "+mtu;
    saveReport(status);
-  }else status=reason+(inspecting||flow==null?"":" • "+flow.confirmed+" B confirmed");
-  inspecting=false;prepared=null;flow=null;link.busy=false;
+  }else{
+   status=reason+(inspecting||flow==null?"":" • "+flow.confirmed+" B confirmed");
+   if(!inspecting)saveReport(status);
+  }
+  inspecting=false;prepared=null;flow=null;animation=-1;link.busy=false;
  }
- void disconnected(){mtu=0;stop("Link lost • dial not confirmed");reconnectRequired=false;}
+ void disconnected(){stop("Link lost • dial not confirmed");mtu=0;reconnectRequired=false;}
 }

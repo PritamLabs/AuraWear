@@ -1,12 +1,22 @@
 # Aura Wear
 
-[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.59
+[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.60
 
 Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and send a fixed test alert. PritamLabs develops Aura Wear independently of the manufacturer.
 
 **[Archived 0.1.24 test APK](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk)** · [Checksums](docs/APK-SHA256SUMS) · [Verify the signature](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
 
 > This build uses a test certificate. Saved stress readings still need confirmation on a physical watch. Use it for testing and keep any important records separately.
+
+## 0.1.60 • Repeat animation installs and Home controls
+
+Open **Faces → Digital → Voyager → Install animation → Send animation**. The watch pack must contain a ten-frame video. Missing or invalid video data stops the transfer. Choose a free ID first to keep the existing face. If the watch is full, choose **Reuse ID**, switch to a built-in face on the watch and check the selected ID again. Only an inactive, writable animation can be updated. When the new design is listed but inactive, select it on the watch. Reinstall is a separate destructive choice that requires confirmation. An accepted transfer cannot prove playback. **Last install report** retains the animation result separately from later photos.
+
+Crown opens with live analog hands. The reviewed FT_A9504 pack has seven digital templates. Exporting an analog MP4 saves a phone preview. Sending the background with digital time requires a separate choice. Native analog installation still requires a compatible hands template.
+
+Home has one-tap sync, a compact watch status link, and a Faces shortcut. Use the sliders to choose the default reading or retry missing readings. In Device, use the title to go back. No firmware changes.
+
+Run `bash tests/local.sh` for the synthetic fixtures. To repeat the seven-layout check with your local pack, compile the same Java fixtures and run `RepeatInstallTest` with the original ZIP path as its argument. Phone previews and simulated transfers still require a wrist check.
 
 ## 0.1.59 • Watch signatures and selected animation updates
 

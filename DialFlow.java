@@ -47,12 +47,13 @@ final class DialFlow {
  }
  boolean writableMotion(int index){
   return motion&&!freeOnly&&validMotionList()&&index>=0&&index<installed
-   &&(flags(index)==5||flags(index)==7)&&(motionPin==0||id(index)==motionPin);
+   // Never overwrite the live animation. Make the watch unload it first.
+   &&flags(index)==5&&(motionPin==0||id(index)==motionPin);
  }
  boolean chooseMotion(int key,boolean direct){
   if(stage!=Stage.CHOOSE||waiting()||confirmedChoice||removeSent||key<=0)return false;
   int i=indexOf(key);
-  if(!writableMotion(i)||(!direct&&flags(i)!=5))return false;
+  if(!writableMotion(i))return false;
   inPlace=direct;target=replacement=key;confirmedChoice=true;stage=Stage.LIST;return true;
  }
  boolean refreshMotion(int pin){
@@ -83,6 +84,7 @@ final class DialFlow {
  int openCode=-1,verifyCode=-1,finishCode=-1;
  String receipt(){
   String mode=motion?"Motion · 10 frames · type "+requestType()+" · WF "+A9504.buffer(file).getInt(48)+" + "+A9504.TRAILER+" B\n":"";
+  if(motion)mode+="WF sum "+Integer.toHexString(A9504.buffer(file).getInt(4))+" · "+(replacement==0?"new slot":"existing slot")+"\n";
   if(motion&&replacement>0)mode+=(inPlace?"Same ID update • no removal":"Same ID reinstall")+"\n";
   return mode+(checking33?"REMOVE 33 • ":"")+(removeSent?(stillListed?"Face still listed • ":removed?"Removal confirmed • ":"Removal uncertain • check faces before retrying • "):"")+"Target ID "+target+" · Transfer "+confirmed+" / "+file.length+" B · packet "+chunk+" B · batch "+inWindow+"/"+window+" · OPEN "+(openCode<0?"—":openCode)+" · VERIFY "+(verifyCode<0?"—":verifyCode)+" · FINISH "+(finishCode<0?"—":finishCode);
  }
@@ -105,15 +107,12 @@ final class DialFlow {
    else if(before.replacement>0){
     int slot=indexOf(before.target);
     if(added!=0||slot<0||installed!=before.installed)state="Unexpected slot change • check watch before retrying";
-    else if((flags(slot)&12)!=4)state="ID "+before.target+" • motion type unconfirmed";
-    else state="Same ID "+before.target+" present • verify the new artwork and movement on the watch";
+    else state=motionResult(before.target,flags(slot),true);
    }
    else if(added==0)state="Motion ID "+before.target+" absent • install not confirmed. Do not retry.";
    else if(added!=1||id(newIndex)!=before.target)state="Unexpected ID • motion install not confirmed";
    else{
-    int f=flags(newIndex);
-    String tag="ID "+before.target+" listed · flags "+f;
-    state=tag+((f&12)==4&&(f&~15)==0?" • check playback on the watch":" • motion type unconfirmed");
+    state=motionResult(before.target,flags(newIndex),false);
    }
   }
   else if(before.replacement>0&&before.hasPhoto())state=added==0&&photoIndex()>=0&&id(photoIndex())==before.target?"Photo ID "+before.target+" listed again • verify artwork on watch":"Photo update uncertain • check watch";
@@ -123,6 +122,13 @@ final class DialFlow {
   else if(added==1&&installed==before.installed+1)state="New listing · "+slotLabel(newIndex)+"\nCheck the actual clock on the watch";
   else if(added!=0)state="List changed • result uncertain";
   return state+"\nFaces "+before.installed+" → "+installed+" / "+slots;
+ }
+ static String motionResult(int id,int flags,boolean same){
+  String tag=(same?"Same ID ":"ID ")+id+" listed · flags "+flags;
+  if((flags&12)!=4||(flags&~15)!=0)
+   return tag+" • motion type unconfirmed"+((flags&12)==12?" • watch lists a photo":"")+". No still retry.";
+  return tag+((flags&2)==0?" • inactive. Select this face on the watch":" • active")+
+   " • check playback and verify the artwork on your wrist.";
  }
  boolean inspecting(){return file==null;}
  DialFlow(){motion=false;file=null;md5=null;chunk=0;}
@@ -265,7 +271,7 @@ final class DialFlow {
     if(freeOnly||target!=replacement){fail("Selection mismatch • nothing removed");return;}
     if(motion){
      int index=indexOf(target);
-     if(!writableMotion(index)||(!inPlace&&flags(index)!=5)){fail("Animation no longer writable • stopped");return;}
+     if(!writableMotion(index)){fail("Animation no longer writable • stopped");return;}
      stage=inPlace?Stage.OPEN:Stage.REMOVE;return;
     }
     for(int i=0;i<installed;i++)if(id(i)==replacement&&eligible(i)){stage=Stage.REMOVE;return;}
@@ -336,14 +342,14 @@ final class DialFlow {
   return max;
  }
  boolean lastData(){return stage==Stage.DATA&&offset==file.length&&waitReply;}
- int offset,sum,inWindow,window=10,confirmed;
+ int offset,sum,inWindow,window=10,confirmed,tailPackets;
  boolean writing,waitReply;
  byte[] early;
  String error;
  DialFlow(byte[] file,int mtu){
   if(mtu<41||file.length==0||file.length>1200000)throw new IllegalArgumentException();
   motion=A9504.isMotion(file);
-  if(motion)A9504.check(file);
+  if(file.length>=2&&file[0]==87&&file[1]==70)A9504.check(file);
   this.file=file;chunk=Math.min(mtu,247)-6;
   try{md5=MessageDigest.getInstance("MD5").digest(file);}
   catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}
@@ -375,7 +381,17 @@ final class DialFlow {
      .put("cfg_res.watch".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).array();
    case WINDOW:return new byte[]{(byte)209,5,10};
    case DATA:
-    int n=Math.min(chunk,file.length-offset);
+    int remaining=file.length-offset,n=Math.min(chunk,remaining);
+    // With an awkward MTU a fixed payload may leave a partial last batch.
+    // Spread only that tail over two full windows. Never append padding.
+    if(motion&&tailPackets==0&&inWindow==0&&remaining<=2*chunk*window){
+     int packets=(remaining+chunk-1)/chunk;
+     if(packets%window!=0)tailPackets=((packets+window-1)/window)*window;
+    }
+    if(tailPackets>0){
+     n=(remaining+tailPackets-1)/tailPackets;
+     tailPackets--;
+    }
     byte[] packet=frame(n+3,209,2).put((byte)0).put(file,offset,n).array();
     for(int j=0;j<n;j++)sum+=file[offset++]&255;
     waitReply=++inWindow>=window||offset==file.length;
@@ -435,7 +451,7 @@ final class DialFlow {
     if(stage==Stage.OPEN)openCode=status;
     if(stage==Stage.FINISH)finishCode=status;
     if(stage==Stage.OPEN&&status!=1&&motion&&inPlace)
-     fail("watch code "+status+" • ID "+target+" declined an in-place update. No deletion. Switch to another face on the watch, then select ID "+target+" for reinstall.");
+     fail("watch code "+status+" • ID "+target+" declined an update. No deletion. Check available slots on your watch.");
     else if(stage==Stage.OPEN&&status!=1&&removed)fail("watch code "+status+" • ID "+target+" removed, upload declined • do not delete another face");
     else if(status!=1)fail("watch code "+status);else stage=stage==Stage.OPEN?Stage.FILE:Stage.DONE;
     break;

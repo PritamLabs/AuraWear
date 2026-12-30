@@ -12,7 +12,10 @@ final class Dashboard {
  final Main a;
  final SharedPreferences prefs;
  final LinearLayout home,grid,device;
- final TextView[] syncNotes=new TextView[2];
+ TextView syncTitle,syncNote;
+ ImageView syncIcon;
+ LinearLayout syncButton;
+ final String[] syncOptions={"Daily sync","Activity","Heart rate","SpO₂","Sleep","Stress"};
  final TextView status,name,main,caption,sub,dots;
  final TextView[] values=new TextView[6],dates=new TextView[6];
  final String[] names={"Steps","Heart rate","SpO₂","Sleep","Stress","Active time"};
@@ -40,11 +43,12 @@ final class Dashboard {
   LinearLayout head=column(bar);weight(head);
   name=label(head,"",22,a.paper);
   status=label(head,"",13,a.accent);
+  head.setContentDescription("Device");head.setMinimumHeight(dp(52));
   head.setOnClickListener(v->device(true));
   TextView avatar=action(bar,"",()->profile());avatar.setLayoutParams(new LinearLayout.LayoutParams(dp(46),dp(46)));
   avatar.setBackground(a.panel(0xff624690,0xff271e40,0x67e0cdff,28));
   avatar.setContentDescription("Edit profile");avatar.setTag("avatar");rename();
-  LinearLayout hero=column(home);hero.setBackground(a.shape(0xff35284a,28));inset(hero,18,16);
+  LinearLayout hero=column(home);hero.setBackground(a.panel(0xff403056,0xff231b36,0x295d4c82,28));inset(hero,18,10);
   LinearLayout top=a.horizontal(hero);top.setGravity(Gravity.CENTER_VERTICAL);
   caption=label(top,"",13,a.accent);weight(caption);caption.setLetterSpacing(.12f);
   action(top,"Edit goal",a::chooseGoal);
@@ -65,50 +69,97 @@ final class Dashboard {
     return true;
    }
   });
-  shortcuts(home,false);
+  controls(home);
   LinearLayout heading=a.horizontal(home);heading.setGravity(Gravity.CENTER_VERTICAL);
   weight(label(heading,"Your dashboard",21,a.paper));action(heading,"Edit",this::edit);
   grid=column(home);tiles();
   device=sheet;
-  LinearLayout strip=column(device);
-  device.removeView(strip);device.addView(strip,2);
-  shortcuts(strip,true);
+  LinearLayout title=(LinearLayout)device.getChildAt(1);
+  title.getChildAt(0).setContentDescription("Back to home");
+  headerTool(title,R.drawable.refresh,"Sync options",this::syncPicker);
+  headerTool(title,R.drawable.faces,"Faces",()->new FaceStore(a).open());
   device(false);
  }
- void shortcuts(LinearLayout parent,boolean isDevice){
-  LinearLayout shortcuts=a.horizontal(parent);inset(shortcuts,0,8);
-  String[] keys={isDevice?"Overview":"Device","Sync","Faces"};
-  for(int i=0;i<3;i++){
-   int k=i;
-   TextView v=action(shortcuts,keys[i],()->{
-    if(k==0)device(!isDevice);
-    if(k==1)syncPicker();
-    if(k==2)new FaceStore(a).open();
-   });
-   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);
-   if(i==1)lp.setMargins(dp(8),0,dp(8),0);v.setLayoutParams(lp);
-   v.setTextColor(i==1?0xff241238:a.paper);
-   v.setBackground(a.shape(i==1?a.accent:0xff332d42,24));
+ ImageView icon(LinearLayout parent,int image,int size,int pad){
+  ImageView v=new ImageView(a);v.setImageResource(image);v.setColorFilter(a.accent);
+  v.setPadding(dp(pad),dp(pad),dp(pad),dp(pad));parent.addView(v,dp(size),dp(size));
+  return v;
+ }
+ void headerTool(LinearLayout header,int image,String title,Runnable tap){
+  ImageView tool=icon(header,image,48,12);
+  header.removeView(tool);header.addView(tool,header.getChildCount()-1);
+  tool.setContentDescription(title);tool.setTooltipText(title);tool.setOnClickListener(v->tap.run());
+  tool.setBackground(a.shape(0x0fffffff,24));
+ }
+ void controls(LinearLayout parent){
+  LinearLayout panel=column(parent);panel.setBackground(a.panel(0xff201d2b,0xff15151c,0x24cfafff,22));
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+  lp.setMargins(0,dp(12),0,dp(4));panel.setLayoutParams(lp);inset(panel,12,4);
+  LinearLayout row=a.horizontal(panel);row.setGravity(Gravity.CENTER_VERTICAL);
+  syncButton=a.horizontal(row);weight(syncButton);syncButton.setGravity(Gravity.CENTER_VERTICAL);
+  syncButton.setMinimumHeight(dp(64));syncButton.setOnClickListener(v->runSync(syncChoice()));
+  syncIcon=icon(syncButton,R.drawable.refresh,40,8);syncIcon.setBackground(a.shape(0x1cc3a3ff,20));
+  LinearLayout desc=column(syncButton);weight(desc);desc.setPadding(dp(10),0,dp(3),0);
+  syncTitle=label(desc,"Sync now",16,a.paper);syncTitle.setTypeface(Typeface.DEFAULT_BOLD);
+  syncNote=label(desc,"",13,a.gray);syncNote.setMaxLines(2);syncNote.setEllipsize(android.text.TextUtils.TruncateAt.END);
+  ImageView tune=icon(row,R.drawable.settings,48,13);
+  tune.setContentDescription("Sync options");tune.setTooltipText("Sync options");tune.setOnClickListener(v->syncPicker());
+  View line=new View(a);line.setBackgroundColor(0x35ffffff);row.addView(line,dp(1),dp(32));
+  LinearLayout faces=column(row);faces.setGravity(Gravity.CENTER);faces.setMinimumWidth(dp(72));
+  faces.setContentDescription("Faces");faces.setOnClickListener(v->new FaceStore(a).open());inset(faces,3,5);
+  icon(faces,R.drawable.faces,28,2);label(faces,"Faces",13,a.paper);
+ }
+ int syncChoice(){
+  int k=prefs.getInt("syncChoice",0);return k>=0&&k<syncOptions.length?k:0;
+ }
+ void runSync(int choice){
+  TgSession s=a.session();
+  if(s==null||!s.owner.compatible()){device(true);a.studio.note("Connect your watch to sync");return;}
+  if(!s.available()||s.locating){
+   if(s.syncing)syncPicker();else a.studio.note("Finish the current watch task first");
+   return;
   }
-  TextView note=syncNotes[isDevice?1:0]=label(parent,"",13,a.gray);
-  note.setGravity(Gravity.CENTER);note.setVisibility(View.GONE);
+  s.editing();if(choice==0)s.sync();else s.one(choice-1);a.refreshHealth();
  }
  void syncPicker(){
-  String[] options={"Daily sync · activity, pulse, SpO₂ and stress","Activity","Heart rate","SpO₂","Sleep","Stress"};
-  int selected=prefs.getInt("syncChoice",0);
-  AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Choose what to sync")
-   .setSingleChoiceItems(options,selected,null).setNegativeButton("Cancel",null)
-   .setPositiveButton("Sync now",null).create();
-  dialog.show();
-  dialog.getButton(-1).setOnClickListener(v->{
-   int choice=dialog.getListView().getCheckedItemPosition();
-   if(choice<0||choice>=options.length)return;
-   prefs.edit().putInt("syncChoice",choice).apply();
-   TgSession s=a.session();
-   if(s==null||!s.owner.compatible()){dialog.dismiss();device(true);a.studio.note("Connect the watch first");return;}
-   if(!s.available()){a.studio.note("Wait for the current watch task to finish");return;}
-   dialog.dismiss();if(choice==0)s.sync();else s.one(choice-1);a.refreshHealth();
-  });
+  TgSession s=a.session();
+  boolean connected=s!=null&&s.owner.compatible();
+  int missing=connected&&!s.syncing?s.missing:0;
+  Dialog dialog=new Dialog(a,android.R.style.Theme_Material_Dialog_NoActionBar);
+  LinearLayout panel=new LinearLayout(a);panel.setOrientation(1);inset(panel,22,14);
+  panel.setBackground(a.panel(0xff252132,0xff131219,0x28dfccff,28));
+  LinearLayout title=a.horizontal(panel);title.setGravity(Gravity.CENTER_VERTICAL);
+  weight(label(title,"Sync options",23,a.paper));action(title,"Done",dialog::dismiss);
+  label(panel,connected?s.syncStatus:"Connect your watch to read saved data.",14,a.gray);
+  if(missing!=0){
+   label(panel,"Missing  ·  "+s.missingNames(),14,0xffffcb98);
+   a.button(panel,"Retry missing",()->{
+    if(s!=a.session()||!s.available()||s.locating||s.missing!=missing){a.studio.note("Sync changed. Open options again.");return;}
+    dialog.dismiss();s.editing();s.sync(false,missing);a.refreshHealth();
+   });
+  }
+  label(panel,"Choose what the Home shortcut reads",14,a.accent);
+  int[] pick={syncChoice()};TextView[] choices=new TextView[syncOptions.length];
+  Runnable refresh=()->{
+   for(int k=0;k<choices.length;k++){
+    TextView item=choices[k];boolean on=k==pick[0];item.setSelected(on);
+    item.setBackground(a.shape(on?0xff493761:0x0bffffff,15));item.setTextColor(on?a.paper:a.gray);
+    item.setText((on?"✓  ":"")+syncOptions[k]);
+   }
+  };
+  for(int i=0;i<syncOptions.length;i++){
+   int k=i;TextView item=choices[i]=action(panel,syncOptions[i],()->{
+    pick[0]=k;prefs.edit().putInt("syncChoice",k).apply();refresh.run();update();
+   });
+   item.setContentDescription(syncOptions[i]);item.setGravity(Gravity.CENTER_VERTICAL);inset(item,14,6);
+   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(4);item.setLayoutParams(p);
+  }
+  refresh.run();label(panel,"Daily sync includes activity, heart rate, SpO₂ and stress. Sleep is a separate reading.",13,a.gray);
+  Button start=a.button(panel,connected?"Sync now":"Open device",()->{dialog.dismiss();runSync(pick[0]);});
+  if(connected&&s.syncing){start.setText("Sync in progress");start.setEnabled(false);}
+  ScrollView scroll=new ScrollView(a);scroll.addView(panel);dialog.setContentView(scroll);
+  Window window=dialog.getWindow();window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));window.setGravity(Gravity.BOTTOM);
+  dialog.show();window.setLayout(-1,-2);
  }
  void rename(){
   String who=prefs.getString("nickname","").trim();
@@ -157,13 +208,20 @@ final class Dashboard {
  void flip(){slide=1-slide;update();}
  void update(){
   TgSession s=a.session();
-  for(TextView note:syncNotes){
-   boolean visible=s!=null&&s.owner.compatible()&&(s.syncing||s.readState!=0);
-   note.setVisibility(visible?View.VISIBLE:View.GONE);
-   if(visible)Main.changed(note,s.syncStatus);
-  }
-  String line=s!=null&&s.owner.compatible()?(s.syncing?"Syncing…":s.level>=0?s.level+"% battery":"Connected"):"Open device  ›";
-  Main.changed(status,"Optimus 2 Pro   ·   "+line);
+  boolean connected=s!=null&&s.owner.compatible(),busy=connected&&s.syncing;
+  String line=connected?(s.level>=0?s.level+"% battery":"Connected"):"Set up watch";
+  Main.changed(status,"Optimus 2 Pro  ·  "+line+"  ›");
+  int choice=syncChoice();
+  Main.changed(syncTitle,busy?"Syncing…":choice==0?"Sync now":"Sync "+syncOptions[choice].toLowerCase(Locale.ROOT));
+  String detail=!connected?"Connect watch":busy?s.syncStatus:s.readState==0?"Ready":
+   s.readState==2?"Updated  ·  "+s.syncStatus.substring(s.syncStatus.lastIndexOf(" ")+1):
+   s.missing!=0?Integer.bitCount(s.missing)+" missing  ·  Tap options":"No data received";
+  Main.changed(syncNote,detail);
+  syncNote.setTextColor(connected&&!busy&&s.readState==3?0xffffcb98:a.gray);
+  if(busy&&a.motion()&&syncIcon.getAnimation()==null){
+   android.view.animation.RotateAnimation spin=new android.view.animation.RotateAnimation(0,360,1,.5f,1,.5f);
+   spin.setRepeatCount(-1);spin.setDuration(1250);spin.setInterpolator(new android.view.animation.LinearInterpolator());syncIcon.startAnimation(spin);
+  }else if(!busy||!a.motion())syncIcon.clearAnimation();
   int k=slide==0?0:3;
   Main.changed(caption,k==0?"TODAY  /  STEPS":"SLEEP  /  LATEST");
   Main.changed(dots,k==0?"━━  •     Sleep  ›":"‹  Steps     •  ━━");

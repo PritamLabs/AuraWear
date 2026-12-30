@@ -46,6 +46,7 @@ final class A9504 {
   return data.length>=52&&buffer(data).getInt(0)==0x02e84657&&(data[14]&2)!=0;
  }
  static void check(byte[] data){
+  if(data==null||data.length<52||(data[14]!=1&&data[14]!=3))throw new IllegalArgumentException("WF type");
   if(isMotion(data))checkMotion(data,buffer(data).getInt(48));
   else checkBanks(data,data.length);
  }
@@ -57,6 +58,15 @@ final class A9504 {
   if(b.getInt(0)!=0x02e84657||b.getInt(4)!=sum(data)||b.getInt(48)!=bankEnd||
      b.getShort(42)!=466||b.getShort(44)!=466||b.getShort(10)!=262||b.getShort(12)!=262)
    throw new IllegalArgumentException("Bad WF header");
+  // A stacked layout shares a digit bank between the two time records.
+  int count=b.getShort(46),first=52+20*count;
+  if((count!=4&&count!=5)||first>bankEnd||b.getInt(52)!=first)
+   throw new IllegalArgumentException("WF directory");
+  int digits=b.getInt(92),dates=b.getInt(first-20);
+  if(digits<first||digits>bankEnd-16||dates<digits+8||dates>bankEnd-8||
+     (count==5&&b.getInt(112)!=digits)||b.getInt(digits)!=0x544e4f46||
+     b.getInt(digits+4)!=dates-digits||b.getInt(dates)!=0x544e4f46||b.getInt(dates+4)!=bankEnd-dates)
+   throw new IllegalArgumentException("WF font bounds");
   for(int i=0;i<2;i++){
    int p=b.getInt(52+i*20),end=b.getInt(72+i*20),w=i==0?466:262;
    if(p<112||end>bankEnd||end<=p)throw new IllegalArgumentException("Image bank bounds");
@@ -119,15 +129,16 @@ final class A9504 {
    ||b.getInt(base+12)!=(FRAMES-1)*INTERVAL||b.getLong(base+16)!=0
    ||b.getInt(base)!=TRAILER||b.getInt(base+4)!=0x2468)
    throw new IllegalArgumentException("Motion header");
-  boolean different=false;
+  int changed=0;
   for(int i=0;i<FRAMES;i++){
    int off=base+b.getInt(base+24+4*i);
    if(off!=base+8+TABLE+i*FRAME_SIZE)throw new IllegalArgumentException("Frame pointer");
    if(b.getShort(off+10)!=STRIDE)throw new IllegalArgumentException("Frame stride");
    checkImage(data,b,off,off+FRAME_SIZE,466);
-   if(i>0&&!different)for(int j=0;j<FRAME_SIZE;j++)if(data[off+j]!=data[base+8+TABLE+j]){different=true;break;}
+   // Ignore per-frame headers and row pointers. Check actual encoded pixels.
+   if(i>0)for(int j=18+466*2;j<FRAME_SIZE;j++)if(data[off+j]!=data[off-FRAME_SIZE+j]){changed++;break;}
   }
-  if(!different)throw new IllegalArgumentException("Static output");
+  if(changed<2)throw new IllegalArgumentException("Too few moving frames");
  }
  byte[] custom(int index,int[] full,int[] thumbnail){
   byte[] out=faces[index].clone();

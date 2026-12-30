@@ -43,24 +43,27 @@ public final class ActiveSlotTest {
   byte[] full=list(1,1, 2,1, 5,1, 3,7, 4,5);
   byte[] swapped=list(4,7, 3,5, 1,1, 5,1, 2,1);
   DialFlow f=prepare(original);
-  assert f.id(f.currentMotion())==3&&f.unusedId()==4&&f.writableMotion(3);
-  assert !f.chooseMotion(3,false)&&!f.chooseMotion(1,true)&&!f.chooseMotion(4,true);
+  assert f.id(f.currentMotion())==3&&f.unusedId()==4&&!f.writableMotion(3);
+  assert !f.chooseMotion(3,true)&&!f.chooseMotion(3,false)&&!f.removeSent&&f.next()==null;
+  byte[] parked=list(1,3,2,1,5,1,3,5);
+  f=prepare(parked);reordered=list(3,5,1,3,5,1,2,1);
+  assert !f.chooseMotion(1,true)&&!f.chooseMotion(4,true);
   assert f.chooseMotion(3,true)&&!f.chooseMotion(3,true)&&!f.add();
-  check(f,reordered);complete(f,3,original);
-  assert MotionTransferTest.after(f,original,reordered).contains("Same ID 3");
+  check(f,reordered);complete(f,3,parked);
+  assert MotionTransferTest.after(f,parked,reordered).contains("Same ID 3");
   assert MotionTransferTest.after(f,original,full).contains("unconfirmed");
   assert MotionTransferTest.after(f,full,full).contains("Unexpected");
   assert MotionTransferTest.after(f,list(1,3,2,1,5,1),list(1,3,2,1,5,1)).contains("missing");
   f=prepare(full);int rev=f.revision;
   assert f.refreshMotion(0);check(f,swapped);
   assert f.revision!=rev&&f.id(f.currentMotion())==4&&!f.add();
-  assert f.chooseMotion(4,true);check(f,swapped);complete(f,4,swapped);
+  assert !f.chooseMotion(4,true)&&f.chooseMotion(3,true);check(f,swapped);complete(f,3,swapped);
   // No delete or fallback to the spare slot after a declined update.
-  f=prepare(original);assert f.chooseMotion(3,true);check(f,original);
+  f=prepare(parked);assert f.chooseMotion(3,true);check(f,parked);
   MotionTransferTest.command(f,1);DialTest.ok(f,3,228,33);blocked(f);
   assert f.error.contains("declined")&&f.openCode==33;
-  f=prepare(full);assert f.chooseMotion(3,true);check(f,swapped);blocked(f);
-  f=prepare(original);assert f.add();check(f,reordered);assert f.target==4&&!f.removeSent;
+  f=prepare(full);assert f.chooseMotion(4,true);check(f,swapped);blocked(f);
+  f=prepare(original);assert f.add();check(f,original);assert f.target==4&&!f.removeSent;
   // Pin the old ID across an intentional switch. Require a distinct user
   // choice before removing an inactive animation, and verify the free slot.
   f=prepare(full);assert f.refreshMotion(3);check(f,full);
@@ -87,8 +90,8 @@ public final class ActiveSlotTest {
    f=prepare(bad);blocked(f);assert !f.chooseMotion(3,true);
   }
   for(int i=0;i<4;i++)for(int bit=1;bit<256;bit*=2){
-   f=prepare(original);assert f.chooseMotion(3,true);
-   byte[] changed=original.clone();changed[7+i*5]^=(byte)bit;check(f,changed);blocked(f);
+   f=prepare(parked);assert f.chooseMotion(3,true);
+   byte[] changed=parked.clone();changed[7+i*5]^=(byte)bit;check(f,changed);blocked(f);
   }
   System.out.println("Active motion ID 3 with free ID 4, full list, switch to ID 4, pinned ID 3, protected slots and refusal passed");
  }

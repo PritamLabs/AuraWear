@@ -137,19 +137,38 @@ final class FaceStore {
    if(isShown()&&hasWindowFocus())postInvalidateDelayed(animate?(big?32:83):1000);
   }
   public void onVisibilityAggregated(boolean visible){super.onVisibilityAggregated(visible);if(visible)invalidate();}
-  public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)invalidate();}
+  public void onWindowFocusChanged(boolean focus){
+   super.onWindowFocusChanged(focus);
+   if(focus){if(digital!=null)digital.preset(face);invalidate();}
+  }
  }
  void showLive(int id){
   String key="live"+id;
   recent.remove(key);recent.add(0,key);if(recent.size()>8)recent.remove(recent.size()-1);
   prefs.edit().putString("recent",android.text.TextUtils.join(",",recent)).apply();
-  LinearLayout body=new LinearLayout(a);body.setOrientation(1);int pad=a.dp(18);body.setPadding(pad,0,pad,0);
-  body.addView(new Live(id,true),-1,a.dp(212));
-  a.txt(body,(id<50?"Crown":"Digital")+"   /   "+String.format(Locale.ROOT,"%02d",id%50+1)+" of 50",16,a.accent);
-  a.txt(body,id<50?"Analog hands run on this phone only. Your watch uses digital time over the moving background.":"Live digital time. Update the selected animation or add a new one.",14,a.gray);
-  a.button(body,"Try motion on watch",()->studio.applyFrame(id,true));
-  a.button(body,"Apply still to watch",()->studio.applyFrame(id,false));
-  a.button(body,"Export motion background · MP4",()->studio.video(id));
+  boolean crown=id<50;
+  LinearLayout body=new LinearLayout(a);body.setOrientation(1);int pad=a.dp(18);body.setPadding(pad,a.dp(4),pad,0);
+  Live face=new Live(id,true);
+  face.setContentDescription(crown?"Live analog hands":"Live digital time");
+  body.addView(face,-1,a.dp(Math.min(268,a.getResources().getConfiguration().screenHeightDp/3)));
+  TextView mode=a.txt(body,crown?"Analog  ·  Phone preview":"Digital  ·  Watch compatible",16,a.accent);
+  mode.setGravity(Gravity.CENTER);
+  if(crown){
+   TextView hint=a.txt(body,"The Optimus photo pack only supports digital time. Keep the hands in this preview or choose a digital layout for the watch.",14,a.gray);
+   hint.setGravity(Gravity.CENTER);
+   a.button(body,"Save analog video",()->studio.video(id,true));
+   a.button(body,"Choose digital watch layout",()->new AlertDialog.Builder(a)
+    .setTitle("Use digital time on the watch?")
+    .setMessage("Only the background and markers can be transferred. The watch will add its digital clock. Your analog design stays here.")
+    .setNegativeButton("Keep analog",null)
+    .setPositiveButton("Digital animation",(d,k)->studio.applyFrame(id,true,true))
+    .setNeutralButton("Digital still",(d,k)->studio.applyFrame(id,false,true)).show());
+  }else{
+   a.button(body,"Install animation",()->studio.applyFrame(id,true,false));
+   a.button(body,"Choose still image",()->studio.applyFrame(id,false,false));
+  }
+  a.button(body,"Export motion background · MP4",()->studio.video(id,false));
+  a.button(body,"Last install report",studio::lastReport);
   ScrollView scroll=new ScrollView(a);scroll.addView(body);
   new AlertDialog.Builder(a).setTitle(Signature.names[id]).setView(scroll).setPositiveButton("Done",null)
    .setNeutralButton(saved.contains(key)?"Unsave":"Save face",(d,i)->{

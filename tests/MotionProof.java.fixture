@@ -67,5 +67,6 @@ public class MotionProof extends android.app.Activity {
    report.println("Voyager • synthetic WF • "+A9504.FRAMES+" frames • animation starts at "+A9504.buffer(wf).getInt(48)+" of "+wf.length+" bytes");
   }
   LoopVideo.encode(0,new File(dir,"demo.mp4"),n->{});
+  LoopVideo.encode(0,new File(dir,"analog.mp4"),true,n->{});
  }
 }

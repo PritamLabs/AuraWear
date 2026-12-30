@@ -5,16 +5,21 @@ import java.util.*;
 
 /** Test-only WF banks with the expected panel sizes. Contains no manufacturer artwork. */
 final class MotionFixture {
- static byte[] still(){
-  int start=112,thumb=start+140294,end=thumb+46468;
+ static byte[] still(){return still(false);}
+ static byte[] still(boolean stacked){
+  int start=stacked?152:132,thumb=start+140294,digits=thumb+46468;
+  int dates=digits+(stacked?48557:21609),end=dates+(stacked?18537:11227);
   ByteBuffer b=ByteBuffer.allocate(end).order(ByteOrder.LITTLE_ENDIAN);
   b.putInt(0,0x02e84657).putShort(8,(short)1200).put(14,(byte)1).putInt(48,end);
-  b.putInt(52,start).putInt(72,thumb).putInt(92,end);
+  b.putShort(46,(short)(stacked?5:4)).putInt(52,start).putInt(72,thumb).putInt(92,digits);
+  if(stacked)b.putInt(112,digits);
+  b.putInt(start-20,dates).putInt(digits,0x544e4f46).putInt(digits+4,dates-digits)
+    .putInt(dates,0x544e4f46).putInt(dates+4,end-dates);
   for(int w:new int[]{466,262}){
    int p=w==466?start:thumb,q=w==466?42:10;
    b.putShort(q,(short)w).putShort(q+2,(short)w);
    b.putShort(p,(short)0x4150).putShort(p+4,(short)w).putShort(p+6,(short)w).putShort(p+10,(short)(w==466?298:174));
-   A9504.paint(b,p,w==466?thumb:end,new int[w*w]);
+   A9504.paint(b,p,w==466?thumb:digits,new int[w*w]);
   }
   b.putInt(4,A9504.sum(b.array()));
   return b.array();

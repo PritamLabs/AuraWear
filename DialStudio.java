@@ -84,6 +84,10 @@ final class DialStudio {
   layoutIndex=sig.id>=50&&(sig.v==1||sig.v==3)?6:2;
   faceFont=sig.id<50?0:new int[]{1,1,2,1,3}[sig.v];
   clockTone=sig.id<50?0:color+1;
+  String key="face."+sig.id+".";
+  layoutIndex=prefs.getInt(key+"layout",layoutIndex);
+  clockTone=prefs.getInt(key+"ink",clockTone);
+  ticks=prefs.getBoolean(key+"ticks",ticks);
  }
  void liveDigital(Canvas c,int w,int h,float phase){
   if(w<=0||h<=0)return;
@@ -123,10 +127,12 @@ final class DialStudio {
   if(photo!=null)photo.recycle();
   frameOut=photo=null;rawCanvas=frameCanvas=null;framePixels=null;
  }
- void applyFrame(int id,boolean moving){
+ void applyFrame(int id,boolean moving,boolean digitalChosen){
+  if(id<50&&!digitalChosen){note("Analog stays in preview. Choose a digital layout to continue.");return;}
   if(editor!=null&&editor.isShowing())return;
   WatchLink link=WatchLink.current;
   if(link!=null&&link.dial.active()){progress(link);return;}
+  final String key="face."+id+".";
   motionId=moving?id:-1;
   int oldLayout=layoutIndex,oldColor=color,oldFont=faceFont,oldTone=clockTone;
   boolean oldAnalog=analog,oldTicks=ticks;
@@ -142,7 +148,8 @@ final class DialStudio {
   ScrollView scroll=new ScrollView(a);scroll.addView(body);
   view=new Dial();view.setContentDescription("Watch preview with live digital clock");
   body.addView(view,-1,a.dp(212));
-  a.txt(body,moving?"10 frames  ·  Live digital clock\nUpdate a watch face or use a free slot.":"Still background with live digital time. No animation or analog hands.",14,a.gray);
+  TextView mode=a.txt(body,moving?"Animation  ·  10 frames  ·  Digital time":"Still image  ·  Digital time",15,a.accent);
+  mode.setGravity(Gravity.CENTER);
   LinearLayout options=group(body);
   TextView label=a.txt(options,"Choose frame",15,a.paper);
   SeekBar seek=new SeekBar(a);seek.setMax(143);seek.setContentDescription("Animation frame");
@@ -161,12 +168,15 @@ final class DialStudio {
    public void onStartTrackingTouch(SeekBar bar){}
    public void onStopTrackingTouch(SeekBar bar){}
   });
-  option(options,"Position",layouts,layoutIndex,i->layoutIndex=i);
+  option(options,"Position",layouts,layoutIndex,i->{layoutIndex=i;prefs.edit().putInt(key+"layout",i).apply();});
   a.txt(options,"Clock colour",15,a.gray);
-  swatches(options,inks,clockTone,i->clockTone=i);
+  swatches(options,inks,clockTone,i->{clockTone=i;prefs.edit().putInt(key+"ink",i).apply();});
   Switch markers=a.toggle();markers.setText("Minute markers");markers.setChecked(ticks);
-  markers.setOnCheckedChangeListener((v,on)->{ticks=on;view.invalidate();});options.addView(markers,-1,a.dp(46));
-  a.button(body,"Send to watch",this::transfer);
+  markers.setOnCheckedChangeListener((v,on)->{ticks=on;prefs.edit().putBoolean(key+"ticks",on).apply();view.invalidate();});options.addView(markers,-1,a.dp(46));
+  a.button(body,moving?"Send animation":"Send still image",()->{
+   if(gallery!=design||motionId!=(moving?id:-1)){note("Selection changed. Reopen this face.");return;}
+   transfer();
+  });
   Dialog sheet=editor=new AlertDialog.Builder(a).setTitle(Signature.names[id]+"  ·  Watch preview")
    .setView(scroll).setNegativeButton("Back",null).create();
   sheet.setOnDismissListener(d->{
@@ -220,7 +230,7 @@ final class DialStudio {
   a.txt(art,"Dial accent",15,a.gray);swatches(art,palette,color,i->{color=i;save();});
   Button primary=a.button(root,"Send to watch",()->{if(analog)saveImage();else transfer();});
   java.util.function.Consumer<Boolean> select=isAnalog->{
-   analog=isAnalog;
+   analog=isAnalog;prefs.edit().putBoolean("customAnalog",analog).apply();
    for(TextView tab:new TextView[]{digital,hands}){
     boolean selected=(tab==hands)==analog;
     tab.setSelected(selected);tab.setBackground(selected?a.shape(0xff51406e,24):null);tab.setTextColor(selected?a.paper:a.gray);
@@ -229,7 +239,7 @@ final class DialStudio {
    clock.setVisibility(analog?View.GONE:View.VISIBLE);mechanical.setVisibility(analog?View.VISIBLE:View.GONE);
    primary.setText(analog?"Save PNG":"Send to watch");view.invalidate();
   };
-  hands.setOnClickListener(v->select.accept(true));digital.setOnClickListener(v->select.accept(false));select.accept(false);
+  hands.setOnClickListener(v->select.accept(true));digital.setOnClickListener(v->select.accept(false));select.accept(prefs.getBoolean("customAnalog",false));
   LinearLayout frame=a.disclosure(art,"Framing & markers");
   slider(frame,"Zoom",zoom,n->zoom=n);
   slider(frame,"Horizontal position",panX,n->panX=n);
@@ -252,11 +262,7 @@ final class DialStudio {
   a.button(tools,"Check watch faces",this::inspect);
   a.button(tools,"Preview original template",()->{if(analog){note("Select Digital first");return;}prepare(false);});
   a.button(tools,"Import A9504 ZIP",()->{pending=0;pickPack();});
-  a.button(tools,"Last install report",()->{
-   WatchLink w=WatchLink.current;
-   if(w==null||!w.compatible()||w.syncPrefs==null){note("Connect the watch to read its last report");return;}
-   new AlertDialog.Builder(a).setTitle("Last install report").setMessage(w.syncPrefs.getString("dialReport","No report recorded since this update.")).setPositiveButton("Close",null).show();
-  });
+  a.button(tools,"Last install report",this::lastReport);
   LinearLayout exports=a.disclosure(box,"Export artwork");
   a.button(exports,"Save snapshot",this::saveImage);
   a.button(exports,"Save background without clock",()->{
@@ -267,6 +273,21 @@ final class DialStudio {
   });
   dialog.setContentView(root);dialog.getWindow().setStatusBarColor(a.ink);dialog.getWindow().setNavigationBarColor(a.ink);
   dialog.show();dialog.getWindow().setLayout(-1,-1);
+ }
+ void lastReport(){
+  WatchLink w=WatchLink.current;
+  String address=a.savedAddress();
+  SharedPreferences store=w!=null&&w.compatible()?w.syncPrefs:
+   address.isEmpty()?null:a.getSharedPreferences("automation."+address,0);
+  String last=store==null?"":store.getString("dialReport","");
+  String motion=store==null?"":store.getString("dialMotionReport","");
+  String report=last+(motion.isEmpty()||last.equals(motion)?"":"\n\nPrevious animation\n"+motion);
+  AlertDialog.Builder d=new AlertDialog.Builder(a).setTitle("Last install report")
+   .setMessage(report.isEmpty()?"No transfers saved for this watch yet.":report).setPositiveButton("Close",null);
+  if(!report.isEmpty())d.setNeutralButton("Copy report",(x,i)->{
+   a.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Aura Wear",report));note("Report copied");
+  });
+  d.show();
  }
  void setLayout(int index){
   layoutIndex=index;prefs.edit().putInt("watchLayout",index).apply();
@@ -307,7 +328,7 @@ final class DialStudio {
    }catch(Exception ex){note("Import the original custom_FT_A9504.zip without repacking it.");}
   },"Aura-import").start();
  }
- void transfer(){prepare(true);}
+ void transfer(){if(!analog)prepare(true);}
  void prepare(boolean custom){
   WatchLink link=WatchLink.current;
   if(link!=null&&link.dial.active()){progress(link);return;}
@@ -339,9 +360,12 @@ final class DialStudio {
   Bitmap sample=base.copy(Bitmap.Config.ARGB_8888,true);
   byte[] image=source.styles[index];
   final int type=faceFont,tint=inks[clockTone];
-  final DialStudio worker=custom&&motionId>=0?new DialStudio(a):null;
+  final int animation=custom?motionId:-1;
+  final Dialog origin=editor;
+  final Signature selection=gallery;
+  final DialStudio worker=animation>=0?new DialStudio(a):null;
   if(worker!=null){
-   worker.preset(new Signature(motionId));worker.motionId=motionId;worker.layoutIndex=index;worker.color=color;worker.shade=shade;
+   worker.preset(new Signature(animation));worker.motionId=animation;worker.layoutIndex=index;worker.color=color;worker.shade=shade;
    worker.ticks=ticks;worker.backgroundOnly=true;
    worker.signature=signature;
   }
@@ -354,12 +378,12 @@ final class DialStudio {
   ImageView preview=new ImageView(a);preview.setImageBitmap(sample);
   preview.setContentDescription("Approximate template preview");body.addView(preview,-1,a.dp(200));
   a.txt(body,layouts[index]+"  ·  "+(custom?fontNames[type]:"Original")+" clock",16,a.paper);
-  if(worker!=null)a.txt(body,"Choose an animation to replace or add a new one. Protected faces stay locked.",15,a.accent);
+  if(worker!=null)a.txt(body,"10 frames with live digital time. Use a free slot first. To reuse the current slot, switch faces on your watch.",15,a.accent);
   a.txt(body,styled?"Experimental font or colour. Appearance and installation on this watch are unverified. Choose Original and white for the tested clock.":"The watch controls time format and date. Position is approximate.",14,styled?a.accent:a.gray);
   a.button(a.disclosure(body,"Save for Fastrack"),"Save background PNG",()->saveForFastrack(base));
   String why=link==null?"Connect your Optimus 2 Pro first":link.dial.check();
   if(why!=null)a.txt(body,why,15,a.paper);
-  AlertDialog prompt=new AlertDialog.Builder(a).setTitle(worker!=null?"Motion test":custom?"My design":"Original template").setView(scroll)
+  AlertDialog prompt=new AlertDialog.Builder(a).setTitle(worker!=null?"Install animation":custom?"Install still image":"Original template").setView(scroll)
    .setPositiveButton("Check slot",null).setNegativeButton("Back",null).show();
   Button send=prompt.getButton(AlertDialog.BUTTON_POSITIVE);
   send.setEnabled(why==null);
@@ -381,12 +405,22 @@ final class DialStudio {
      a.ui.post(()->{
       if(!prompt.isShowing()||a.isDestroyed())return;
       prompt.dismiss();
+      if(editor!=origin||origin==null||!origin.isShowing()||selection!=gallery||analog||animation!=(custom?motionId:-1)){
+       note("Preview changed. Nothing sent.");return;
+      }
       if(link!=WatchLink.current||link.gatt!=original||WatchLink.screen!=a){note("Connection changed. Preview again.");return;}
       String error=link.dial.check();
       if(error!=null){note(error);return;}
-      link.dial.start(ready);progress(link,base);
+      link.dial.start(ready,animation);progress(link,base);
      });
-    }catch(RuntimeException e){a.ui.post(()->{prompt.dismiss();note(worker==null?"WF validation failed. Nothing sent.":"Animation validation failed. No watch changes. Try Apply still to watch.");});}
+    }catch(RuntimeException e){a.ui.post(()->{
+     if(!prompt.isShowing()||a.isDestroyed())return;
+     prompt.dismiss();
+     String reason=e instanceof IllegalArgumentException&&e.getMessage()!=null?e.getMessage():"Invalid face data";
+     String message=(worker==null?"Image":"Animation")+" validation failed • "+reason+". Nothing sent.";
+     if(link!=null&&link==WatchLink.current&&link.gatt==original&&!link.dial.active())link.dial.record(message,animation);
+     new AlertDialog.Builder(a).setTitle("Could not build face").setMessage(message).setPositiveButton("Close",null).show();
+    });}
    },"Aura-dial").start();
   });
  }
@@ -457,12 +491,17 @@ final class DialStudio {
  }
  void motionPicker(LinearLayout rows,DialUpload upload,DialFlow f){
   int revision=f.revision,active=f.currentMotion();
+  int free=f.motionPin==0?f.unusedId():0;
+  if(free>0){
+   a.txt(rows,"Use a free slot to keep your current face.",15,a.gray);
+   a.button(rows,"Install animation · ID "+free,()->{
+    if(ready(upload,f,revision))upload.replace(f,-1);
+   });
+  }
   if(active>=0&&f.motionPin==0){
    int id=f.id(active);
-   if(f.writableMotion(active)){
-    a.button(rows,"Update current · ID "+id,()->motionConfirm(rows,upload,f,revision,id,true));
-   }else a.txt(rows,"The current animation is locked while it is active.",15,a.accent);
-   a.button(rows,"Switch first · keep ID "+id,()->{
+   a.txt(rows,"Animation "+id+" is live. Switch to a built-in face before updating this slot.",14,a.gray);
+   a.button(rows,"Reuse ID "+id+" after switching",()->{
     if(ready(upload,f,revision))upload.selectMotion(f,revision,id,true,false);
    });
   }
@@ -476,29 +515,18 @@ final class DialStudio {
   for(int i=0;i<f.installed;i++){
    if(i==active||!f.writableMotion(i))continue;
    int id=f.id(i);
-   a.button(rows,"Replace animation · ID "+id,()->motionConfirm(rows,upload,f,revision,id,false));
+   a.button(rows,"Replace animation · ID "+id,()->motionConfirm(rows,upload,f,revision,id));
   }
-  if(f.motionPin==0&&f.unusedId()>0){
-   a.button(rows,"Add as new · ID "+f.unusedId(),()->{
-    if(ready(upload,f,revision))upload.replace(f,-1);
-   });
-  }
-  if(active<0&&f.motionPin==0)a.txt(rows,"Only writable animations can be replaced. Switch faces on the watch and refresh to change your selection.",14,a.gray);
+  if(active<0&&free==0&&f.motionPin==0)a.txt(rows,"Only inactive animations can be replaced.",14,a.gray);
   a.button(rows,f.motionPin==0?"Refresh watch selection":"Back to all slots",()->{
    if(ready(upload,f,revision))upload.selectMotion(f,revision,0,true,false);
   });
   a.button(rows,"Cancel transfer",()->{if(upload.choosing(f))upload.stop("Cancelled • no changes made");});
  }
- void motionConfirm(LinearLayout rows,DialUpload upload,DialFlow f,int revision,int id,boolean direct){
+ void motionConfirm(LinearLayout rows,DialUpload upload,DialFlow f,int revision,int id){
   if(!ready(upload,f,revision))return;
   rows.removeAllViews();
   a.txt(rows,"Animation · ID "+id,20,a.paper);
-  if(direct){
-   a.txt(rows,"Replace the artwork in this exact slot? The watch may overwrite it. Aura sends no delete command and will stop if the watch declines.",15,a.paper);
-   a.button(rows,"Apply to ID "+id,()->{
-    if(ready(upload,f,revision))upload.selectMotion(f,revision,id,false,true);
-   });
-  }else{
    a.txt(rows,"This animation is inactive. Try updating the same ID without deleting it first.",15,a.paper);
    a.button(rows,"Apply to ID "+id,()->{
     if(ready(upload,f,revision))upload.selectMotion(f,revision,id,false,true);
@@ -508,12 +536,11 @@ final class DialStudio {
     rows.removeAllViews();
     a.txt(rows,"Delete animation "+id+"?",20,a.paper);
     a.txt(rows,"Only use this if the watch refuses an update. Permanently delete ID "+id+" and install the new face in that slot. A failed transfer can leave it empty. No backup is available.",15,0xffffb5ba);
-    a.button(rows,"Keep this face",()->motionConfirm(rows,upload,f,revision,id,false));
+    a.button(rows,"Keep this face",()->motionConfirm(rows,upload,f,revision,id));
     a.button(rows,"Delete & reinstall ID "+id,()->{
      if(ready(upload,f,revision))upload.selectMotion(f,revision,id,false,false);
     });
    });
-  }
   a.button(rows,"Back to slots",()->{if(ready(upload,f,revision))picker(rows,upload,f);});
  }
  void saveForFastrack(Bitmap base){
@@ -558,9 +585,9 @@ final class DialStudio {
     bar.setVisibility(live&&status.contains("% confirmed")?View.VISIBLE:View.GONE);
     if(bar.getVisibility()==View.VISIBLE){
      java.util.regex.Matcher percent=java.util.regex.Pattern.compile("([0-9]+)%").matcher(status);
-     if(percent.find()){bar.setProgress(Integer.parseInt(percent.group(1)));status="Sending to watch  ·  "+percent.group();}
+     if(percent.find())bar.setProgress(Integer.parseInt(percent.group(1)));
     }
-    if(!live&&status.contains("listed again")&&status.contains("FINISH 1")){
+    if(!live&&status.contains("listed again")&&status.endsWith("FINISH 1")){
      status="Transfer complete. Check the new face on your watch.";
      a.txt(a.disclosure(panel,"Transfer details"),link.dial.status,13,a.gray);
     }
@@ -587,25 +614,25 @@ final class DialStudio {
  void note(String msg){a.ui.post(()->{if(!a.isDestroyed())Toast.makeText(a,msg,Toast.LENGTH_LONG).show();});}
  static final int VIDEO=706;
  int selected=-1;
- boolean rendering;
- void video(int id){
+ boolean rendering,includeHands;
+ void video(int id,boolean hands){
   if(rendering){note("Video export in progress");return;}
-  selected=id;
-  launch(create("video/mp4","Aura-"+Signature.names[id]+".mp4"),VIDEO);
+  selected=id;includeHands=hands&&id<50;
+  launch(create("video/mp4","Aura-"+Signature.names[id]+(includeHands?"-Analog":"")+".mp4"),VIDEO);
  }
  void renderVideo(Uri dest){
   if(rendering||selected<0)return;
-  int id=selected;selected=-1;rendering=true;
+  int id=selected;boolean hands=includeHands;selected=-1;rendering=true;
   AlertDialog wait=new AlertDialog.Builder(a).setTitle("Saving animation").setMessage("Preparing video…").setCancelable(false).show();
   new Thread(()->{
    java.io.File file=null;
    try{
     file=java.io.File.createTempFile("aura",".mp4",a.getCacheDir());
-    LoopVideo.encode(id,file,n->a.ui.post(()->{if(wait.isShowing())wait.setMessage("Rendering background  ·  "+n+"%");}));
+    LoopVideo.encode(id,file,hands,n->a.ui.post(()->{if(wait.isShowing())wait.setMessage("Rendering background  ·  "+n+"%");}));
     try(java.io.OutputStream out=a.getContentResolver().openOutputStream(dest,"wt")){
      if(out==null)throw new java.io.IOException();java.nio.file.Files.copy(file.toPath(),out);
     }
-    note("Animated background saved");
+    note(hands?"Analog video saved":"Animated background saved");
    }catch(Exception ex){note("Video export failed. Check storage or try another folder.");}
    finally{if(file!=null)file.delete();a.ui.post(()->{rendering=false;if(!a.isDestroyed())wait.dismiss();});}
   },"Aura-video").start();

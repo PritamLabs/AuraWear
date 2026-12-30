@@ -46,7 +46,7 @@ final class DialStudio {
   String[] names={"White","Lilac","Mint","Peach","Sky","Rose"};
   for(int i=0;i<tones.length;i++){
    int k=i;TextView v=new TextView(a);v.setGravity(Gravity.CENTER);v.setTextSize(19);v.setTextColor(0xff21182b);
-   v.setContentDescription(names[i+6-tones.length]);v.setText(initial==k?"✓":"");v.setSelected(initial==k);
+   v.setContentDescription((tones==inks?"Clock colour ":"Dial accent ")+names[i+6-tones.length]);v.setText(initial==k?"✓":"");v.setSelected(initial==k);
    android.graphics.drawable.GradientDrawable circle=a.shape(tones[i],24);
    circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
    int size=a.dp(Math.min(36,(a.getResources().getConfiguration().screenWidthDp-68)/tones.length-4));
@@ -62,9 +62,9 @@ final class DialStudio {
  TextView option(LinearLayout parent,String title,String[] names,int initial,java.util.function.IntConsumer apply){
   TextView v=a.txt(parent,title+"    ·    "+names[initial],16,a.paper);v.setMinHeight(a.dp(50));
   v.setGravity(Gravity.CENTER_VERTICAL);v.setLayoutParams(new LinearLayout.LayoutParams(-1,-2));v.setCompoundDrawablesWithIntrinsicBounds(0,0,R.drawable.forward,0);
-  v.setTag(initial);
+  v.setTag(initial);v.setContentDescription(title+" "+names[initial]);
   v.setOnClickListener(x->new AlertDialog.Builder(a).setTitle(title).setSingleChoiceItems(names,(int)v.getTag(),(d,i)->{
-   v.setTag(i);v.setText(title+"    ·    "+names[i]);apply.accept(i);view.invalidate();d.dismiss();
+   v.setTag(i);v.setContentDescription(title+" "+names[i]);v.setText(title+"    ·    "+names[i]);apply.accept(i);view.invalidate();d.dismiss();
   }).setNegativeButton("Cancel",null).show());
   return v;
  }

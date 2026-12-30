@@ -196,7 +196,15 @@ jobs:
           adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
           grep -q 'Phone preview' "$RUNNER_TEMP/view.xml"
           adb exec-out screencap -p > out/screens/Studio.png
-          python3 tests/tap.py "$RUNNER_TEMP/view.xml" "Rose"
+          for choice in "Position Upper centre" "Lower left" "Clock font Original" "Serif" "Clock colour Rose"; do
+            python3 tests/tap.py "$RUNNER_TEMP/view.xml" "$choice"
+            sleep 1
+            adb shell uiautomator dump /sdcard/view.xml
+            adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
+          done
+          grep -q "Position Lower left" "$RUNNER_TEMP/view.xml"
+          grep -q "Clock font Serif" "$RUNNER_TEMP/view.xml"
+          grep -q 'content-desc="Clock colour Rose"[^>]*selected="true"' "$RUNNER_TEMP/view.xml"
           sleep 1
           adb exec-out screencap -p > out/screens/Pink.png
           python3 tests/tap.py "$RUNNER_TEMP/view.xml" "Analog"

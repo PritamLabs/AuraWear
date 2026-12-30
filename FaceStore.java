@@ -16,8 +16,7 @@ final class FaceStore {
  final Main a;
  final DialStudio studio;
  final SharedPreferences prefs;
- final Random random=new Random();
- final ArrayList<Long> ids=new ArrayList<>();
+ boolean digital;TextView dig;
  final Set<String> saved;
  int page;
  boolean library;
@@ -40,20 +39,20 @@ final class FaceStore {
   title=a.txt(heading,"Watch faces",24,a.paper);title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
   TextView done=a.txt(heading,"Done",16,a.accent);done.setOnClickListener(v->dialog.dismiss());done.setMinHeight(a.dp(44));done.setGravity(Gravity.CENTER);
   LinearLayout tabs=a.horizontal(root);
-  for(String t:new String[]{"Explore","My faces","Custom"}){
+  for(String t:new String[]{"Crown","Digital","My faces","Custom"}){
    TextView label=a.txt(tabs,t,15,a.paper);label.setGravity(Gravity.CENTER);
    label.setLayoutParams(new LinearLayout.LayoutParams(0,a.dp(46),1));
-   if(t.equals("Explore"))explore=label;else if(t.equals("My faces"))mine=label;
+   if(t.equals("Crown"))explore=label;else if(t.equals("Digital"))dig=label;else if(t.equals("My faces"))mine=label;
    label.setOnClickListener(v->{
     if(t.equals("Custom")){dialog.dismiss();studio.open();return;}
-    library=v==mine;page=0;refresh();
+    library=v==mine;digital=v==dig;page=0;searchReset();
    });
   }
-  EditText search=new EditText(a);search.setSingleLine();search.setHint("Search by name or colour");search.setTextSize(15);
+  search=new EditText(a);search.setSingleLine();search.setHint("Search by name or colour");search.setTextSize(15);
   search.setBackground(a.shape(0xff202022,16));search.setPadding(a.dp(15),0,a.dp(10),0);root.addView(search,-1,a.dp(48));
   search.addTextChangedListener(new android.text.TextWatcher(){
    public void beforeTextChanged(CharSequence t,int s,int c,int n){}
-   public void onTextChanged(CharSequence t,int s,int b,int c){query=t.toString().toLowerCase(Locale.ROOT).trim();refresh();}
+   public void onTextChanged(CharSequence t,int s,int b,int c){page=0;query=t.toString().toLowerCase(Locale.ROOT).trim();refresh();}
    public void afterTextChanged(android.text.Editable e){}
   });
   ScrollView scroll=new ScrollView(a);
@@ -61,50 +60,92 @@ final class FaceStore {
   root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout controls=a.horizontal(root);
   previous=a.button(controls,"Previous",()->{if(page>0){page--;refresh();}});
-  next=a.button(controls,"New set",()->{page++;refresh();});a.split(controls);
+  next=a.button(controls,"Next",()->{page++;refresh();});a.split(controls);
   dialog=new AlertDialog.Builder(a).setView(root).create();dialog.setOnShowListener(d->{
    dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(a.ink));
    dialog.getWindow().setLayout(-1,-1);
   });dialog.show();refresh();
  }
+ EditText search;
+ void searchReset(){search.setText("");refresh();}
  void refresh(){
-  mine.setTextColor(library?a.accent:a.gray);explore.setTextColor(library?a.gray:a.accent);
-  previous.setVisibility(library?View.GONE:View.VISIBLE);next.setVisibility(library?View.GONE:View.VISIBLE);previous.setEnabled(page>0);
-  grid.removeAllViews();
-  if(library){
-   group("Saved",new ArrayList<>(saved));group("Recently used",recent);
-  }else{
-   ArrayList<String> keys=new ArrayList<>();
-   for(int i=0;i<6;i++){
-    int at=page*6+i;
-    if(ids.size()<=at)ids.add((random.nextLong()&0x0ffffffffffffff0L)+i);
-    keys.add(""+ids.get(at));
-   }
-   group("Featured  /  "+(page+1),keys);
+  for(TextView tab:new TextView[]{mine,explore,dig}){
+   boolean chosen=tab==(library?mine:digital?dig:explore);
+   tab.setTextColor(chosen?a.accent:a.gray);tab.setSelected(chosen);
+   tab.setBackground(chosen?a.shape(0xff362949,24):null);
   }
+  grid.removeAllViews();
+  ArrayList<String> keys=new ArrayList<>();
+  if(library){
+   keys.addAll(saved);for(String key:recent)if(!keys.contains(key))keys.add(key);
+   keys.removeIf(k->!matches(k));
+  }else for(int i=digital?50:0;i<(digital?100:50);i++)if(matches("live"+i))keys.add("live"+i);
+  int pages=Math.max(1,(keys.size()+5)/6);page=Math.min(page,pages-1);
+  previous.setEnabled(page>0);next.setEnabled(page+1<pages);
+  int first=page*6;
+  group((library?"Saved & recent":digital?"Digital":"Crown")+"  ·  "+keys.size()+"     /     "+(page+1)+" of "+pages,keys.subList(first,Math.min(first+6,keys.size())));
   grid.post(()->((ScrollView)grid.getParent()).scrollTo(0,0));
+ }
+ boolean matches(String key){
+  if(key.startsWith("live")){
+   int i=Integer.parseInt(key.substring(4));
+   return (Signature.names[i]+" "+Signature.hues[Signature.hue(i)]).toLowerCase(Locale.ROOT).contains(query);
+  }
+  return names[(int)(Long.parseLong(key)&15)].toLowerCase(Locale.ROOT).contains(query);
  }
  void group(String label,List<String> items){
   TextView h=a.txt(grid,label,18,a.paper);h.setPadding(0,a.dp(16),0,a.dp(8));
   String[] hues={"orange violet peach sunset","blue cyan","green mint","blue pink mountain","red orange","purple violet"};
   LinearLayout row=null;int count=0;
   for(String key:items){
-   long id=Long.parseLong(key);int type=(int)(id&15);
-   if(!(names[type].toLowerCase(Locale.ROOT)+" "+hues[type]).contains(query))continue;
+   boolean live=key.startsWith("live");
+   long id=Long.parseLong(live?key.substring(4):key);int type=(int)(id&15);
+   String caption=live?Signature.names[(int)id]:names[type];
    if(count++%2==0)row=a.horizontal(grid);
    LinearLayout item=new LinearLayout(a);item.setOrientation(1);item.setGravity(Gravity.CENTER);
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(6,6,6,10);row.addView(item,lp);
    item.setBackground(a.panel(0xff1d1d21,0xff0f0f11,0x22ffffff,22));item.setPadding(a.dp(7),a.dp(10),a.dp(7),0);
-   ImageView sample=new ImageView(a);sample.setImageBitmap(draw(id,260,true));item.addView(sample,-1,a.dp(122));
+   if(live)item.addView(new Live((int)id,false),-1,a.dp(132));
+   else{ImageView sample=new ImageView(a);sample.setImageBitmap(draw(id,260,true));item.addView(sample,-1,a.dp(122));}
    LinearLayout line=a.horizontal(item);
-   TextView name=a.txt(line,names[type],14,a.paper);name.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+   TextView name=a.txt(line,caption,14,a.paper);name.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
    TextView star=a.txt(line,saved.contains(key)?"★":"☆",22,a.accent);star.setGravity(Gravity.CENTER);
-   star.setLayoutParams(new LinearLayout.LayoutParams(a.dp(41),a.dp(44)));star.setContentDescription("Bookmark "+names[type]);
+   star.setLayoutParams(new LinearLayout.LayoutParams(a.dp(41),a.dp(44)));star.setContentDescription("Bookmark "+caption);
    star.setOnClickListener(v->{if(!saved.add(key))saved.remove(key);prefs.edit().putStringSet("saved",new HashSet<>(saved)).apply();
     if(library)refresh();else star.setText(saved.contains(key)?"★":"☆");});
-   item.setOnClickListener(v->choose(id));
+   item.setOnClickListener(v->{if(live)showLive((int)id);else choose(id);});
   }
   if(count==0)a.txt(grid,query.isEmpty()?"No designs here yet.":"No matches for this search.",14,a.gray);
+ }
+ final class Live extends View {
+  final Signature face;final Calendar clock=Calendar.getInstance();
+  final boolean big,format24;
+  Live(int id,boolean large){
+   super(a);face=new Signature(id);big=large;format24=android.text.format.DateFormat.is24HourFormat(a);
+   setContentDescription(Signature.names[id]+" live "+(id<50?"Crown":"Digital"));
+  }
+  protected void onDraw(Canvas c){
+   boolean animate=a.motion();long ms=System.currentTimeMillis();
+   clock.setTimeInMillis(animate?ms:ms/1000*1000);
+   face.draw(c,getWidth(),getHeight(),animate?(ms%6000)/6000f:0,clock,format24);
+   if(isShown()&&hasWindowFocus())postInvalidateDelayed(animate?(big?32:83):1000);
+  }
+  public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)invalidate();}
+ }
+ void showLive(int id){
+  String key="live"+id;
+  recent.remove(key);recent.add(0,key);if(recent.size()>8)recent.remove(recent.size()-1);
+  prefs.edit().putString("recent",android.text.TextUtils.join(",",recent)).apply();
+  LinearLayout body=new LinearLayout(a);body.setOrientation(1);int pad=a.dp(18);body.setPadding(pad,0,pad,0);
+  body.addView(new Live(id,true),-1,a.dp(268));
+  a.txt(body,(id<50?"Crown":"Digital")+"   /   "+String.format(Locale.ROOT,"%02d",id%50+1)+" of 50",16,a.accent);
+  a.txt(body,"Live clock on this phone. Export a 6-second animated background without the clock. Direct animated installation on Optimus 2 Pro is unverified.",14,a.gray);
+  a.button(body,"Export motion background · MP4",()->studio.video(id));
+  ScrollView scroll=new ScrollView(a);scroll.addView(body);
+  new AlertDialog.Builder(a).setTitle(Signature.names[id]).setView(scroll).setPositiveButton("Done",null)
+   .setNeutralButton(saved.contains(key)?"Unsave":"Save face",(d,i)->{
+    if(!saved.add(key))saved.remove(key);prefs.edit().putStringSet("saved",new HashSet<>(saved)).apply();refresh();
+   }).setOnDismissListener(d->{if(library)refresh();}).show();
  }
  void choose(long id){
   String key=""+id,name=names[(int)(id&15)];

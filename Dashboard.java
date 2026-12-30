@@ -83,7 +83,7 @@ final class Dashboard {
    TextView v=action(shortcuts,keys[i],()->{
     if(k==0)device(!isDevice);
     if(k==1)syncPicker();
-    if(k==2)a.studio.open();
+    if(k==2)new FaceStore(a).open();
    });
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);
    if(i==1)lp.setMargins(dp(8),0,dp(8),0);v.setLayoutParams(lp);

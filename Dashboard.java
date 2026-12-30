@@ -110,7 +110,7 @@ final class Dashboard {
   // This is a horizontal row. Reserve width for the weighted sync control.
   faces.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));faces.setMinimumWidth(dp(72));
   faces.setContentDescription("Faces");faces.setOnClickListener(v->new FaceStore(a).open());inset(faces,3,5);
-  icon(faces,R.drawable.faces,28,2);label(faces,"Faces",13,a.paper);
+  icon(faces,R.drawable.faces,28,2);label(faces,"Faces",13,a.paper).setGravity(Gravity.CENTER);
  }
  int syncChoice(){
   int k=prefs.getInt("syncChoice",0);return k>=0&&k<syncOptions.length?k:0;
@@ -215,7 +215,7 @@ final class Dashboard {
   String line=connected?(s.level>=0?s.level+"% battery":"Connected"):"Set up watch";
   Main.changed(status,"Optimus 2 Pro  ·  "+line+"  ›");
   int choice=syncChoice();
-  Main.changed(syncTitle,busy?"Syncing…":choice==0?"Sync now":"Sync "+syncOptions[choice].toLowerCase(Locale.ROOT));
+  Main.changed(syncTitle,busy?"Syncing…":choice==0?"Sync now":choice==3?"Sync SpO₂":"Sync "+syncOptions[choice].toLowerCase(Locale.ROOT));
   String detail=!connected?"Connect watch":busy?s.syncStatus:s.readState==0?"Ready":
    s.readState==2?"Updated  ·  "+s.syncStatus.substring(s.syncStatus.lastIndexOf(" ")+1):
    !s.single&&s.missing!=0?Integer.bitCount(s.missing)+" missing  ·  Tap options":"No data received";

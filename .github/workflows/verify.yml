@@ -116,7 +116,6 @@ jobs:
             if [ "$tab" = Home ]; then
               adb shell uiautomator dump /sdcard/view.xml
               adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
-              adb exec-out screencap -p > out/screens/HomeControls.png
               grep -q "Your dashboard" "$RUNNER_TEMP/view.xml"
               grep -q "Sync now" "$RUNNER_TEMP/view.xml"
               grep -q "Faces" "$RUNNER_TEMP/view.xml"
@@ -176,7 +175,9 @@ jobs:
             fi
             adb exec-out screencap -p > "out/screens/$tab.png"
           done
-          test "$(sha256sum out/screens/*.png | cut -d' ' -f1 | sort -u | wc -l)" -eq 6
+          screens=(Home Device SyncOptions Fitness Alerts Settings Crown Lab)
+          for screen in "${screens[@]}"; do test -s "out/screens/$screen.png"; done
+          test "$(sha256sum out/screens/*.png | cut -d' ' -f1 | sort -u | wc -l)" -eq "${#screens[@]}"
       - name: Verify disconnected lower button test
         run: |
           set -eu
@@ -367,7 +368,7 @@ jobs:
           "$bt/apksigner" sign --ks out/test.p12 --ks-pass pass:android out/motion.apk
           adb install out/motion.apk
           adb shell am start -W -n in.aurawear.motionproof/in.aurawear.lab.MotionProof
-          for i in $(seq 1 60); do
+          for i in $(seq 1 210); do
             if adb shell run-as in.aurawear.motionproof test -f files/motion/done; then break; fi
             sleep 1
           done
@@ -377,6 +378,7 @@ jobs:
           test "$(find out/motion -name '*.png' | wc -l)" -eq 100
           test -s out/motion/demo.mp4
           test -s out/motion/analog.mp4
+          grep -F "100 motion packages" out/motion/voyager.txt
           cat out/motion/voyager.txt
       - name: Store motion review
         if: always()

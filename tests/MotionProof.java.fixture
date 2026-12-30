@@ -50,21 +50,31 @@ public class MotionProof extends android.app.Activity {
   System.out.println("100 unique moving faces passed");
   // Exercise the actual gallery renderer and WF encoder on Android. The base
   // is synthetic, so this does not establish firmware or physical playback.
-  Signature voyager=new Signature(Arrays.asList(Signature.names).indexOf("Voyager"));
   Bitmap frame=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
   int[] rgb=new int[466*466];
-  byte[] wf=A9504.motion(MotionFixture.still(),k->{
-   frame.eraseColor(Color.BLACK);
-   voyager.draw(new Canvas(frame),466,466,k/(float)A9504.FRAMES,null,true);
-   Canvas overlay=new Canvas(frame);overlay.translate(233,233);
-   voyager.brand.watch(overlay,6,false,Color.WHITE,DialMark.AURA);
-   frame.getPixels(rgb,0,466,0,0,466,466);
-   return rgb;
-  });
-  MotionFixture.read(wf);
+  Canvas canvas=new Canvas(frame);
+  byte[] regular=MotionFixture.still(),stacked=MotionFixture.still(true);
   try(PrintWriter report=new PrintWriter(new File(dir,"voyager.txt"))){
    report.println("700 on-panel signature placements • 100 presets x 7 layouts passed");
-   report.println("Voyager • synthetic WF • "+A9504.FRAMES+" frames • animation starts at "+A9504.buffer(wf).getInt(48)+" of "+wf.length+" bytes");
+   for(int id=0;id<Signature.names.length;id++){
+    Signature art=new Signature(id);
+    int layout=id>=50&&(art.v==1||art.v==3)?6:2;
+    // Test background motion by itself. A ticking phone clock must not
+    // make the animation look valid when the underlying frames are static.
+    byte[] wf=A9504.motion(layout==6?stacked:regular,k->{
+     frame.eraseColor(Color.BLACK);
+     art.draw(canvas,466,466,k/(float)A9504.FRAMES,null,true);
+     canvas.save();canvas.translate(233,233);
+     art.brand.watch(canvas,layout,art.id<50,Color.WHITE,DialMark.AURA);
+     canvas.restore();
+     frame.getPixels(rgb,0,466,0,0,466,466);
+     return rgb;
+    });
+    MotionFixture.read(wf);
+    if(Signature.names[id].equals("Voyager"))
+     report.println("Voyager • synthetic WF • "+A9504.FRAMES+" frames • animation starts at "+A9504.buffer(wf).getInt(48)+" of "+wf.length+" bytes");
+   }
+   report.println("100 motion packages • 10 samples each • no phone clock in the frame data");
   }
   LoopVideo.encode(0,new File(dir,"demo.mp4"),n->{});
   LoopVideo.encode(0,new File(dir,"analog.mp4"),true,n->{});

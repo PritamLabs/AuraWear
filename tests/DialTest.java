@@ -93,6 +93,31 @@ public final class DialTest {
  }
  public static void main(String[] args)throws Exception{
   inspect();slots();
+  assert DialFlow.payload(669172,241,10)==239;
+  assert DialFlow.payload(2410,241,10)==241;
+  assert DialFlow.payload(2411,241,10)==241;
+  byte[] compact=DialFile.compact(true,(id,w,h)->new int[w*h]);
+  assert compact.length==669172;
+  DialFlow trial=start(compact,247);
+  int packets=0,pos=0,checksum=0;
+  while(trial.stage==DialFlow.Stage.DATA){
+   byte[] packet=trial.next();
+   packets++;
+   for(int j=3;j<packet.length;j++){
+    assert packet[j]==compact[pos++];checksum+=packet[j]&255;
+   }
+   trial.written();
+   assert trial.waitReply==(packets%10==0);
+   if(trial.waitReply){
+    if(pos==compact.length){
+     assert trial.lastData()&&trial.next()==null&&trial.confirmed==666810;
+     assert trial.verifyCode<0&&trial.finishCode<0;
+    }
+    assert trial.receive("27F2",DialFlow.frame(11,209,2).put((byte)0).putInt(checksum).putInt(pos).array());
+   }
+  }
+  assert packets==2800&&trial.confirmed==669172&&trial.stage==DialFlow.Stage.VERIFY;
+  System.out.println("280 complete windows with mandatory final acknowledgement passed");
   int[] ids={5,1,4,2};
   byte[] live=Arrays.copyOf(inventory(),23);live[2]=4;
   for(int n=0;n<4;n++)live[3+n*5]=(byte)ids[n];

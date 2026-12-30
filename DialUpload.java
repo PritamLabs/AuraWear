@@ -18,6 +18,7 @@ final class DialUpload {
    info="\nTX 27F6 · "+(flow.writing?"write callback missing":"write completed")+" · MTU "+mtu+
      "\nRX "+flow.notifications+" · last "+flow.lastRx+" · file "+flow.fileRx;
   }
+  if(flow!=null&&flow.lastData()&&!flow.writing)stage="DATA • Final batch unconfirmed • verification did not start";
   stop(stage+" • No reply"+info+"\nWait for the normal watch screen, then reconnect.");
  }
  DialFlow flow;
@@ -141,7 +142,7 @@ final class DialUpload {
   status=inspecting?"Reading watch faces…":flow.stage+"  ·  "+(100*flow.confirmed/prepared.length)+"% confirmed";
   if(flow.stage==DialFlow.Stage.FINISH)status="File verified • waiting for install reply";
   if(flow.stage==DialFlow.Stage.FILE)status="FILE • waiting for watch acknowledgement";
-  arm(flow.stage==DialFlow.Stage.FILE?30000:flow.stage==DialFlow.Stage.FINISH?60000:flow.stage==DialFlow.Stage.VERIFY?30000:15000);
+  arm(flow.lastData()?45000:flow.stage==DialFlow.Stage.FILE?30000:flow.stage==DialFlow.Stage.FINISH?60000:flow.stage==DialFlow.Stage.VERIFY?30000:15000);
   if(!link.tg.write(tx,packet))stop("Bluetooth write failed at "+flow.stage+" • reconnect");
  }
  void written(BluetoothGattCharacteristic c,int code){

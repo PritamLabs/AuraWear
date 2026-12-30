@@ -84,10 +84,10 @@ final class DialFlow {
    int i=photoIndex();
    if(i<0)return "Multiple photos • sending blocked";
    if((flags(i)&2)!=0)return "Photo active • switch to a built-in face on the watch first";
-   return eligible(i)&&!freeOnly?"Photo ID "+id(i)+" • replacement requires deletion":"Photo unavailable • sending blocked";
+   return eligible(i)&&(!freeOnly||inspecting())?"Photo ID "+id(i)+" • replacement requires deletion":"Photo unavailable • sending blocked";
   }
   if(room())return unusedId()==0?"Unclear slot IDs • sending blocked":"Available ID "+unusedId()+" • no replacement needed";
-  if(freeOnly)return "Full • this test requires a free slot";
+  if(freeOnly&&!inspecting())return "Full • this test requires a free slot";
   for(int i=0;i<installed;i++)if(eligible(i))return "Full • choose a removable face";
   return "Full • no eligible face";
  }
@@ -118,13 +118,36 @@ final class DialFlow {
  String report(){
   StringBuilder out=new StringBuilder("Watch faces · "+installed+" / "+slots);
   for(int i=0;i<installed;i++)out.append("\n").append(slotLabel(i));
-  return out.append("\n\n").append(summary()).toString();
+  return out.append("\n\n").append(checkResult.startsWith("Changed")?"Check again before sending":summary()).toString();
  }
  boolean choose(int index){
   if(waiting()||freeOnly||inspecting()||stage!=Stage.CHOOSE||!eligible(index))return false;
   confirmedChoice=true;target=replacement=id(index);
   stage=Stage.LIST; // Read again after the user confirms.
   return true;
+ }
+ boolean doubleCheck;
+ String checkResult="";
+ String difference(byte[] fresh,int count){
+  if(count!=installed)return "Face count changed from "+installed+" to "+count;
+  ByteBuffer b=ByteBuffer.wrap(fresh).order(ByteOrder.LITTLE_ENDIAN);
+  boolean[] seen=new boolean[slots+1];
+  for(int j=0;j<count;j++){
+   int n=b.getInt(3+5*j);
+   if(n<1||n>slots||seen[n])return "Invalid or duplicate face ID "+n;
+   seen[n]=true;
+   int i=0;
+   while(i<installed&&id(i)!=n)i++;
+   if(i==installed)return "Unexpected face ID "+n;
+   int old=flags(i),now=fresh[7+5*j]&255;
+   if(now!=old){
+    int diff=old^now;
+    String why=(diff&2)!=0?((now&2)!=0?"became active":"became inactive"):
+      (diff&1)!=0?"removal permission changed":(diff&12)!=0?"type changed":"status changed";
+    return "ID "+n+" • "+why+" ("+old+" → "+now+")";
+   }
+  }
+  return null;
  }
  void list(byte[] packet,int count){
   if(count>64||packet.length<3+5*count){fail("invalid dial list");return;}
@@ -155,7 +178,10 @@ final class DialFlow {
    stage=Stage.OPEN;return;
   }
   if(confirmedChoice){
-   if(!Arrays.equals(fresh,inventory)||(replacement==0&&(target==0||target!=unusedId()))){fail("Face list changed • select again");return;}
+   String change=difference(fresh,count);
+   if(change!=null){fail(change+" • select again");return;}
+   inventory=fresh;
+   if(replacement==0&&(target==0||target!=unusedId())){fail("Free ID changed • select again");return;}
    if(replacement!=0){
     if(freeOnly||target!=replacement){fail("Selection mismatch • nothing removed");return;}
     for(int i=0;i<installed;i++)if(id(i)==replacement&&eligible(i)){stage=Stage.REMOVE;return;}
@@ -164,6 +190,11 @@ final class DialFlow {
    stage=Stage.OPEN;return;
   }
   if(waiting()&&count!=installed){fail("Face count changed • reopen Studio");return;}
+  if(inspecting()&&doubleCheck){
+   if(inventory==null){installed=count;inventory=fresh;stage=Stage.LIST;return;}
+   String change=difference(fresh,count);
+   checkResult=change!=null?"Changed • "+change:Arrays.equals(inventory,fresh)?"Both reads match":"Same IDs and status • order changed";
+  }
   installed=count;inventory=fresh;
   if(inspecting()){stage=Stage.DONE;return;}
   if(slots==0||count>slots){fail(report());return;}

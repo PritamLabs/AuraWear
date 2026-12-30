@@ -26,7 +26,7 @@ final class DialUpload {
  String status="No transfer yet";
  int mtu,tx;
  long started;
- boolean inspecting;
+ boolean inspecting,secondRead;
  DialFlow completed;
  void saveReport(String result){
   if(link.syncPrefs!=null)link.syncPrefs.edit().putString("dialReport",java.time.LocalDateTime.now().withNano(0).toString().replace('T',' ')+"\n"+result).apply();
@@ -67,7 +67,7 @@ final class DialUpload {
  void start(byte[] data){
   String why=check(data==null);
   if(why!=null){if(!active())status=why;return;}
-  inspecting=data==null;fileReady=false;link.busy=true;prepared=data;started=SystemClock.elapsedRealtime();
+  secondRead=false;inspecting=data==null;fileReady=false;link.busy=true;prepared=data;started=SystemClock.elapsedRealtime();
   status="Checking Bluetooth packet size…";
   if(mtu>=41){begin();return;}
   arm(12000);
@@ -80,7 +80,7 @@ final class DialUpload {
   mtu=size;begin();
  }
  void begin(){
-  flow=inspecting?new DialFlow():new DialFlow(prepared,mtu);flow.freeOnly=inspecting||prepared.length<8||prepared[0]!=87||prepared[1]!=70;pump();
+  flow=inspecting?new DialFlow():new DialFlow(prepared,mtu);flow.doubleCheck=inspecting;flow.freeOnly=inspecting||prepared.length<8||prepared[0]!=87||prepared[1]!=70;pump();
  }
  void arm(int ms){
   link.h.removeCallbacks(timeout);link.h.postDelayed(timeout,ms);
@@ -122,7 +122,7 @@ final class DialUpload {
    }
    if(inspecting){
     String previous=link.syncPrefs==null?"":link.syncPrefs.getString("dialLastTarget","");
-    stop(flow.error!=null?flow.error:flow.report()+(previous.isEmpty()?"":"\n\nLast requested replacement · "+previous)+"\n\nRead only • no faces changed");
+    stop(flow.error!=null?flow.error:flow.checkResult+"\n"+flow.report()+(previous.isEmpty()?"":"\n\nLast requested replacement · "+previous)+"\n\nRead only • no faces changed");
     return;
    }
    if(flow.error==null){checkInstall();return;}
@@ -133,6 +133,21 @@ final class DialUpload {
   if(SystemClock.elapsedRealtime()-started>600000){stop("Transfer exceeded ten minutes");return;}
   if(flow.writing||flow.waitReply)return;
   if(!link.compatible()){stop("Watch connection changed");return;}
+  if(!secondRead&&flow.doubleCheck&&flow.inventory!=null&&flow.stage==DialFlow.Stage.LIST){
+   if(settle!=null)return;
+
+   link.h.removeCallbacks(timeout);
+   DialFlow expected=flow;
+   status="First list received • checking again in 3 seconds…";
+   settle=()->{
+    if(flow!=expected)return;
+    settle=null;
+
+    secondRead=true;
+    pump();
+   };
+   link.h.postDelayed(settle,3000);return;
+  }
   if(flow.stage==DialFlow.Stage.FILE&&!fileReady){
    // Let the watch enter its receive screen before the single file header.
    if(settle!=null)return;

@@ -51,6 +51,31 @@ public final class DialTest {
   }
   System.out.println("Padded 5/5 and 4/5 lists, ID 2, changed and truncated records passed");
  }
+ static void reorder(){
+  byte[] list=DialFlow.frame(28,14,2).put((byte)4).putInt(1).put((byte)1).putInt(2).put((byte)1)
+    .putInt(5).put((byte)2).putInt(3).put((byte)13).array();
+  int tests=0;
+  for(int a=0;a<4;a++)for(int b=0;b<4;b++)for(int c=0;c<4;c++)for(int d=0;d<4;d++){
+   if(a==b||a==c||a==d||b==c||b==d||c==d)continue;
+   ByteBuffer out=DialFlow.frame(23,14,2).put((byte)4);
+   for(int row:new int[]{a,b,c,d})out.put(list,3+5*row,5);
+   DialFlow f=full(list,true);assert f.choose(3);
+   f.next();f.written();assert f.reply(false,out.array());
+   assert Arrays.equals(f.next(),new byte[]{3,(byte)228,2,3,0,0,0});tests++;
+   DialFlow read=new DialFlow();read.doubleCheck=true;profile(read,true);
+   for(byte[] data:new byte[][]{list,out.array()}){
+    assert Arrays.equals(read.next(),new byte[]{14,2});read.written();assert read.reply(false,data);
+   }
+   assert read.ended()&&read.next()==null&&!read.removeSent;
+   assert read.checkResult.contains(a==0&&b==1&&c==2?"match":"order changed");
+   for(int pos=0;pos<4;pos++)for(int bit=1;bit<=128;bit*=2){
+    byte[] changed=out.array().clone();changed[7+pos*5]^=bit;
+    f=full(list,true);assert f.choose(3);f.next();f.written();assert f.reply(false,changed);
+    assert f.ended()&&!f.removeSent&&f.next()==null;
+   }
+  }
+  assert tests==24;System.out.println("24 reordered checks, read-only checks and 768 flag changes passed");
+ }
  static void removal33(){
   for(int state=0;state<5;state++){
    byte[] list=DialFlow.frame(40,14,2).put((byte)4).putInt(1).put((byte)1).putInt(2).put((byte)1).putInt(5).put((byte)2).putInt(3).put((byte)13).array();
@@ -192,7 +217,7 @@ public final class DialTest {
   return f;
  }
  public static void main(String[] args)throws Exception{
-  removal33();inspect();slots();paddedList();photoUpdate();
+  reorder();removal33();inspect();slots();paddedList();photoUpdate();
   assert DialFlow.payload(219730,241,10)==239;
   assert DialFlow.payload(254008,241,10)==231;
   try{new A9504(new byte[]{1,2});throw new AssertionError();}catch(java.io.IOException expected){}

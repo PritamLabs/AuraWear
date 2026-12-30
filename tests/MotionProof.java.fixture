@@ -2,9 +2,16 @@ package in.aurawear.lab;
 import android.graphics.*;
 import java.io.*;
 import java.util.*;
-public class MotionProof {
- public static void main(String[] args)throws Exception{
-  File dir=new File("/data/local/tmp/aura-proof");dir.mkdirs();
+public class MotionProof extends android.app.Activity {
+ protected void onCreate(android.os.Bundle state){
+  super.onCreate(state);
+  new Thread(()->{
+   try{File dir=new File(getFilesDir(),"motion");render(dir);new File(dir,"done").createNewFile();}
+   catch(Throwable e){android.util.Log.e("MotionProof","Failure",e);}
+  }).start();
+ }
+ public static void render(File dir)throws Exception{
+  dir.mkdirs();
   Calendar cal=Calendar.getInstance();cal.set(2026,6,18,10,8,25);
   Bitmap a=Bitmap.createBitmap(256,256,Bitmap.Config.ARGB_8888),b=a.copy(Bitmap.Config.ARGB_8888,true);
   Set<Integer> hashes=new HashSet<>();

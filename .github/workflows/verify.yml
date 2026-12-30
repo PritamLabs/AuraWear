@@ -296,10 +296,20 @@ jobs:
           jar="$ANDROID_HOME/platforms/android-35/android.jar"
           javac -source 11 -target 11 -d out/proof -cp "$jar" out/MotionProof.java Signature.java LoopVideo.java
           "$ANDROID_HOME/build-tools/35.0.0/d8" --lib "$jar" --min-api 31 --output out/proof.zip out/proof/in/aurawear/lab/*.class
-          adb push out/proof.zip /data/local/tmp/proof.zip
-          adb shell chmod 444 /data/local/tmp/proof.zip
-          adb shell CLASSPATH=/data/local/tmp/proof.zip app_process /system/bin in.aurawear.lab.MotionProof || { adb pull /data/local/tmp/aura-proof out/motion || true; exit 1; }
-          adb pull /data/local/tmp/aura-proof out/motion
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="in.aurawear.motionproof"><uses-sdk android:minSdkVersion="31" android:targetSdkVersion="34"/><application android:debuggable="true"><activity android:name="in.aurawear.lab.MotionProof" android:exported="true"/></application></manifest>' > out/AndroidManifest.xml
+          "$bt/aapt2" link -I "$jar" --manifest out/AndroidManifest.xml -o out/motion.apk
+          (cd out && unzip -o proof.zip classes.dex && zip -q motion.apk classes.dex)
+          "$bt/apksigner" sign --ks out/test.p12 --ks-pass pass:android out/motion.apk
+          adb install out/motion.apk
+          adb shell am start -W -n in.aurawear.motionproof/in.aurawear.lab.MotionProof
+          for i in $(seq 1 60); do
+            if adb shell run-as in.aurawear.motionproof test -f files/motion/done; then break; fi
+            sleep 1
+          done
+          adb logcat -d -s MotionProof AndroidRuntime | tail -40
+          adb exec-out run-as in.aurawear.motionproof tar -C files -cf - motion | tar -C out -xf -
+          test -f out/motion/done
           test "$(find out/motion -name '*.png' | wc -l)" -eq 100
           test -s out/motion/demo.mp4
       - name: Store motion review

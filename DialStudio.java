@@ -238,7 +238,7 @@ final class DialStudio {
   rows.removeAllViews();
   a.txt(rows,"Choose within 90 seconds. Numbers follow the watch list. If unsure, cancel.",14,a.gray);
   boolean photo=snapshot.hasPhoto();
-  if(photo)a.txt(rows,"Only the existing photo can be updated. Other faces are locked.",15,a.accent);
+  if(photo)a.txt(rows,"Only the existing photo can be replaced. This deletes it first. Other faces are locked.",15,a.accent);
   else if(!snapshot.room())a.txt(rows,"All slots used. Choose one removable face. Active and protected faces are locked.",15,a.accent);
   if(!photo&&snapshot.room()){
    a.txt(rows,"Aura will recheck the list and use the available ID for this experimental install. No replacement requested.",14,a.accent);
@@ -256,8 +256,9 @@ final class DialStudio {
     if(!upload.choosing(snapshot))return;
     rows.removeAllViews();
     a.txt(rows,label,18,a.paper);
-    a.txt(rows,photo?"Experimental update without a delete command. The watch may overwrite your photo even if installation fails. Aura has no backup.":"Aura will delete this face first. It will be lost even if the new installation fails. Aura has no backup. Keep the watch nearby and connected.",15,a.accent);
-    a.button(rows,(photo?"Update Photo ID ":"Delete and replace ID ")+snapshot.id(slot),()->{
+    a.txt(rows,photo?"Permanently delete Photo ID "+snapshot.id(slot)+" before uploading? Even with a free slot, this removes the old photo. If installation fails it cannot be restored by Aura. Cancel to keep it.":"Aura will delete this face first. It will be lost even if the new installation fails. Aura has no backup. Keep the watch nearby and connected.",15,a.accent);
+    a.button(rows,"Cancel and keep current face",()->{if(upload.choosing(snapshot))upload.stop("Cancelled • no changes made");});
+    a.button(rows,(photo?"Delete & replace Photo ID ":"Delete and replace ID ")+snapshot.id(slot),()->{
      rows.removeAllViews();
      if(WatchLink.current!=upload.link||WatchLink.screen!=a){
       if(upload.choosing(snapshot))upload.stop("Connection changed");

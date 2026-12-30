@@ -55,22 +55,32 @@ public final class DialTest {
   for(int count:new int[]{4,5}){
    byte[] list=DialFlow.frame(40,14,2).put((byte)count).putInt(5).put((byte)2)
     .putInt(1).put((byte)1).putInt(2).put((byte)1).putInt(3).put((byte)13).putInt(4).put((byte)9).array();
-   for(int scenario=0;scenario<3;scenario++){
+   for(int scenario=0;scenario<6;scenario++){
     DialFlow f=full(list,true);
     assert !f.add()&&!f.choose(1)&&f.choose(3)&&f.target==3;
     assert Arrays.equals(f.next(),new byte[]{14,2});f.written();
     byte[] fresh=list.clone();if(scenario==0)fresh[22]=15;
     assert f.reply(false,fresh)&&!f.removeSent;
     if(scenario==0){assert f.ended()&&f.next()==null;continue;}
+    assert Arrays.equals(f.next(),new byte[]{3,(byte)228,2,3,0,0,0});
+    ok(f,3,228,scenario==3?3:1);
+    if(scenario==3){assert f.ended()&&f.next()==null;continue;}
+    assert Arrays.equals(f.next(),new byte[]{14,2});
+    byte[] after=list.clone();after[2]=(byte)(count-1);
+    if(count==5)System.arraycopy(list,23,after,18,5);
+    if(scenario==4)after[3]=3;
+    f.written();assert f.reply(false,scenario==5?list:after);
+    if(scenario>=4){assert !f.removed&&f.ended()&&f.next()==null;continue;}
+    assert f.removed&&f.target==3;
     command(f,1);ok(f,3,228,scenario==1?6:1);
     if(scenario==1)assert f.ended()&&f.next()==null&&f.offset==0;
     else assert f.stage==DialFlow.Stage.FILE;
-    assert !f.removeSent;
+    assert f.removeSent&&f.removed;
    }
    for(int flag:new int[]{12,15}){byte[] bad=list.clone();bad[22]=(byte)flag;assert full(bad,true).ended();}
    list[12]=13;assert full(list,true).ended();
   }
-  System.out.println("4/5 and 5/5 Photo ID 3, no removal, no fallback on code 6 passed");
+  System.out.println("4/5 and 5/5 Photo ID 3, confirmed removal, no fallback after rejection passed");
  }
  static void slots(){
   byte[] list=inventory();

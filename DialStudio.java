@@ -40,6 +40,7 @@ final class DialStudio {
   LinearLayout controls=a.horizontal(box);
   a.button(controls,"Choose photo",()->launch(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),PHOTO));
   a.button(controls,"Send to watch",this::transfer);a.split(controls);
+  a.button(box,"Check watch faces",this::inspect);
   position=a.txt(box,"Clock position   ·   "+layouts[layoutIndex]+"   ›",16,a.accent);
   position.setGravity(Gravity.CENTER_VERTICAL);position.setMinHeight(a.dp(48));
   position.setOnClickListener(v->new AlertDialog.Builder(a).setTitle("Position on watch")
@@ -83,7 +84,6 @@ final class DialStudio {
   });
   LinearLayout tools=a.disclosure(box,"Templates & install report");
   a.button(tools,"Import A9504 ZIP",this::pickPack);
-  a.button(tools,"Check watch faces",this::inspect);
   a.button(tools,"Last install report",()->{
    WatchLink w=WatchLink.current;
    if(w==null||!w.compatible()||w.syncPrefs==null){note("Connect the watch to read its last report");return;}

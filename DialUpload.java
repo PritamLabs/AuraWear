@@ -131,6 +131,9 @@ final class DialUpload {
   }
   tx=flow.fileChannel()?0x27f6:0x27f1;
   byte[] packet=flow.next();
+  if(flow.stage==DialFlow.Stage.OPEN&&flow.target>0){
+   saveReport("Started • final result pending\n"+flow.receipt());
+  }
   if(flow.stage==DialFlow.Stage.OPEN&&flow.replacement>0&&link.syncPrefs!=null){
    for(int i=0;i<flow.installed;i++)if(flow.id(i)==flow.replacement)
     link.syncPrefs.edit().putString("dialLastTarget",flow.slotLabel(i)).apply();
@@ -159,7 +162,7 @@ final class DialUpload {
   if(completed!=null){
    status=reason+"\n"+completed.receipt();
    saveReport(status);completed=null;
-  }else if(!inspecting&&flow!=null&&fileReady){
+  }else if(!inspecting&&flow!=null&&(fileReady||flow.target>0)){
    status=reason+"\n"+flow.receipt();
    saveReport(status);
   }else status=reason+(inspecting||flow==null?"":" • "+flow.confirmed+" B confirmed");

@@ -138,9 +138,10 @@ final class FaceStore {
   recent.remove(key);recent.add(0,key);if(recent.size()>8)recent.remove(recent.size()-1);
   prefs.edit().putString("recent",android.text.TextUtils.join(",",recent)).apply();
   LinearLayout body=new LinearLayout(a);body.setOrientation(1);int pad=a.dp(18);body.setPadding(pad,0,pad,0);
-  body.addView(new Live(id,true),-1,a.dp(268));
+  body.addView(new Live(id,true),-1,a.dp(228));
   a.txt(body,(id<50?"Crown":"Digital")+"   /   "+String.format(Locale.ROOT,"%02d",id%50+1)+" of 50",16,a.accent);
-  a.txt(body,"Live clock on this phone. Export a 6-second animated background without the clock. Direct animated installation on Optimus 2 Pro is unverified.",14,a.gray);
+  a.txt(body,"Animated on your phone. On the watch, choose a still frame with live digital time.",14,a.gray);
+  a.button(body,"Apply still to watch",()->studio.applyFrame(id));
   a.button(body,"Export motion background · MP4",()->studio.video(id));
   ScrollView scroll=new ScrollView(a);scroll.addView(body);
   new AlertDialog.Builder(a).setTitle(Signature.names[id]).setView(scroll).setPositiveButton("Done",null)

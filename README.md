@@ -1,12 +1,16 @@
 # Aura Wear
 
-[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.53
+[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.54
 
 Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and send a fixed test alert. PritamLabs develops Aura Wear independently of the manufacturer.
 
 **[Archived 0.1.24 test APK](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk)** · [Checksums](docs/APK-SHA256SUMS) · [Verify the signature](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
 
 > This build uses a test certificate. Saved stress readings still need confirmation on a physical watch. Use it for testing and keep any important records separately.
+
+## 0.1.54 • Apply a gallery frame
+
+Open Crown or Digital and select Apply still to watch. Scrub the six-second animation, position the native digital clock and review before transfer. The app renders only the background and keeps the existing A9504 photo validation and replacement confirmation. Returning restores the previous Custom draft. Animated installation and live analog hands are unsupported by this transfer path.
 
 ## 0.1.53 • Signature motion
 

@@ -188,6 +188,8 @@ final class DialStudio {
   a.txt(body,"A9504  ·  WF "+(index+1)+"  ·  "+source.faces[index].length+" B",16,a.paper);
   a.txt(body,custom?"Your background with the watch’s clock. Time and position shown are approximate.":"Original template unchanged. Sample time shown.",14,a.gray);
   a.txt(body,"Experimental • check the watch list before sending. Keep the watch nearby until installation finishes.",14,a.accent);
+  a.button(body,"Save for Fastrack",()->saveForFastrack(base));
+  a.txt(body,"466 × 466 PNG without the clock. In Fastrack, open Watch faces → Custom and select this image.",13,a.gray);
   String why=link==null?"Connect your Optimus 2 Pro first":link.dial.check();
   if(why!=null)a.txt(body,why,15,a.paper);
   AlertDialog prompt=new AlertDialog.Builder(a).setTitle(custom?"My design":"Original template").setView(scroll)
@@ -206,7 +208,7 @@ final class DialStudio {
       if(link!=WatchLink.current||link.gatt!=original||WatchLink.screen!=a){note("Connection changed. Preview again.");return;}
       String error=link.dial.check();
       if(error!=null){note(error);return;}
-      link.dial.start(data);progress(link);
+      link.dial.start(data);progress(link,base);
      });
     }catch(RuntimeException e){a.ui.post(()->{prompt.dismiss();note("WF validation failed. Nothing sent.");});}
    },"Aura-dial").start();
@@ -271,7 +273,11 @@ final class DialStudio {
   }
   a.button(rows,"Cancel transfer",()->{if(upload.choosing(snapshot))upload.stop("Cancelled • no file sent");});
  }
- void progress(WatchLink link){
+ void saveForFastrack(Bitmap base){
+  output=base;launch(create("image/png","Aura-Fastrack-466.png"),PNG);
+ }
+ void progress(WatchLink link){progress(link,null);}
+ void progress(WatchLink link,Bitmap art){
   ScrollView scroll=new ScrollView(a);
   LinearLayout panel=new LinearLayout(a);panel.setOrientation(LinearLayout.VERTICAL);
   panel.setPadding(a.dp(22),a.dp(12),a.dp(22),a.dp(8));scroll.addView(panel);
@@ -282,14 +288,26 @@ final class DialStudio {
    .setView(scroll).setCancelable(false).setPositiveButton("Close",null).show();
   p.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   new Runnable(){
-   DialFlow selection;
+   DialFlow selection,waiting;
    public void run(){
     if(!p.isShowing()||a.isDestroyed())return;
     boolean live=link.dial.active();
     p.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(!live);
-    if(link.dial.choosing(link.dial.flow)){
+    DialFlow current=link.dial.flow;
+    if(live&&current!=null&&current.waiting()){
+     if(waiting!=current){
+      waiting=current;selection=null;rows.removeAllViews();
+      a.txt(rows,"On the watch, hold the clock, swipe to a different face and tap to apply. Leave this screen open. Aura checks every 3 seconds. Nothing is deleted automatically.",15,a.paper);
+      if(art!=null)a.button(rows,"Stop & save for Fastrack",()->{
+       if(link.dial.flow!=current||!current.waiting())return;
+       link.dial.stop("No changes made");p.dismiss();saveForFastrack(art);
+      });
+      a.button(rows,"Cancel",()->{if(link.dial.flow==current&&current.waiting())link.dial.stop("Cancelled • no changes made");});
+     }
+    }else if(link.dial.choosing(current)){
+     waiting=null;
      if(selection!=link.dial.flow){selection=link.dial.flow;picker(rows,link.dial,selection);}
-    }else if(selection!=null){rows.removeAllViews();selection=null;scroll.scrollTo(0,0);}
+    }else if(selection!=null||waiting!=null){waiting=null;rows.removeAllViews();selection=null;scroll.scrollTo(0,0);}
     info.setText(link.dial.status+(live&&selection==null?"\n\nKeep the watch close and leave Bluetooth on.":""));
     if(live)a.ui.postDelayed(this,350);
     else p.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -361,7 +379,7 @@ final class DialStudio {
      try(java.io.OutputStream out=r.openOutputStream(uri,"wt")){
       if(out==null||!image.compress(Bitmap.CompressFormat.PNG,100,out))throw new java.io.IOException();
      }
-     note("Saved 1080 × 1080 PNG");
+     note("Saved "+image.getWidth()+" × "+image.getHeight()+" PNG");
     }else note("Open the studio and try again");
    }catch(Exception e){note("File unavailable. Try another file or location.");}
   },"Aura-artwork").start();

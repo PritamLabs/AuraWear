@@ -112,6 +112,7 @@ final class DialUpload {
     return;
    }
    if(flow.error==null){checkInstall();return;}
+   if(flow.error.startsWith("LIST •")&&!flow.removeSent){stop(flow.error+"\nNo changes made");return;}
    stop(flow.error+flow.detail()+" • MTU "+mtu+(flow.stage==DialFlow.Stage.FAILED&&flow.error.startsWith("OPEN • watch code")?" • request declined, no file data sent":" • reconnect before retrying"));return;
   }
   if(SystemClock.elapsedRealtime()-started>600000){stop("Transfer exceeded ten minutes");return;}

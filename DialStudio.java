@@ -152,7 +152,7 @@ final class DialStudio {
   option(options,"Position",layouts,layoutIndex,i->layoutIndex=i);
   a.txt(options,"Clock colour",15,a.gray);
   swatches(options,inks,clockTone,i->clockTone=i);
-  Switch markers=a.toggle();markers.setText("Minute markers");markers.setChecked(true);
+  Switch markers=a.toggle();markers.setText("Minute markers");markers.setChecked(ticks);
   markers.setOnCheckedChangeListener((v,on)->{ticks=on;view.invalidate();});options.addView(markers,-1,a.dp(46));
   a.button(body,"Send to watch",this::transfer);
   Dialog sheet=editor=new AlertDialog.Builder(a).setTitle(Signature.names[id]+"  ·  Watch preview")

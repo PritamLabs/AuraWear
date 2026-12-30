@@ -73,6 +73,39 @@ final class A9504 {
   paint(b,b.getInt(72),b.getInt(92),thumbnail);
   b.putInt(4,sum(out));check(out);return out;
  }
+ // The allowlisted archive stores one 4-bit coverage plane per numeric glyph.
+ interface Raster {int[] pixels(int digit,int width,int height);}
+ static int record(byte[] data,int digit){
+  ByteBuffer b=buffer(data);
+  int bank=b.getInt(92),end=bank+b.getInt(bank+4);
+  if(b.getInt(bank)!=0x544e4f46||end>data.length||digit<0||digit>9||b.getShort(bank+64)!=46)
+   throw new IllegalArgumentException("Clock font");
+  int table=bank+86+digit*3;
+  int r=bank+(b.getInt(table)&0xffffff);
+  if(r<bank+300||r+6>=end)throw new IllegalArgumentException("Digit");
+  int w=data[r+2]&255,h=data[r+3]&255,next=r+6+(w*h+1)/2;
+  if(w<10||w>90||h<50||h>120||next>end||
+    (digit<9&&next!=bank+(b.getInt(table+3)&0xffffff)))throw new IllegalArgumentException("Digit size");
+  return r;
+ }
+ static byte[] clock(byte[] source,int tint,Raster raster){
+  check(source);
+  byte[] out=source.clone();
+  ByteBuffer b=buffer(out);
+  if(b.getInt(15)!=-1||(tint>>>24)!=255)throw new IllegalArgumentException("Clock colour");
+  b.putInt(15,tint);
+  if(raster!=null)for(int d=0;d<10;d++){
+   int r=record(source,d),w=source[r+2]&255,h=source[r+3]&255;
+   int[] px=raster.pixels(d,w,h);
+   if(px.length!=w*h)throw new IllegalArgumentException("Clock pixels");
+   for(int i=0;i<px.length;i+=2){
+    int lo=((px[i]>>>24)*14+127)/255;
+    int hi=i+1<px.length?((px[i+1]>>>24)*14+127)/255:0;
+    out[r+6+i/2]=(byte)(lo|(hi<<4));
+   }
+  }
+  b.putInt(4,sum(out));check(out);return out;
+ }
  static int rgb(int p){return ((p>>>8)&0xf800)|((p>>>5)&0x7e0)|((p>>>3)&31);}
  // Preserve both bank sizes and every font pointer. Spread a fixed run budget
  // across rows. Keep hard edges, then use spare runs for smoother gradients.

@@ -31,24 +31,94 @@ final class DialStudio {
   shade=prefs.getInt("shade",34);ticks=prefs.getBoolean("ticks",true);
   color=prefs.getInt("color",0);style=prefs.getInt("style",0);font=prefs.getInt("font",0);
  }
+ int faceFont,clockTone,handStyle;
+ boolean analog;
+ Dialog editor;
+ final String[] fontNames={"Original","Bold","Serif","Mono"};
+ final int[] inks={Color.WHITE,0xffd5baff,0xffa7f3d0,0xffffbe96,0xff99dcff,0xffffb3cd};
+ LinearLayout group(LinearLayout parent){
+  LinearLayout b=new LinearLayout(a);b.setOrientation(1);b.setBackground(a.shape(a.dusk,22));
+  b.setPadding(a.dp(16),a.dp(8),a.dp(16),a.dp(8));
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=a.dp(12);parent.addView(b,lp);return b;
+ }
+ void swatches(LinearLayout parent,int[] tones,int initial,java.util.function.IntConsumer apply){
+  LinearLayout row=a.horizontal(parent);
+  String[] names={"White","Lilac","Mint","Peach","Sky","Rose"};
+  for(int i=0;i<tones.length;i++){
+   int k=i;TextView v=new TextView(a);v.setGravity(Gravity.CENTER);v.setTextSize(19);v.setTextColor(0xff21182b);
+   v.setContentDescription(names[i+6-tones.length]);v.setText(initial==k?"✓":"");v.setSelected(initial==k);
+   android.graphics.drawable.GradientDrawable circle=a.shape(tones[i],24);
+   circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+   int size=a.dp(Math.min(36,(a.getResources().getConfiguration().screenWidthDp-68)/tones.length-4));
+   circle.setSize(size,size);
+   android.graphics.drawable.LayerDrawable bg=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{circle});
+   bg.setLayerGravity(0,Gravity.CENTER);bg.setLayerSize(0,size,size);v.setBackground(bg);
+   row.addView(v,new LinearLayout.LayoutParams(0,a.dp(48),1));
+   v.setOnClickListener(x->{apply.accept(k);view.invalidate();for(int j=0;j<row.getChildCount();j++){
+    TextView item=(TextView)row.getChildAt(j);item.setSelected(j==k);item.setText(j==k?"✓":"");
+   }});
+  }
+ }
+ TextView option(LinearLayout parent,String title,String[] names,int initial,java.util.function.IntConsumer apply){
+  TextView v=a.txt(parent,title+"    ·    "+names[initial],16,a.paper);v.setMinHeight(a.dp(50));
+  v.setGravity(Gravity.CENTER_VERTICAL);v.setLayoutParams(new LinearLayout.LayoutParams(-1,-2));v.setCompoundDrawablesWithIntrinsicBounds(0,0,R.drawable.forward,0);
+  v.setTag(initial);
+  v.setOnClickListener(x->new AlertDialog.Builder(a).setTitle(title).setSingleChoiceItems(names,(int)v.getTag(),(d,i)->{
+   v.setTag(i);v.setText(title+"    ·    "+names[i]);apply.accept(i);view.invalidate();d.dismiss();
+  }).setNegativeButton("Cancel",null).show());
+  return v;
+ }
+ void saveImage(){
+  output=Bitmap.createBitmap(1080,1080,Bitmap.Config.ARGB_8888);paint(new Canvas(output),1080,1080);
+  launch(create("image/png","Aura-Dial.png"),PNG);
+ }
  void open(){
-  LinearLayout box=new LinearLayout(a);box.setOrientation(1);
-  int p=a.dp(20);box.setPadding(p,p/2,p,p);
-  view=new Dial();
-  box.addView(view,-1,a.dp(218));
-  a.txt(box,"Phone preview • the watch uses its own digital clock. Pick a layout before sending.",14,a.gray);
-  LinearLayout controls=a.horizontal(box);
-  a.button(controls,"Choose photo",()->launch(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),PHOTO));
-  a.button(controls,"Send to watch",this::transfer);a.split(controls);
-  a.button(box,"Check watch faces",this::inspect);
-  position=a.txt(box,"Clock position   ·   "+layouts[layoutIndex]+"   ›",16,a.accent);
-  position.setGravity(Gravity.CENTER_VERTICAL);position.setMinHeight(a.dp(48));
-  position.setOnClickListener(v->new AlertDialog.Builder(a).setTitle("Position on watch")
-    .setSingleChoiceItems(layouts,layoutIndex,(d,i)->{setLayout(i);position.setText("Clock position   ·   "+layouts[i]+"   ›");d.dismiss();})
-    .setNegativeButton("Close",null).show());
-  WatchLink lastLink=WatchLink.current;
-  if(lastLink!=null&&!"No transfer yet".equals(lastLink.dial.status))a.txt(box,lastLink.dial.status,13,a.gray);
-  LinearLayout frame=a.disclosure(box,"Photo framing & markers");
+  if(editor!=null&&editor.isShowing())return;
+  analog=false;faceFont=prefs.getInt("digits",0);clockTone=prefs.getInt("ink",0);
+  Dialog dialog=editor=new Dialog(a,android.R.style.Theme_Material_NoActionBar);
+  int p=a.dp(18);
+  LinearLayout root=new LinearLayout(a);root.setOrientation(1);root.setBackgroundColor(a.ink);root.setPadding(p,0,p,a.dp(6));
+  LinearLayout top=a.horizontal(root);
+  TextView back=a.txt(top,"‹",34,a.paper);back.setContentDescription("Back");back.setOnClickListener(v->dialog.dismiss());
+  back.setLayoutParams(new LinearLayout.LayoutParams(a.dp(40),a.dp(58)));back.setGravity(Gravity.CENTER_VERTICAL);
+  TextView title=a.txt(top,"Watch face studio",23,a.paper);title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+  TextView gallery=a.txt(top,"Gallery",15,a.accent);gallery.setGravity(Gravity.CENTER);gallery.setMinHeight(a.dp(48));
+  gallery.setOnClickListener(v->{dialog.dismiss();new FaceStore(a).open();});
+  ScrollView scroll=new ScrollView(a);scroll.setVerticalScrollBarEnabled(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  LinearLayout box=new LinearLayout(a);box.setOrientation(1);scroll.addView(box);
+  LinearLayout modes=a.horizontal(box);modes.setPadding(6,6,6,6);modes.setBackground(a.shape(a.dusk,26));
+  TextView digital=a.txt(modes,"Digital",15,a.paper),hands=a.txt(modes,"Analog",15,a.paper);
+  for(TextView tab:new TextView[]{digital,hands}){
+   tab.setGravity(Gravity.CENTER);tab.setLayoutParams(new LinearLayout.LayoutParams(0,a.dp(44),1));tab.setTypeface(Typeface.DEFAULT_BOLD);
+  }
+  view=new Dial();view.setContentDescription("Phone preview");
+  LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-1,a.dp(Math.min(250,a.getResources().getConfiguration().screenHeightDp/3)));
+  vp.setMargins(0,p,0,a.dp(6));box.addView(view,vp);
+  TextView hint=a.txt(box,"",13,a.gray);hint.setGravity(Gravity.CENTER);hint.setLayoutParams(new LinearLayout.LayoutParams(-1,-2));hint.setPadding(0,0,0,a.dp(14));
+  LinearLayout clock=group(box),mechanical=group(box);
+  position=option(clock,"Position",layouts,layoutIndex,this::setLayout);
+  option(clock,"Clock font",fontNames,faceFont,i->{faceFont=i;prefs.edit().putInt("digits",i).apply();});
+  a.txt(clock,"Clock colour",15,a.gray);
+  swatches(clock,inks,clockTone,i->{clockTone=i;prefs.edit().putInt("ink",i).apply();});
+  option(mechanical,"Hands",new String[]{"Lumen","Precision","Diver"},handStyle,i->handStyle=i);
+  LinearLayout art=group(box);
+  LinearLayout photoRow=a.actions(art);
+  a.button(photoRow,"Choose photo",()->launch(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),PHOTO));
+  a.button(photoRow,"Reset photo",()->{photo=null;zoom=0;panX=panY=50;dialog.dismiss();open();});a.split(photoRow);
+  a.txt(art,"Dial accent",15,a.gray);swatches(art,palette,color,i->{color=i;save();});
+  Button primary=a.button(root,"Send to watch",()->{if(analog)saveImage();else transfer();});
+  java.util.function.Consumer<Boolean> select=isAnalog->{
+   analog=isAnalog;
+   for(TextView tab:new TextView[]{digital,hands}){
+    boolean selected=(tab==hands)==analog;
+    tab.setSelected(selected);tab.setBackground(selected?a.shape(0xff51406e,24):null);tab.setTextColor(selected?a.paper:a.gray);
+   }
+   hint.setText(analog?"Live preview only  ·  Save as a still image":"Optimus 2 Pro  ·  Approximate clock preview");
+   clock.setVisibility(analog?View.GONE:View.VISIBLE);mechanical.setVisibility(analog?View.VISIBLE:View.GONE);
+   primary.setText(analog?"Save PNG":"Send to watch");view.invalidate();
+  };
+  hands.setOnClickListener(v->select.accept(true));digital.setOnClickListener(v->select.accept(false));select.accept(false);
+  LinearLayout frame=a.disclosure(art,"Framing & markers");
   slider(frame,"Zoom",zoom,n->zoom=n);
   slider(frame,"Horizontal position",panX,n->panX=n);
   slider(frame,"Vertical position",panY,n->panY=n);
@@ -58,23 +128,7 @@ final class DialStudio {
   a.txt(frame,"Pan after zooming. Changes apply to My design.",13,a.gray);
   a.button(frame,"Import HWT / ZIP artwork",()->launch(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),ART));
   a.txt(frame,"Reads a standalone background image only. Native clocks, encrypted themes and compiled resources are unsupported.",13,a.gray);
-  a.button(frame,"Remove photo",()->{photo=null;view.invalidate();});
-  a.txt(box,"Accent colour",16,a.paper);
-  LinearLayout colors=new LinearLayout(a);box.addView(colors);
-  String[] labels={"Lilac","Mint","Peach","Sky","Rose"};
-  for(int i=0;i<palette.length;i++){
-   final int k=i;
-   Button b=new Button(a);b.setTextColor(0xff101018);b.setBackground(a.shape(palette[k],24));
-   b.setContentDescription(labels[k]);b.setPadding(0,0,0,0);
-   LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(0,a.dp(48),1);size.setMargins(4,6,4,6);
-   colors.addView(b,size);
-   b.setOnClickListener(v->{color=k;save();for(int j=0;j<colors.getChildCount();j++)((Button)colors.getChildAt(j)).setText(j==color?"✓":"");});
-   b.setText(k==color?"✓":"");
-  }
-  a.txt(box,"Preview layout and font",16,a.paper);
-  choice(box,new String[]{"Orbit · digital","Classic · hands","Stack · digital"},style,true);
-  choice(box,new String[]{"Rounded","Serif","Mono"},font,false);
-  a.button(box,"Personalise dial",()->{
+  a.button(frame,"Dial signature",()->{
    EditText name=new EditText(a);name.setSingleLine();name.setHint("Up to 12 characters");
    name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(12)});
    name.setText(prefs.getString("label","A U R A"));
@@ -82,32 +136,27 @@ final class DialStudio {
     prefs.edit().putString("label",name.getText().toString().trim()).apply();view.invalidate();
    }).setNegativeButton("Cancel",null).show();
   });
-  LinearLayout tools=a.disclosure(box,"Templates & install report");
-  a.button(tools,"Import A9504 ZIP",this::pickPack);
+  LinearLayout tools=a.disclosure(box,"Watch & template settings");
+  a.button(tools,"Check watch faces",this::inspect);
+  a.button(tools,"Preview original template",()->{if(analog){note("Select Digital first");return;}prepare(false);});
+  a.button(tools,"Import A9504 ZIP",()->{pending=0;pickPack();});
   a.button(tools,"Last install report",()->{
    WatchLink w=WatchLink.current;
    if(w==null||!w.compatible()||w.syncPrefs==null){note("Connect the watch to read its last report");return;}
    new AlertDialog.Builder(a).setTitle("Last install report").setMessage(w.syncPrefs.getString("dialReport","No report recorded since this update.")).setPositiveButton("Close",null).show();
   });
   LinearLayout exports=a.disclosure(box,"Export artwork");
-  a.button(exports,"Save PNG",()->{
-   output=Bitmap.createBitmap(1080,1080,Bitmap.Config.ARGB_8888);
-   paint(new Canvas(output),1080,1080);
-   launch(create("image/png","Aura-Dial.png"),PNG);
-  });
+  a.button(exports,"Save snapshot",this::saveImage);
   a.button(exports,"Save background without clock",()->{
    output=Bitmap.createBitmap(1080,1080,Bitmap.Config.ARGB_8888);
    backgroundOnly=true;
    try{paint(new Canvas(output),1080,1080);}finally{backgroundOnly=false;}
    launch(create("image/png","Aura-Background.png"),PNG);
   });
-  ScrollView scroll=new ScrollView(a);scroll.addView(box);
-  box.setBackgroundColor(a.ink);
-  AlertDialog editor=new AlertDialog.Builder(a).setTitle("Watch face studio").setView(scroll).setPositiveButton("Done",null).show();
-  editor.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(a.ink));editor.getWindow().setLayout(-1,-1);
+  dialog.setContentView(root);dialog.getWindow().setStatusBarColor(a.ink);dialog.getWindow().setNavigationBarColor(a.ink);
+  dialog.show();dialog.getWindow().setLayout(-1,-1);
  }
  void setLayout(int index){
-  if(position!=null)position.setText("Clock position   ·   "+layouts[index]+"   ›");
   layoutIndex=index;prefs.edit().putInt("watchLayout",index).apply();
   if(view!=null)view.invalidate();
  }
@@ -127,7 +176,9 @@ final class DialStudio {
     .putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/zip","application/x-zip-compressed","application/octet-stream"}),PACK);
  }
  java.io.File packFile(){return new java.io.File(a.getNoBackupFilesDir(),"a9504.zip");}
+ int pending;
  void loadPack(Uri uri){
+  final Dialog owner=editor;final int action=pending;pending=0;
   new Thread(()->{
    try{
     byte[] bytes;
@@ -140,21 +191,21 @@ final class DialStudio {
      java.io.FileOutputStream out=dest.startWrite();
      try{out.write(bytes);dest.finishWrite(out);}catch(Exception ex){dest.failWrite(out);throw ex;}
     }
-    a.ui.post(()->{if(!a.isDestroyed()&&!a.isFinishing()){pack=loaded;transfer();}});
+    a.ui.post(()->{if(!a.isDestroyed()&&!a.isFinishing()){pack=loaded;if(editor==owner&&owner.isShowing()&&!analog&&action!=0)confirmPack(pack,layoutIndex,action==1);else note("Template ready");}});
    }catch(Exception ex){note("Import the original custom_FT_A9504.zip without repacking it.");}
   },"Aura-import").start();
  }
- void transfer(){
+ void transfer(){prepare(true);}
+ void prepare(boolean custom){
   WatchLink link=WatchLink.current;
   if(link!=null&&link.dial.active()){progress(link);return;}
-  if(pack==null){if(packFile().isFile())loadPack(null);else pickPack();return;}
-  String[] items={"1    Upper left","2    Lower left","3    Upper centre","4    Lower centre",
-   "5    Upper right","6    Lower right","7    Stacked"};
-  new AlertDialog.Builder(a).setTitle("Watch clock layout")
-   .setSingleChoiceItems(items,layoutIndex,(d,i)->setLayout(i))
-   .setPositiveButton("My design",(d,i)->confirmPack(pack,layoutIndex,true))
-   .setNeutralButton("Original",(d,i)->confirmPack(pack,layoutIndex,false))
-   .setNegativeButton("Back",null).show();
+  if(pack==null){
+   pending=custom?1:2;
+   if(packFile().isFile())loadPack(null);
+   else new AlertDialog.Builder(a).setTitle("One-time setup").setMessage("Choose custom_FT_A9504.zip from your files. Aura keeps a private copy for future installs.").setPositiveButton("Choose ZIP",(d,i)->pickPack()).setNegativeButton("Cancel",null).show();
+   return;
+  }
+  confirmPack(pack,layoutIndex,custom);
  }
  static int[] pixels(Bitmap b){
   int w=b.getWidth();int[] px=new int[w*w];b.getPixels(px,0,w,0,0,w,w);return px;
@@ -169,27 +220,24 @@ final class DialStudio {
   if(custom){
    backgroundOnly=true;
    try{paint(canvas,466,466);}finally{backgroundOnly=false;}
-   brush.setColor(palette[color]);brush.setTextSize(20);brush.setTextAlign(Paint.Align.CENTER);
-   String label=prefs.getString("label","A U R A");
-   if(brush.measureText(label)>200)brush.setTextSize(4000/brush.measureText(label));
-   if(index!=6)canvas.drawText(label,233,index%2==0?330:165,brush);
   }else{
    byte[] image=source.background;
    canvas.drawBitmap(BitmapFactory.decodeByteArray(image,0,image.length),null,square,brush);
   }
   Bitmap sample=base.copy(Bitmap.Config.ARGB_8888,true);
   byte[] image=source.styles[index];
-  new Canvas(sample).drawBitmap(BitmapFactory.decodeByteArray(image,0,image.length),null,square,brush);
+  final int type=faceFont,tint=inks[clockTone];
+  final boolean styled=custom&&(type!=0||tint!=Color.WHITE);
+  if(custom)paint(new Canvas(sample),466,466);
+  else new Canvas(sample).drawBitmap(BitmapFactory.decodeByteArray(image,0,image.length),null,square,brush);
   ScrollView scroll=new ScrollView(a);
   LinearLayout body=new LinearLayout(a);body.setOrientation(1);
   body.setPadding(a.dp(18),a.dp(6),a.dp(18),a.dp(10));scroll.addView(body);
   ImageView preview=new ImageView(a);preview.setImageBitmap(sample);
   preview.setContentDescription("Approximate template preview");body.addView(preview,-1,a.dp(200));
-  a.txt(body,"A9504  ·  WF "+(index+1)+"  ·  "+source.faces[index].length+" B",16,a.paper);
-  a.txt(body,custom?"Your background with the watch’s clock. Time and position shown are approximate.":"Original template unchanged. Sample time shown.",14,a.gray);
-  a.txt(body,"Experimental • check the watch list before sending. Keep the watch nearby until installation finishes.",14,a.accent);
-  a.button(body,"Save for Fastrack",()->saveForFastrack(base));
-  a.txt(body,"466 × 466 PNG without the clock. In Fastrack, open Watch faces → Custom and select this image.",13,a.gray);
+  a.txt(body,layouts[index]+"  ·  "+(custom?fontNames[type]:"Original")+" clock",16,a.paper);
+  a.txt(body,styled?"Experimental font or colour. Appearance and installation on this watch are unverified. Choose Original and white for the tested clock.":"The watch controls time format and date. Position is approximate.",14,styled?a.accent:a.gray);
+  a.button(a.disclosure(body,"Save for Fastrack"),"Save background PNG",()->saveForFastrack(base));
   String why=link==null?"Connect your Optimus 2 Pro first":link.dial.check();
   if(why!=null)a.txt(body,why,15,a.paper);
   AlertDialog prompt=new AlertDialog.Builder(a).setTitle(custom?"My design":"Original template").setView(scroll)
@@ -201,14 +249,16 @@ final class DialStudio {
    new Thread(()->{
     try{
      byte[] data=custom?source.custom(index,pixels(base),pixels(Bitmap.createScaledBitmap(base,262,262,true))):source.faces[index].clone();
-     A9504.check(data);
+     if(styled)data=A9504.clock(data,tint,type==0?null:(d,w,h)->raster(type,d,w,h));
+     final byte[] ready=data;
+     A9504.check(ready);
      a.ui.post(()->{
       if(!prompt.isShowing()||a.isDestroyed())return;
       prompt.dismiss();
       if(link!=WatchLink.current||link.gatt!=original||WatchLink.screen!=a){note("Connection changed. Preview again.");return;}
       String error=link.dial.check();
       if(error!=null){note(error);return;}
-      link.dial.start(data);progress(link,base);
+      link.dial.start(ready);progress(link,base);
      });
     }catch(RuntimeException e){a.ui.post(()->{prompt.dismiss();note("WF validation failed. Nothing sent.");});}
    },"Aura-dial").start();
@@ -238,7 +288,7 @@ final class DialStudio {
  }
  void picker(LinearLayout rows,DialUpload upload,DialFlow snapshot){
   rows.removeAllViews();
-  a.txt(rows,"Choose within 90 seconds. Numbers follow the watch list. If unsure, cancel.",14,a.gray);
+  a.txt(rows,"Choose a face within 90 seconds.",14,a.gray);
   boolean photo=snapshot.hasPhoto();
   if(photo)a.txt(rows,"Only the existing photo can be replaced. This deletes it first. Other faces are locked.",15,a.accent);
   else if(!snapshot.room())a.txt(rows,"All slots used. Choose one removable face. Active and protected faces are locked.",15,a.accent);
@@ -253,7 +303,7 @@ final class DialStudio {
   for(int i=0;i<snapshot.installed;i++){
    int slot=i;
    String label=snapshot.slotLabel(i);
-   if(!snapshot.eligible(i)){a.txt(rows,label,14,a.gray);continue;}
+   if(!snapshot.eligible(i)){if(!photo)a.txt(rows,label,14,a.gray);continue;}
    a.button(rows,label,()->{
     if(!upload.choosing(snapshot))return;
     rows.removeAllViews();
@@ -282,6 +332,7 @@ final class DialStudio {
   LinearLayout panel=new LinearLayout(a);panel.setOrientation(LinearLayout.VERTICAL);
   panel.setPadding(a.dp(22),a.dp(12),a.dp(22),a.dp(8));scroll.addView(panel);
   TextView info=a.txt(panel,"Starting…",16,a.paper);
+  ProgressBar bar=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);panel.addView(bar,-1,a.dp(10));
   LinearLayout rows=new LinearLayout(a);rows.setOrientation(LinearLayout.VERTICAL);panel.addView(rows);
 
   AlertDialog p=new AlertDialog.Builder(a).setTitle(link.dial.inspecting?"Watch faces · read only":"Watch face transfer")
@@ -308,22 +359,21 @@ final class DialStudio {
      waiting=null;
      if(selection!=link.dial.flow){selection=link.dial.flow;picker(rows,link.dial,selection);}
     }else if(selection!=null||waiting!=null){waiting=null;rows.removeAllViews();selection=null;scroll.scrollTo(0,0);}
-    info.setText(link.dial.status+(live&&selection==null?"\n\nKeep the watch close and leave Bluetooth on.":""));
+    String status=link.dial.status;
+    bar.setVisibility(live&&status.contains("% confirmed")?View.VISIBLE:View.GONE);
+    if(bar.getVisibility()==View.VISIBLE){
+     java.util.regex.Matcher percent=java.util.regex.Pattern.compile("([0-9]+)%").matcher(status);
+     if(percent.find()){bar.setProgress(Integer.parseInt(percent.group(1)));status="Sending to watch  ·  "+percent.group();}
+    }
+    if(!live&&status.contains("listed again")&&status.contains("FINISH 1")){
+     status="Transfer complete. Check the new face on your watch.";
+     a.txt(a.disclosure(panel,"Transfer details"),link.dial.status,13,a.gray);
+    }
+    info.setText(status+(live&&selection==null?"\n\nKeep the watch close and leave Bluetooth on.":""));
     if(live)a.ui.postDelayed(this,350);
     else p.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
    }
   }.run();
- }
- void choice(LinearLayout box,String[] names,int initial,boolean layout){
-  Spinner s=new Spinner(a);s.setSaveEnabled(false);
-  s.setAdapter(new ArrayAdapter<String>(a,android.R.layout.simple_spinner_dropdown_item,names));
-  s.setSelection(initial);box.addView(s,-1,a.dp(50));
-  s.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
-   public void onNothingSelected(AdapterView<?> parent){}
-   public void onItemSelected(AdapterView<?> parent,View v,int pos,long id){
-    if(layout)style=pos;else font=pos;save();
-   }
-  });
  }
  void save(){prefs.edit().putInt("style",style).putInt("color",color).putInt("font",font).apply();view.invalidate();}
  Intent create(String type,String title){
@@ -386,7 +436,7 @@ final class DialStudio {
  }
  final class Dial extends View{
   Dial(){super(a);setContentDescription("Watch face preview");}
-  protected void onDraw(Canvas c){paint(c,getWidth(),getHeight());if(isShown())postInvalidateDelayed(1000);}
+  protected void onDraw(Canvas c){paint(c,getWidth(),getHeight());if(isShown())postInvalidateDelayed(analog&&a.motion()?50:1000);}
  }
  void paint(Canvas c,int width,int height){
   c.save();c.translate(width/2f,height/2f);float scale=Math.min(width,height)/500f;c.scale(scale,scale);
@@ -404,26 +454,67 @@ final class DialStudio {
    p.setColor(i%5==0?tone:0x80ffffff);p.setStrokeWidth(i%5==0?5:2);
    c.drawLine(0,-232,0,i%5==0?-215:-227,p);c.rotate(6);
   }
-  if(backgroundOnly){c.restore();return;}
-  LocalDateTime t=LocalDateTime.now();
-  p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.create(new String[]{"sans-serif-medium","serif","monospace"}[font],Typeface.BOLD));
-  p.setColor(tone);p.setTextSize(22);String label=prefs.getString("label","A U R A");if(p.measureText(label)>240)p.setTextSize(22*240/p.measureText(label));c.drawText(label,0,style==2?-144:-100,p);
-  p.setColor(Color.WHITE);
-  if(style==1){
-   p.setTextSize(23);c.drawText(t.format(DateTimeFormatter.ofPattern("EEE d")),0,98,p);
-   for(int i=0;i<3;i++){
-    c.save();c.rotate(i==0?t.getHour()*30+t.getMinute()/2f:i==1?t.getMinute()*6:t.getSecond()*6);
-    p.setStrokeWidth(i==0?15:i==1?9:3);p.setColor(i==2?tone:Color.WHITE);
-    c.drawLine(0,20,0,i==0?-108:i==1?-167:-190,p);c.restore();
-   }
-   c.drawCircle(0,0,11,p);
-  }else{
-   p.setTextSize(104);
-   if(style==0)c.drawText(t.format(DateTimeFormatter.ofPattern("HH:mm")),0,32,p);
-   else{c.drawText(t.format(DateTimeFormatter.ofPattern("HH")),0,-25,p);p.setColor(tone);c.drawText(t.format(DateTimeFormatter.ofPattern("mm")),0,77,p);}
-   p.setTextSize(23);p.setColor(tone);c.drawText(t.format(DateTimeFormatter.ofPattern("EEE  dd MMM")),0,style==2?132:103,p);
-   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(6);c.drawArc(-196,-196,196,196,-90,t.getSecond()*6,false,p);
+  c.scale(500f/466,500f/466);
+  p.setTextAlign(Paint.Align.CENTER);
+  if(!analog&&layoutIndex!=6){
+   p.setColor(tone);p.setTextSize(20);String label=prefs.getString("label","A U R A");
+   if(p.measureText(label)>200)p.setTextSize(4000/p.measureText(label));
+   c.drawText(label,0,layoutIndex%2==0?97:-68,p);
+  }
+  if(!backgroundOnly){
+   LocalDateTime now=LocalDateTime.now();
+   if(analog)analog(c,p,now,tone);else time(c,p,now);
   }
   c.restore();
+ }
+ static Typeface digits(int choice){
+  return Typeface.create(new String[]{"sans-serif","sans-serif-medium","serif","monospace"}[choice],choice==0?Typeface.NORMAL:Typeface.BOLD);
+ }
+ static int[] raster(int choice,int d,int w,int h){
+  Bitmap tile=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+  Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);pen.setTypeface(digits(choice));pen.setTextSize(150);pen.setColor(Color.WHITE);
+  String ch=Integer.toString(d);Rect bounds=new Rect();pen.getTextBounds(ch,0,1,bounds);
+  Canvas canvas=new Canvas(tile);canvas.scale(w/(float)bounds.width(),h/(float)bounds.height());
+  canvas.drawText(ch,-bounds.left,-bounds.top,pen);
+  int[] pixels=new int[w*h];tile.getPixels(pixels,0,w,0,0,w,h);tile.recycle();return pixels;
+ }
+ void time(Canvas c,Paint p,LocalDateTime t){
+  boolean stack=layoutIndex==6,upper=layoutIndex%2==0;
+  float x=layoutIndex<2?-50:layoutIndex<4||stack?0:50;
+  float y=upper?-76:125;
+  p.setColor(inks[clockTone]);p.setTypeface(digits(faceFont));p.setTextSize(stack?145:94);
+  String hour=t.format(DateTimeFormatter.ofPattern(android.text.format.DateFormat.is24HourFormat(a)?"HH":"hh",Locale.US));
+  String minute=t.format(DateTimeFormatter.ofPattern("mm",Locale.US));
+  if(stack){c.drawText(hour,0,-28,p);c.drawText(minute,0,93,p);}
+  else{
+   String value=hour+":"+minute;
+   p.setTextScaleX(213/p.measureText(value));c.drawText(value,x,y,p);p.setTextScaleX(1);
+  }
+  p.setTypeface(Typeface.DEFAULT);p.setTextSize(33);
+  c.drawText(t.format(DateTimeFormatter.ofPattern("EEE dd",Locale.US)).toUpperCase(Locale.US),x,stack?148:y+46,p);
+ }
+ void analog(Canvas c,Paint p,LocalDateTime t,int tone){
+  boolean diver=handStyle==2,thin=handStyle==1;
+  p.setColor(tone);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(diver?5:1.5f);
+  c.drawCircle(0,0,diver?188:192,p);p.setStyle(Paint.Style.FILL);
+  p.setTextSize(diver?35:27);p.setTypeface(Typeface.create(thin?"serif":"sans-serif-medium",0));
+  for(int i=0;i<12;i++){
+   double angle=i*Math.PI/6;
+   if(thin||i%3==0)c.drawText(""+(i==0?12:i),(float)Math.sin(angle)*157,10-(float)Math.cos(angle)*157,p);
+   else{c.save();c.rotate(i*30);p.setStrokeWidth(diver?12:4);c.drawLine(0,-168,0,-153,p);c.restore();}
+  }
+  p.setTextSize(17);c.drawText(prefs.getString("label","A U R A"),0,-82,p);
+  p.setColor(0xff342944);c.drawRoundRect(-56,62,56,96,12,12,p);
+  p.setColor(Color.WHITE);p.setTextSize(20);c.drawText(t.format(DateTimeFormatter.ofPattern("EEE dd",Locale.US)).toUpperCase(Locale.US),0,86,p);
+  float sec=t.getSecond()+(a.motion()?t.getNano()/1e9f:0);
+  for(int i=0;i<3;i++){
+   c.save();c.rotate(i==0?t.getHour()*30+t.getMinute()/2f:i==1?t.getMinute()*6+sec/10:sec*6);
+   float len=i==0?104:i==1?145:182;
+   p.setColor(i==2?tone:0xfffaf5ff);p.setStrokeWidth(i==2?2:thin?5:diver?17:i==0?12:8);
+   c.drawLine(0,i==2?40:16,0,-len,p);
+   if(diver&&i!=2){p.setStrokeWidth(7);p.setColor(0xff574674);c.drawLine(0,-30,0,12-len,p);}
+   if(i==2)c.drawCircle(0,34,6,p);c.restore();
+  }
+  c.drawCircle(0,0,12,p);p.setColor(0xff18131e);c.drawCircle(0,0,5,p);
  }
 }

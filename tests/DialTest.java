@@ -23,7 +23,7 @@ public final class DialTest {
  }
  static byte[] inventory(){
   ByteBuffer list=DialFlow.frame(28,14,2).put((byte)5);
-  for(int i=0;i<5;i++)list.putInt(1+i).put((byte)(i==0?6:i==4?13:4));
+  for(int i=0;i<5;i++)list.putInt(1+i).put((byte)(i==0?6:i==4?9:4));
   return list.array();
  }
  static DialFlow full(byte[] list,boolean ext){
@@ -32,7 +32,7 @@ public final class DialTest {
  }
  static void paddedList(){
   byte[] packet=DialFlow.frame(40,14,2).put((byte)5).putInt(5).put((byte)6)
-   .putInt(1).put((byte)1).putInt(4).put((byte)9).putInt(2).put((byte)1).putInt(3).put((byte)13).array();
+   .putInt(1).put((byte)1).putInt(4).put((byte)9).putInt(2).put((byte)1).putInt(3).put((byte)5).array();
   byte[] after=DialFlow.frame(32,14,2).put((byte)4).put(packet,3,15).put(packet,23,5).put((byte)77).array();
   for(int scenario=0;scenario<6;scenario++){
    DialFlow f=full(packet,true);assert f.choose(3);assert Arrays.equals(f.next(),new byte[]{14,2});
@@ -50,6 +50,27 @@ public final class DialTest {
    assert f.removed&&f.target==2;command(f,1);
   }
   System.out.println("Padded 5/5 and 4/5 lists, ID 2, changed and truncated records passed");
+ }
+ static void photoUpdate(){
+  for(int count:new int[]{4,5}){
+   byte[] list=DialFlow.frame(40,14,2).put((byte)count).putInt(5).put((byte)2)
+    .putInt(1).put((byte)1).putInt(2).put((byte)1).putInt(3).put((byte)13).putInt(4).put((byte)9).array();
+   for(int scenario=0;scenario<3;scenario++){
+    DialFlow f=full(list,true);
+    assert !f.add()&&!f.choose(1)&&f.choose(3)&&f.target==3;
+    assert Arrays.equals(f.next(),new byte[]{14,2});f.written();
+    byte[] fresh=list.clone();if(scenario==0)fresh[22]=15;
+    assert f.reply(false,fresh)&&!f.removeSent;
+    if(scenario==0){assert f.ended()&&f.next()==null;continue;}
+    command(f,1);ok(f,3,228,scenario==1?6:1);
+    if(scenario==1)assert f.ended()&&f.next()==null&&f.offset==0;
+    else assert f.stage==DialFlow.Stage.FILE;
+    assert !f.removeSent;
+   }
+   for(int flag:new int[]{12,15}){byte[] bad=list.clone();bad[22]=(byte)flag;assert full(bad,true).ended();}
+   list[12]=13;assert full(list,true).ended();
+  }
+  System.out.println("4/5 and 5/5 Photo ID 3, no removal, no fallback on code 6 passed");
  }
  static void slots(){
   byte[] list=inventory();
@@ -76,7 +97,7 @@ public final class DialTest {
   list[27]=15;list[7]=4;
   assert f.reply(false,list)&&f.ended()&&f.next()==null&&f.offset==0;
   assert full(list,true).ended();
-  for(int flags:new int[]{1,5,9,13}){
+  for(int flags:new int[]{1,5,9}){
    list=inventory();list[27]=(byte)flags;
    for(int error:new int[]{0,1,2}){
     f=full(list,true);assert f.choose(4);f.next();f.written();assert f.reply(false,list);
@@ -130,7 +151,7 @@ public final class DialTest {
   return f;
  }
  public static void main(String[] args)throws Exception{
-  inspect();slots();paddedList();
+  inspect();slots();paddedList();photoUpdate();
   assert DialFlow.payload(219730,241,10)==239;
   assert DialFlow.payload(254008,241,10)==231;
   try{new A9504(new byte[]{1,2});throw new AssertionError();}catch(java.io.IOException expected){}

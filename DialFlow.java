@@ -30,7 +30,7 @@ final class DialFlow {
  }
  int verifyCode=-1,finishCode=-1;
  String receipt(){
-  return (removeSent?(removed?"Removal confirmed • ":"Removal uncertain • check faces before retrying • "):"")+"Target ID "+target+" · Transfer "+confirmed+" / "+file.length+" B · packet "+chunk+" B · batch "+inWindow+"/"+window+" · VERIFY "+(verifyCode<0?"—":verifyCode)+" · FINISH "+(finishCode<0?"—":finishCode);
+  return (replacement>0&&hasPhoto()?"Photo update • no delete command • ":"")+(removeSent?(removed?"Removal confirmed • ":"Removal uncertain • check faces before retrying • "):"")+"Target ID "+target+" · Transfer "+confirmed+" / "+file.length+" B · packet "+chunk+" B · batch "+inWindow+"/"+window+" · VERIFY "+(verifyCode<0?"—":verifyCode)+" · FINISH "+(finishCode<0?"—":finishCode);
  }
  String compare(DialFlow before){
   if(!inspecting()||stage!=Stage.DONE||before.inventory==null)throw new IllegalStateException();
@@ -45,6 +45,7 @@ final class DialFlow {
   for(int id:known)if(!now.contains(id))missing++;
   if(known.size()!=before.installed||now.size()!=installed)state="Duplicate IDs • result uncertain";
   else if(missing!=0)state="Previously listed IDs missing • do not retry";
+  else if(before.replacement>0&&!before.removeSent)state=added==0&&photoIndex()>=0&&id(photoIndex())==before.target?"Photo ID "+before.target+" still listed • verify artwork on watch":"Photo update uncertain • check watch";
   else if(before.replacement>0&&added==0)state="ID "+before.target+" listed again • check the new artwork on the watch";
   else if(added==1&&before.target>0&&id(newIndex)!=before.target)
    state="Unexpected ID "+Integer.toUnsignedString(id(newIndex))+" • target not confirmed";
@@ -55,13 +56,29 @@ final class DialFlow {
  boolean inspecting(){return file==null;}
  DialFlow(){file=null;md5=null;chunk=0;}
  boolean room(){return installed>=0&&slots>installed;}
+ // -1 means absent, -2 means ambiguous. Never assume a fixed photo ID.
+ int photoIndex(){
+  int found=-1;
+  for(int i=0;i<installed;i++)if((flags(i)&12)==12){
+   if(found!=-1)return -2;
+   found=i;
+  }
+  return found;
+ }
+ boolean hasPhoto(){return photoIndex()!=-1;}
  boolean add(){
-  if(inspecting()||stage!=Stage.CHOOSE||!room())return false;
+  if(inspecting()||stage!=Stage.CHOOSE||hasPhoto()||!room())return false;
   target=unusedId();if(target==0)return false;
   confirmedChoice=true;stage=Stage.LIST;return true;
  }
  String summary(){
   if(slots==0||installed>slots)return "Capacity unclear • sending blocked";
+  if(hasPhoto()){
+   int i=photoIndex();
+   if(i<0)return "Multiple photos • sending blocked";
+   if((flags(i)&2)!=0)return "Photo active • switch to a built-in face on the watch first";
+   return eligible(i)&&!freeOnly?"Photo ID "+id(i)+" • update without a delete command":"Photo unavailable • sending blocked";
+  }
   if(room())return unusedId()==0?"Unclear slot IDs • sending blocked":"Available ID "+unusedId()+" • no replacement needed";
   if(freeOnly)return "Full • this test requires a free slot";
   for(int i=0;i<installed;i++)if(eligible(i))return "Full • choose a removable face";
@@ -73,7 +90,8 @@ final class DialFlow {
  int flags(int index){return inventory[7+index*5]&255;}
  boolean eligible(int index){
   if(!extended||inventory==null||index<0||index>=installed||id(index)<=0||(flags(index)&3)!=1)return false;
-  if((flags(index)&~15)!=0||installed!=slots)return false;
+  if((flags(index)&~15)!=0||installed>slots||slots==0)return false;
+  if(hasPhoto()?photoIndex()!=index:installed!=slots)return false;
   boolean[] seen=new boolean[slots+1];
   int current=0;
   for(int i=0;i<installed;i++){
@@ -96,7 +114,7 @@ final class DialFlow {
   return out.append("\n\n").append(summary()).toString();
  }
  boolean choose(int index){
-  if(freeOnly||inspecting()||room()||stage!=Stage.CHOOSE||!eligible(index))return false;
+  if(freeOnly||inspecting()||stage!=Stage.CHOOSE||!eligible(index))return false;
   confirmedChoice=true;target=replacement=id(index);
   stage=Stage.LIST; // Read again after the user confirms.
   return true;
@@ -121,7 +139,7 @@ final class DialFlow {
    if(!Arrays.equals(fresh,inventory)||(replacement==0&&(target==0||target!=unusedId()))){fail("Face list changed • select again");return;}
    if(replacement!=0){
     if(freeOnly||target!=replacement){fail("Selection mismatch • nothing removed");return;}
-    for(int i=0;i<installed;i++)if(id(i)==replacement&&eligible(i)){stage=Stage.REMOVE;return;}
+    for(int i=0;i<installed;i++)if(id(i)==replacement&&eligible(i)){stage=hasPhoto()?Stage.OPEN:Stage.REMOVE;return;}
     fail("Selection unavailable");return;
    }
    stage=Stage.OPEN;return;
@@ -129,6 +147,11 @@ final class DialFlow {
   installed=count;inventory=fresh;
   if(inspecting()){stage=Stage.DONE;return;}
   if(slots==0||count>slots){fail(report());return;}
+  if(hasPhoto()){
+   if(!freeOnly&&eligible(photoIndex()))stage=Stage.CHOOSE;
+   else fail(report());
+   return;
+  }
   if(room()){if(unusedId()==0)fail(report());else stage=Stage.CHOOSE;return;}
   if(freeOnly){fail("No free slot • no changes made");return;}
   if(count==slots&&extended){
@@ -240,7 +263,8 @@ final class DialFlow {
     break;
    case OPEN:case FINISH:
     if(stage==Stage.FINISH)finishCode=status;
-    if(status!=1)fail("watch code "+status);else stage=stage==Stage.OPEN?Stage.FILE:Stage.DONE;
+    if(stage==Stage.OPEN&&status==6)fail("watch code 6 • ID "+target+" declined • do not delete another face");
+    else if(status!=1)fail("watch code "+status);else stage=stage==Stage.OPEN?Stage.FILE:Stage.DONE;
     break;
    case FILE:case VERIFY:
     if(stage==Stage.VERIFY)verifyCode=status;

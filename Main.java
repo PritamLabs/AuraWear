@@ -13,11 +13,12 @@ import static android.Manifest.permission.*;
 public class Main extends Activity {
  final QrSetup qr=new QrSetup(this);
  DialStudio studio;
+ Dashboard dashboard;
  TextView goalText;ProgressBar goalBar;
  final WatchExplorer explorer=new WatchExplorer(this);
  final Handler ui=new Handler(Looper.getMainLooper());
- int accent=0xffd2baff,gray=0xffcac4d2,paper=0xfffaf5ff,ink=0xff121016;
- int plum=0xff30263f,iris=0xff212027,grape=0xff212027,dusk=0xff212027;
+ int accent=0xffffad73,gray=0xffbfb8b3,paper=0xfffffaf6,ink=0xff050505;
+ int plum=0xff2b1c16,iris=0xff191715,grape=0xff191715,dusk=0xff151515;
  Face face;
  MotionRing connectionRing,syncRing;
  boolean reduceMotion;
@@ -313,6 +314,7 @@ public class Main extends Activity {
    String[] parts=ReadingCard.present(i,current,success,record,stamp);
    changed(figures[i],parts[0]);
    changed(readings[i],parts[1]);
+   if(dashboard!=null)dashboard.reading(i,success&&current.startsWith(parts[1].replace("Watch record · ","").split("\n")[0])?current:record,parts[0]);
   }
  }
  final TextView[] figures=new TextView[Health.names.length];
@@ -484,7 +486,7 @@ public class Main extends Activity {
   boolean ok=s!=null&&s.owner.compatible();
   changed(syncMessage,ok?s.syncStatus:"Waiting for paired Optimus 2 Pro");
   syncRing.set(!ok?0:s.syncing?1:s.readState);
-  displayHistory(ok?s:null);showGoal();
+  displayHistory(ok?s:null);showGoal();if(dashboard!=null)dashboard.update();
   if(autoSettings!=null&&autoSleep!=null){
    Automation plan=ok?s.owner.automation:null;
    int minutes=plan==null?0:plan.interval;
@@ -663,7 +665,7 @@ public class Main extends Activity {
  }
  void tgPanel(){
   LinearLayout box=section(plum);
-  box.setBackground(panel(0xff392951,0xff241f32,0x20e0cfff,26));
+  box.setBackground(panel(0xff45261a,0xff161212,0x55ffb682,26));
   LinearLayout hero=new LinearLayout(this);hero.setGravity(Gravity.CENTER_VERTICAL);
   box.addView(hero,-1,-2);
   LinearLayout title=new LinearLayout(this);title.setOrientation(1);
@@ -676,7 +678,7 @@ public class Main extends Activity {
   hero.addView(face,dp(side),dp(side));
   hero.setOnClickListener(v->{
    TgSession active=session();
-   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.42")
+   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.43")
     .setMessage(active==null?tgText.getText():active.summary()).setPositiveButton("Close",null).show();
   });
   tgText=txt(box,"Tap Scan to connect your watch.",14,gray);
@@ -802,8 +804,8 @@ public class Main extends Activity {
  int count;
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  int group,tab;
- final String[] tabs={"Watch","Fitness","Alerts","Settings","Lab"};
- final String[] titles={"My watch","Fitness","Wrist tools","Settings","Connection lab"};
+ final String[] tabs={"Home","Fitness","Alerts","Settings","Lab"};
+ final String[] titles={"‹  Device","Fitness","Wrist tools","Settings","Connection lab"};
  final TextView[] nav=new TextView[5];
  final LinearLayout[] sheets=new LinearLayout[5];
  GlassPager pager;
@@ -821,9 +823,9 @@ public class Main extends Activity {
   tab=index;if(index==2&&alertText!=null)wristPanel.render();if(index==1)refreshSchedule();
   for(int i=0;i<nav.length;i++){
    boolean active=i==index;
-   int tint=active?paper:0xffccc5d6;
+   int tint=active?accent:0xffb6b1ad;
    nav[i].setTextColor(tint);
-   nav[i].getCompoundDrawables()[1].setTint(active?0xfff6eaff:tint);
+   nav[i].getCompoundDrawables()[1].setTint(tint);
    nav[i].setSelected(active);
   }
   pager.settle(index);ui.removeCallbacks(pulse);pulse.run();
@@ -832,6 +834,10 @@ public class Main extends Activity {
    target.animate().cancel();target.setAlpha(.65f);
    target.animate().alpha(1f).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
   }
+ }
+ @Override public void onBackPressed(){
+  if(tab==0&&dashboard!=null&&dashboard.home.getVisibility()!=View.VISIBLE){dashboard.device(false);return;}
+  super.onBackPressed();
  }
  void navigation(){
   pager=new GlassPager(this);
@@ -846,15 +852,16 @@ public class Main extends Activity {
    heading.setLetterSpacing(-.03f);heading.setPadding(0,dp(6),0,dp(6));heading.setAccessibilityHeading(true);
    heading.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
    ImageView mark=new ImageView(this);mark.setImageResource(R.drawable.emblem);
-   mark.setBackground(shape(0xff463560,20));mark.setContentDescription("About Aura Wear");
-   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.42\nFastrack Optimus 2 Pro + standard BLE explorer").setPositiveButton("Close",null).show());
+   mark.setBackground(shape(0xff503220,20));mark.setContentDescription("About Aura Wear");
+   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.43\nFastrack Optimus 2 Pro + standard BLE explorer").setPositiveButton("Close",null).show());
    brand.addView(mark,dp(48),dp(48));brand.setPadding(dp(3),0,dp(3),dp(14));sheet.addView(brand,-1,-2);
+   if(i==0)heading.setOnClickListener(v->dashboard.device(false));
    TextView item=nav[i]=new TextView(this);item.setText(tabs[i]);item.setGravity(Gravity.CENTER);
    item.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));item.setSingleLine(true);item.setIncludeFontPadding(false);
    item.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);
    item.setCompoundDrawablesWithIntrinsicBounds(null,getDrawable(glyphs[i]).mutate(),null,null);
    item.setCompoundDrawablePadding(dp(5));
-   item.setOnClickListener(v->{if(tab==index)pager.screens[index].smoothScrollTo(0,0);select(index);});
+   item.setOnClickListener(v->{if(index==0&&dashboard!=null)dashboard.device(false);if(tab==index)pager.screens[index].smoothScrollTo(0,0);select(index);});
    pager.dock.addView(item,new LinearLayout.LayoutParams(0,dp(58),1));
   }
   setContentView(pager);
@@ -974,7 +981,7 @@ public class Main extends Activity {
   txt(box,"Open the watch gear menu for brightness, display and language. Aura cannot read their current values.",14,gray);
   txt(box,"Clock, games & weather",16,accent);
   txt(box,"Open these from the watch menu. Weather updates from Aura are unavailable.",14,gray);
-  button(box,"Phone & calling",()->select(0));
+  button(box,"Phone & calling",()->{select(0);dashboard.device(true);});
   button(box,"Test watch alert",()->{
    select(2);pager.screens[2].post(()->pager.screens[2].fullScroll(View.FOCUS_DOWN));
   });
@@ -986,7 +993,7 @@ public class Main extends Activity {
     (android.graphics.Color.red(color)*3+android.graphics.Color.red(ink))/4,
     (android.graphics.Color.green(color)*3+android.graphics.Color.green(ink))/4,
     (android.graphics.Color.blue(color)*3+android.graphics.Color.blue(ink))/4)});
-  surface.setCornerRadius(dp(24));surface.setStroke(dp(1),0x21ffffff);box.setBackground(surface);
+  surface=panel(color==plum?plum:0xff171717,0xff0f0f10,0x21ffffff,21);surface.setCornerRadius(dp(21));surface.setStroke(dp(1),0x21ffffff);box.setBackground(surface);
   int space=getResources().getConfiguration().screenWidthDp<360?12:16;
   box.setPadding(dp(space),dp(13),dp(space),dp(13));
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(10);sheets[group].addView(box,p);return box;
@@ -999,10 +1006,10 @@ public class Main extends Activity {
   boolean primary=label.equals("Face store")||label.equals("Send to watch")||label.equals("Refresh")||label.startsWith("Sync ")||label.startsWith("Connect •")||label.startsWith("Scan for")||label.startsWith("Read watch")||label.startsWith("Send test")||label.startsWith("Pair ")||label.startsWith("Turn on");
   boolean stop=label.startsWith("Stop ")||label.startsWith("Disable ");
   int[][] states={{-android.R.attr.state_enabled},{}};
-  b.setTextColor(new android.content.res.ColorStateList(states,new int[]{0xffaca5b4,primary?0xff32125d:stop?0xffffbac1:0xffeee4ff}));
+  b.setTextColor(new android.content.res.ColorStateList(states,new int[]{0xffaca5b4,primary?0xff261509:stop?0xffffbac1:0xfff2ebe5}));
   android.graphics.drawable.StateListDrawable fill=new android.graphics.drawable.StateListDrawable();
   fill.addState(states[0],shape(0x14ffffff,16));
-  fill.addState(states[1],shape(primary?accent:stop?0x16ff8595:0x15ffffff,primary?24:16));
+  fill.addState(states[1],shape(primary?accent:stop?0x16ff8595:0x0fffffff,primary?24:13));
   b.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));b.setLetterSpacing(0);b.setTextSize(15);
   b.setBackgroundTintList(null);
   b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40d8baff),fill,null));
@@ -1042,7 +1049,7 @@ public class Main extends Activity {
   listen=button(card,"Start 40 s comparison",this::subscribe);
   listen.setVisibility(View.GONE);
   copy=button(card,"Copy BLE report",()->{
-   String text="Aura Wear 0.1.42\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
+   String text="Aura Wear 0.1.43\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("BLE report",text));
    Toast.makeText(this,"Report copied",Toast.LENGTH_SHORT).show();
   });
@@ -1063,7 +1070,7 @@ public class Main extends Activity {
   toggle.setOnClickListener(v->{monitor=!monitor;toggle.setText(monitor?"Stop test":"Start test");if(monitor){count=0;events.setText("Listening for Android input…");}});
   events=txt(keys,"No events yet",15,accent);
   txt(keys,"Only input delivered to this screen is visible. A silent test is inconclusive. Reports are copied only on request.",14,gray);
-  refreshHealth();select(b==null?0:b.getInt("tab"));
+  dashboard=new Dashboard(this,sheets[0]);refreshHealth();select(b==null?0:b.getInt("tab"));
   adapter=getSystemService(BluetoothManager.class).getAdapter();
   if(b!=null){
    prompt.pending=b.getInt("powerRequest");prompt.asked=b.getBoolean("powerAsked");prompt.scan=b.getBoolean("powerScan");

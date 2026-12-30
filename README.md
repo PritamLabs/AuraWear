@@ -1,12 +1,16 @@
 # Aura Wear
 
-[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.45
+[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.46
 
 Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and send a fixed test alert. PritamLabs develops Aura Wear independently of the manufacturer.
 
 **[Archived 0.1.24 test APK](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk)** · [Checksums](docs/APK-SHA256SUMS) · [Verify the signature](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
 
 > This build uses a test certificate. Saved stress readings still need confirmation on a physical watch. Use it for testing and keep any important records separately.
+
+## 0.1.46 • Face list parsing
+
+Compare the declared list entries on every read. Extra bytes after the entries no longer block selection or verification of a freed slot. Truncated or changed records stop the operation. Hardware testing pending.
 
 ## 0.1.45 • Full watch face list
 

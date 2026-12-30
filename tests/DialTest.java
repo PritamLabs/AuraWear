@@ -30,6 +30,27 @@ public final class DialTest {
   DialFlow f=new DialFlow(new byte[]{1,2,3},247);
   profile(f,ext);f.next();f.written();assert f.reply(false,list);return f;
  }
+ static void paddedList(){
+  byte[] packet=DialFlow.frame(40,14,2).put((byte)5).putInt(5).put((byte)6)
+   .putInt(1).put((byte)1).putInt(4).put((byte)9).putInt(2).put((byte)1).putInt(3).put((byte)13).array();
+  byte[] after=DialFlow.frame(32,14,2).put((byte)4).put(packet,3,15).put(packet,23,5).put((byte)77).array();
+  for(int scenario=0;scenario<6;scenario++){
+   DialFlow f=full(packet,true);assert f.choose(3);assert Arrays.equals(f.next(),new byte[]{14,2});
+   byte[] second=Arrays.copyOf(packet,scenario==1?27:33);second[second.length-1]=99;
+   if(scenario==2)second[22]=3;
+   if(scenario==3)second[18]=4;
+   f.written();assert f.reply(false,second);
+   if(scenario>0&&scenario<4){assert f.ended()&&!f.removeSent&&f.next()==null;continue;}
+   assert Arrays.equals(f.next(),new byte[]{3,(byte)228,2,2,0,0,0});
+   ok(f,3,228,1);assert Arrays.equals(f.next(),new byte[]{14,2});
+   byte[] check=Arrays.copyOf(after,scenario==4?22:32);
+   if(scenario==5)check[18]=2;
+   f.written();assert f.reply(false,check);
+   if(scenario!=0){assert f.ended()&&f.next()==null&&!f.removed;continue;}
+   assert f.removed&&f.target==2;command(f,1);
+  }
+  System.out.println("Padded 5/5 and 4/5 lists, ID 2, changed and truncated records passed");
+ }
  static void slots(){
   byte[] list=inventory();
   DialFlow f=full(list,true);
@@ -109,7 +130,7 @@ public final class DialTest {
   return f;
  }
  public static void main(String[] args)throws Exception{
-  inspect();slots();
+  inspect();slots();paddedList();
   assert DialFlow.payload(219730,241,10)==239;
   assert DialFlow.payload(254008,241,10)==231;
   try{new A9504(new byte[]{1,2});throw new AssertionError();}catch(java.io.IOException expected){}

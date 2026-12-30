@@ -103,9 +103,10 @@ final class DialFlow {
  }
  void list(byte[] packet,int count){
   if(count>64||packet.length<3+5*count){fail("invalid dial list");return;}
+  // Only the declared five-byte records describe faces. Transport tails may differ between reads.
   byte[] fresh=Arrays.copyOf(packet,3+count*5);
   if(removeSent){
-   if(removed||count!=installed-1||packet.length!=fresh.length){fail("Removal not confirmed • check faces");return;}
+   if(removed||count!=installed-1){fail("Removal not confirmed • check faces");return;}
    ByteBuffer list=ByteBuffer.wrap(fresh).order(ByteOrder.LITTLE_ENDIAN);
    for(int i=0;i<installed;i++){
     if(id(i)==replacement)continue;
@@ -119,7 +120,7 @@ final class DialFlow {
   if(confirmedChoice){
    if(!Arrays.equals(fresh,inventory)||(replacement==0&&(target==0||target!=unusedId()))){fail("Face list changed • select again");return;}
    if(replacement!=0){
-    if(packet.length!=fresh.length||freeOnly||target!=replacement){fail("Unclear selection");return;}
+    if(freeOnly||target!=replacement){fail("Selection mismatch • nothing removed");return;}
     for(int i=0;i<installed;i++)if(id(i)==replacement&&eligible(i)){stage=Stage.REMOVE;return;}
     fail("Selection unavailable");return;
    }

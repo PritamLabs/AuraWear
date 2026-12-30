@@ -53,7 +53,7 @@ jobs:
           set -eu
           if AURA_KEYSTORE=out/test.p12 AURA_STORE_PASS=android bash build.sh update > out/rejection.log 2>&1; then exit 1; fi
           grep -F 'Signer mismatch' out/rejection.log
-          test ! -e out/AuraWear-0.1.56.apk
+          test ! -e out/AuraWear-0.1.57.apk
       - name: Check out the original source for an isolated upgrade test
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -227,7 +227,7 @@ jobs:
           adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
           grep -q "Afterglow" "$RUNNER_TEMP/view.xml"
           adb exec-out screencap -p > out/screens/Store.png
-          python3 tests/tap.py "$RUNNER_TEMP/view.xml" "Andromeda"
+          python3 tests/tap.py "$RUNNER_TEMP/view.xml" "Voyager"
           sleep 1
           adb shell uiautomator dump /sdcard/preview.xml
           adb shell cat /sdcard/preview.xml | grep -q "Export motion background"
@@ -237,9 +237,22 @@ jobs:
           sleep 1
           adb shell uiautomator dump /sdcard/preview.xml
           adb exec-out cat /sdcard/preview.xml > "$RUNNER_TEMP/preview.xml"
+          grep -q "Position Stacked" "$RUNNER_TEMP/preview.xml"
+          python3 -c 'import sys,xml.etree.ElementTree as ET; assert any(n.get("content-desc")=="Clock colour Peach" and n.get("selected")=="true" for n in ET.parse(sys.argv[1]).iter())' "$RUNNER_TEMP/preview.xml"
           grep -q "10 frames" "$RUNNER_TEMP/preview.xml"
           grep -q "Send to watch" "$RUNNER_TEMP/preview.xml"
           adb exec-out screencap -p > out/screens/Apply.png
+          adb shell input keyevent 4
+          sleep 1
+          adb shell uiautomator dump /sdcard/still.xml
+          adb exec-out cat /sdcard/still.xml > "$RUNNER_TEMP/still.xml"
+          python3 tests/tap.py "$RUNNER_TEMP/still.xml" "Apply still to watch"
+          sleep 1
+          adb shell uiautomator dump /sdcard/still.xml
+          adb exec-out cat /sdcard/still.xml > "$RUNNER_TEMP/still.xml"
+          grep -q "Position Stacked" "$RUNNER_TEMP/still.xml"
+          grep -q "Choose frame" "$RUNNER_TEMP/still.xml"
+          adb exec-out screencap -p > out/screens/Still.png
           adb shell input keyevent 4
           sleep 1
           adb shell input keyevent 4

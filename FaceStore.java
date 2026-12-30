@@ -121,14 +121,19 @@ final class FaceStore {
  final class Live extends View {
   final Signature face;final Calendar clock=Calendar.getInstance();
   final boolean big,format24;
+  final DialStudio digital;
   Live(int id,boolean large){
-   super(a);face=new Signature(id);big=large;format24=android.text.format.DateFormat.is24HourFormat(a);
+   super(a);face=new Signature(id);big=large;
+   digital=id>=50?new DialStudio(a):null;
+   if(digital!=null)digital.preset(face);format24=android.text.format.DateFormat.is24HourFormat(a);
    setContentDescription(Signature.names[id]+" live "+(id<50?"Crown":"Digital"));
   }
   protected void onDraw(Canvas c){
    boolean animate=a.motion();long ms=System.currentTimeMillis();
    clock.setTimeInMillis(animate?ms:ms/1000*1000);
-   face.draw(c,getWidth(),getHeight(),animate?(ms%6000)/6000f:0,clock,format24);
+   float phase=animate?(ms%6000)/6000f:0;
+   if(digital!=null)digital.liveDigital(c,getWidth(),getHeight(),phase);
+   else face.draw(c,getWidth(),getHeight(),phase,clock,format24);
    if(isShown()&&hasWindowFocus())postInvalidateDelayed(animate?(big?32:83):1000);
   }
   public void onVisibilityAggregated(boolean visible){super.onVisibilityAggregated(visible);if(visible)invalidate();}
@@ -139,7 +144,7 @@ final class FaceStore {
   recent.remove(key);recent.add(0,key);if(recent.size()>8)recent.remove(recent.size()-1);
   prefs.edit().putString("recent",android.text.TextUtils.join(",",recent)).apply();
   LinearLayout body=new LinearLayout(a);body.setOrientation(1);int pad=a.dp(18);body.setPadding(pad,0,pad,0);
-  body.addView(new Live(id,true),-1,a.dp(228));
+  body.addView(new Live(id,true),-1,a.dp(212));
   a.txt(body,(id<50?"Crown":"Digital")+"   /   "+String.format(Locale.ROOT,"%02d",id%50+1)+" of 50",16,a.accent);
   a.txt(body,id<50?"Analog hands run on this phone only. Test the moving background with digital time on your watch.":"Test a moving background with live digital time. Watch playback is unverified.",14,a.gray);
   a.button(body,"Try motion on watch",()->studio.applyFrame(id,true));

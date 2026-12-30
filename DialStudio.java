@@ -74,6 +74,36 @@ final class DialStudio {
  }
  // Isolate a gallery install from the user's unfinished Custom design.
  int motionId=-1;
+ Signature gallery;
+ // One preset for the gallery, both install modes, and the encoded WF banks.
+ void preset(Signature sig){
+  gallery=sig;
+  analog=false;zoom=0;shade=12;
+  color=new int[]{0,2,1,3,4,1,2,0,4,3}[Signature.hue(sig.id)];
+  ticks=sig.id<50;
+  layoutIndex=sig.id>=50&&(sig.v==1||sig.v==3)?6:2;
+  faceFont=sig.id<50?0:new int[]{1,1,2,1,3}[sig.v];
+  clockTone=sig.id<50?0:color+1;
+ }
+ void liveDigital(Canvas c,int w,int h,float phase){
+  if(w<=0||h<=0)return;
+  gallery.draw(c,w,h,phase,null,true);
+  paint(c,w,h);
+ }
+ void plate(Canvas c,Paint p){
+  int y=layoutIndex==6?0:layoutIndex%2==0?-88:97;
+  int x=layoutIndex==6?0:layoutIndex<2?-50:layoutIndex<4?0:50;
+  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(5);
+  p.setColor(gallery.b);c.drawCircle(0,0,219,p);
+  p.setColor(gallery.a);c.drawArc(-219,-219,219,219,-90,118,false,p);
+  p.setStyle(Paint.Style.FILL);p.setColor(0x98060610);
+  if(layoutIndex==6)c.drawRoundRect(-102,-177,102,177,65,65,p);
+  else c.drawRoundRect(x-132,y-82,x+132,y+82,48,48,p);
+  p.setTextAlign(Paint.Align.CENTER);p.setTypeface(gallery.type);p.setColor(Color.WHITE);p.setTextSize(17);
+  c.drawText("A U R A",0,layoutIndex==6?-151:y<0?102:-90,p);
+  p.setTypeface(Typeface.DEFAULT);
+ }
+
  int[] motionPixels(Signature sig,int k){
   photo.eraseColor(Color.BLACK);
   sig.draw(new Canvas(photo),466,466,k/(float)A9504.FRAMES,null,true);
@@ -90,9 +120,8 @@ final class DialStudio {
   boolean oldAnalog=analog,oldTicks=ticks;
   int oldZoom=zoom,oldShade=shade;
   Bitmap oldPhoto=photo;
-  analog=false;ticks=true;zoom=0;shade=12;layoutIndex=2;faceFont=0;clockTone=prefs.getInt("ink",0);
-  color=new int[]{0,2,1,3,4,1,2,0,4,3}[Signature.hue(id)];
   Signature design=new Signature(id);
+  preset(design);
   Bitmap frame=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
   Canvas target=new Canvas(frame);
   photo=frame;
@@ -100,7 +129,7 @@ final class DialStudio {
   int gap=a.dp(20);body.setPadding(gap,0,gap,gap);
   ScrollView scroll=new ScrollView(a);scroll.addView(body);
   view=new Dial();view.setContentDescription("Watch preview with live digital clock");
-  body.addView(view,-1,a.dp(184));
+  body.addView(view,-1,a.dp(212));
   a.txt(body,moving?"10 frames  ·  Live digital clock\nExperimental playback. The watch may show a still image or reject this face.":"Still background with live digital time. No animation or analog hands.",14,a.gray);
   LinearLayout options=group(body);
   TextView label=a.txt(options,"Choose frame",15,a.paper);
@@ -130,7 +159,7 @@ final class DialStudio {
    .setView(scroll).setNegativeButton("Back",null).create();
   sheet.setOnDismissListener(d->{
    if(editor!=sheet)return;
-   motionId=-1;pending=0;view=null;photo=oldPhoto;layoutIndex=oldLayout;color=oldColor;faceFont=oldFont;
+   gallery=null;motionId=-1;pending=0;view=null;photo=oldPhoto;layoutIndex=oldLayout;color=oldColor;faceFont=oldFont;
    clockTone=oldTone;analog=oldAnalog;ticks=oldTicks;zoom=oldZoom;shade=oldShade;
   });
   sheet.show();
@@ -300,7 +329,7 @@ final class DialStudio {
   final int type=faceFont,tint=inks[clockTone];
   final DialStudio worker=custom&&motionId>=0?new DialStudio(a):null;
   if(worker!=null){
-   worker.motionId=motionId;worker.layoutIndex=index;worker.color=color;worker.shade=shade;
+   worker.preset(new Signature(motionId));worker.motionId=motionId;worker.layoutIndex=index;worker.color=color;worker.shade=shade;
    worker.ticks=ticks;worker.backgroundOnly=true;
    worker.photo=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
   }
@@ -329,7 +358,7 @@ final class DialStudio {
      byte[] data=custom?source.custom(index,pixels(base),pixels(Bitmap.createScaledBitmap(base,262,262,true))):source.faces[index].clone();
      if(styled)data=A9504.clock(data,tint,type==0?null:(d,w,h)->raster(type,d,w,h));
      if(worker!=null){
-      Signature sig=new Signature(worker.motionId);
+      Signature sig=worker.gallery;
       data=A9504.motion(data,k->worker.motionPixels(sig,k));
      }
      final byte[] ready=data;
@@ -550,13 +579,17 @@ final class DialStudio {
   c.save();c.translate(width/2f,height/2f);float scale=Math.min(width,height)/500f;c.scale(scale,scale);
   Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);int tone=palette[color];
   Path clip=new Path();clip.addCircle(0,0,248,Path.Direction.CW);c.clipPath(clip);
+  if(photo!=null||gallery==null){
   p.setShader(new RadialGradient(60,-150,370,new int[]{0xff40325a,0xff161321,0xff080910},null,Shader.TileMode.CLAMP));
   c.drawCircle(0,0,250,p);p.setShader(null);
+  }
   if(photo!=null){
    int w=photo.getWidth(),h=photo.getHeight(),side=Math.max(1,Math.min(w,h)*100/(100+zoom)),left=(w-side)*panX/100,top=(h-side)*panY/100;
    c.drawBitmap(photo,new Rect(left,top,left+side,top+side),new RectF(-250,-250,250,250),p);
-   c.drawColor((shade*255/100)<<24);
   }
+  if(photo!=null||gallery!=null)c.drawColor((shade*255/100)<<24);
+  boolean digital=gallery!=null&&gallery.id>=50;
+  if(digital)plate(c,p);
   p.setStrokeCap(Paint.Cap.ROUND);
   if(ticks)for(int i=0;i<60;i++){
    p.setColor(i%5==0?tone:0x80ffffff);p.setStrokeWidth(i%5==0?5:2);
@@ -564,7 +597,7 @@ final class DialStudio {
   }
   c.scale(500f/466,500f/466);
   p.setTextAlign(Paint.Align.CENTER);
-  if(!analog&&layoutIndex!=6){
+  if(!digital&&!analog&&layoutIndex!=6){
    p.setColor(tone);p.setTextSize(20);String label=prefs.getString("label","A U R A");
    if(p.measureText(label)>200)p.setTextSize(4000/p.measureText(label));
    int y=layoutIndex%2==0?97:-68;
@@ -599,12 +632,16 @@ final class DialStudio {
   p.setColor(inks[clockTone]);p.setTypeface(digits(faceFont));p.setTextSize(stack?145:94);
   String hour=t.format(DateTimeFormatter.ofPattern(android.text.format.DateFormat.is24HourFormat(a)?"HH":"hh",Locale.US));
   String minute=t.format(DateTimeFormatter.ofPattern("mm",Locale.US));
-  if(stack){c.drawText(hour,0,-28,p);c.drawText(minute,0,93,p);}
+  if(stack&&gallery!=null){
+   p.setTextSize(140);
+   p.setTextScaleX(146/p.measureText("00"));
+   c.drawText(hour,0,-32,p);c.drawText(minute,0,98,p);p.setTextScaleX(1);
+  }else if(stack){c.drawText(hour,0,-28,p);c.drawText(minute,0,93,p);}
   else{
    String value=hour+":"+minute;
    p.setTextScaleX(213/p.measureText(value));c.drawText(value,x,y,p);p.setTextScaleX(1);
   }
-  p.setTypeface(Typeface.DEFAULT);p.setTextSize(33);
+  p.setTypeface(Typeface.DEFAULT);p.setTextSize(stack&&gallery!=null?26:33);
   c.drawText(t.format(DateTimeFormatter.ofPattern("EEE dd",Locale.US)).toUpperCase(Locale.US),x,stack?148:upper?y+46:y-88,p);
  }
  void analog(Canvas c,Paint p,LocalDateTime t,int tone){

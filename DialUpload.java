@@ -80,7 +80,7 @@ final class DialUpload {
   mtu=size;begin();
  }
  void begin(){
-  flow=inspecting?new DialFlow():new DialFlow(prepared,mtu);flow.freeOnly=true;pump();
+  flow=inspecting?new DialFlow():new DialFlow(prepared,mtu);flow.freeOnly=inspecting||prepared.length<8||prepared[0]!=87||prepared[1]!=70;pump();
  }
  void arm(int ms){
   link.h.removeCallbacks(timeout);link.h.postDelayed(timeout,ms);

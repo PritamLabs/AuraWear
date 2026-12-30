@@ -54,10 +54,10 @@ jobs:
           if AURA_KEYSTORE=out/test.p12 AURA_STORE_PASS=android bash build.sh update > out/rejection.log 2>&1; then exit 1; fi
           grep -F 'Signer mismatch' out/rejection.log
           test ! -e out/AuraWear-0.1.60.apk
-      - name: Check out 0.1.58 for the isolated upgrade test
+      - name: Check out 0.1.59 for the isolated upgrade test
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 76d471e726e65052fd69202ace72d139da042fe5
+          ref: 4d2015b5fb3200daac8c6e76c668d5efbc61809a
           path: baseline
           persist-credentials: false
       - name: Build both versions with the same disposable identity
@@ -94,7 +94,7 @@ jobs:
           adb shell wm density 280
       - name: Test in-place update with disposable keys and check screens
         run: |
-          set -eu
+          set -eux
           adb install -g baseline/out/emulator-only.apk
           adb shell am start -W -n in.aurawear.lab/.Main
           sleep 3
@@ -116,10 +116,10 @@ jobs:
             if [ "$tab" = Home ]; then
               adb shell uiautomator dump /sdcard/view.xml
               adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
+              adb exec-out screencap -p > out/screens/HomeControls.png
               grep -q "Your dashboard" "$RUNNER_TEMP/view.xml"
               grep -q "Sync now" "$RUNNER_TEMP/view.xml"
               grep -q "Faces" "$RUNNER_TEMP/view.xml"
-              adb exec-out screencap -p > out/screens/HomeControls.png
               python3 tests/tap.py "$RUNNER_TEMP/view.xml" "Device"
               sleep 1
               adb shell uiautomator dump /sdcard/view.xml

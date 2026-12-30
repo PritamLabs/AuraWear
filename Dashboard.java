@@ -90,6 +90,7 @@ final class Dashboard {
   header.removeView(tool);header.addView(tool,header.getChildCount()-1);
   tool.setContentDescription(title);tool.setTooltipText(title);tool.setOnClickListener(v->tap.run());
   tool.setBackground(a.shape(0x0fffffff,24));
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(48),dp(48));lp.rightMargin=dp(6);tool.setLayoutParams(lp);
  }
  void controls(LinearLayout parent){
   LinearLayout panel=column(parent);panel.setBackground(a.panel(0xff201d2b,0xff15151c,0x24cfafff,22));
@@ -105,7 +106,9 @@ final class Dashboard {
   ImageView tune=icon(row,R.drawable.settings,48,13);
   tune.setContentDescription("Sync options");tune.setTooltipText("Sync options");tune.setOnClickListener(v->syncPicker());
   View line=new View(a);line.setBackgroundColor(0x35ffffff);row.addView(line,dp(1),dp(32));
-  LinearLayout faces=column(row);faces.setGravity(Gravity.CENTER);faces.setMinimumWidth(dp(72));
+  LinearLayout faces=column(row);faces.setGravity(Gravity.CENTER);
+  // This is a horizontal row. Reserve width for the weighted sync control.
+  faces.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));faces.setMinimumWidth(dp(72));
   faces.setContentDescription("Faces");faces.setOnClickListener(v->new FaceStore(a).open());inset(faces,3,5);
   icon(faces,R.drawable.faces,28,2);label(faces,"Faces",13,a.paper);
  }
@@ -124,7 +127,7 @@ final class Dashboard {
  void syncPicker(){
   TgSession s=a.session();
   boolean connected=s!=null&&s.owner.compatible();
-  int missing=connected&&!s.syncing?s.missing:0;
+  int missing=connected&&!s.syncing&&!s.single?s.missing:0;
   Dialog dialog=new Dialog(a,android.R.style.Theme_Material_Dialog_NoActionBar);
   LinearLayout panel=new LinearLayout(a);panel.setOrientation(1);inset(panel,22,14);
   panel.setBackground(a.panel(0xff252132,0xff131219,0x28dfccff,28));
@@ -215,8 +218,8 @@ final class Dashboard {
   Main.changed(syncTitle,busy?"Syncing…":choice==0?"Sync now":"Sync "+syncOptions[choice].toLowerCase(Locale.ROOT));
   String detail=!connected?"Connect watch":busy?s.syncStatus:s.readState==0?"Ready":
    s.readState==2?"Updated  ·  "+s.syncStatus.substring(s.syncStatus.lastIndexOf(" ")+1):
-   s.missing!=0?Integer.bitCount(s.missing)+" missing  ·  Tap options":"No data received";
-  Main.changed(syncNote,detail);
+   !s.single&&s.missing!=0?Integer.bitCount(s.missing)+" missing  ·  Tap options":"No data received";
+  Main.changed(syncNote,detail);syncButton.setContentDescription(syncTitle.getText()+" · "+detail);
   syncNote.setTextColor(connected&&!busy&&s.readState==3?0xffffcb98:a.gray);
   if(busy&&a.motion()&&syncIcon.getAnimation()==null){
    android.view.animation.RotateAnimation spin=new android.view.animation.RotateAnimation(0,360,1,.5f,1,.5f);

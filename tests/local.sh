@@ -6,6 +6,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 python3 tests/persistence.py
 python3 tests/session.py
+python3 tests/upload.py
 python3 tests/history.py
 java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d "$tmp" \
   WatchCode.java FitnessMonth.java DialFile.java A9504.java DialFlow.java ButtonProbe.java Walk.java WatchClock.java SnapshotCsv.java WatchProfiles.java Changes.java ReadingCard.java Trends.java Automation.java AlertQueue.java Alerts.java AudioState.java AutoTarget.java BluetoothPrompt.java \

@@ -21,7 +21,7 @@ public final class RepeatInstallTest {
   DialFlow added=MotionTransferTest.send(first,inventory,247,0,1);
   byte[] live=ActiveSlotTest.list(1,1,2,1,3,1,4,13,5,7);
   String result=MotionTransferTest.after(added,live,live);
-  assert result.contains("active")&&result.contains("check playback");
+  assert result.contains("• active")&&result.contains("check playback");
   DialFlow update=MotionTransferTest.prepare(second,live,185);
   assert !update.add()&&!update.chooseMotion(5,true)&&!update.chooseMotion(5,false);
   assert update.refreshMotion(5);

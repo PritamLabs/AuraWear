@@ -39,14 +39,14 @@ public final class ActiveSlotTest {
  public static void main(String[] args)throws Exception{
   face=A9504.motion(MotionFixture.still(),k->{int[] p=new int[466*466];Arrays.fill(p,k<<20);return p;});
   byte[] original=list(1,1, 2,1, 5,1, 3,7);
-  byte[] reordered=list(3,7, 1,1, 5,1, 2,1);
+  byte[] reordered=list(3,5, 1,3, 5,1, 2,1);
   byte[] full=list(1,1, 2,1, 5,1, 3,7, 4,5);
   byte[] swapped=list(4,7, 3,5, 1,1, 5,1, 2,1);
   DialFlow f=prepare(original);
   assert f.id(f.currentMotion())==3&&f.unusedId()==4&&!f.writableMotion(3);
   assert !f.chooseMotion(3,true)&&!f.chooseMotion(3,false)&&!f.removeSent&&f.next()==null;
   byte[] parked=list(1,3,2,1,5,1,3,5);
-  f=prepare(parked);reordered=list(3,5,1,3,5,1,2,1);
+  f=prepare(parked);
   assert !f.chooseMotion(1,true)&&!f.chooseMotion(4,true);
   assert f.chooseMotion(3,true)&&!f.chooseMotion(3,true)&&!f.add();
   check(f,reordered);complete(f,3,parked);

@@ -157,12 +157,15 @@ final class FaceStore {
    TextView hint=a.txt(body,"The Optimus photo pack only supports digital time. Keep the hands in this preview or choose a digital layout for the watch.",14,a.gray);
    hint.setGravity(Gravity.CENTER);
    a.button(body,"Save analog video",()->studio.video(id,true));
-   a.button(body,"Choose digital watch layout",()->new AlertDialog.Builder(a)
-    .setTitle("Use digital time on the watch?")
-    .setMessage("Only the background and markers can be transferred. The watch will add its digital clock. Your analog design stays here.")
-    .setNegativeButton("Keep analog",null)
-    .setPositiveButton("Digital animation",(d,k)->studio.applyFrame(id,true,true))
-    .setNeutralButton("Digital still",(d,k)->studio.applyFrame(id,false,true)).show());
+   a.button(body,"Choose digital watch layout",()->{
+    LinearLayout choices=new LinearLayout(a);choices.setOrientation(1);choices.setPadding(pad,pad,pad,0);
+    a.txt(choices,"Only the background and markers can be transferred. The watch adds digital time. Your analog design stays here.",15,a.gray);
+    AlertDialog choose=new AlertDialog.Builder(a).setTitle("Use digital time on the watch?")
+     .setView(choices).setNegativeButton("Keep analog",null).create();
+    a.button(choices,"Digital animation",()->{choose.dismiss();studio.applyFrame(id,true,true);});
+    a.button(choices,"Digital still",()->{choose.dismiss();studio.applyFrame(id,false,true);});
+    choose.show();
+   });
   }else{
    a.button(body,"Install animation",()->studio.applyFrame(id,true,false));
    a.button(body,"Choose still image",()->studio.applyFrame(id,false,false));

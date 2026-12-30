@@ -1,0 +1,139 @@
+"""Run the service uploader against simulated Android callbacks and a single paired watch."""
+from pathlib import Path
+from subprocess import run
+from tempfile import TemporaryDirectory
+
+root = Path(__file__).resolve().parents[1]
+stubs = {
+    "android/bluetooth/BluetoothDevice.java": """package android.bluetooth;
+public class BluetoothDevice {public static final int BOND_BONDED=12; public int getBondState(){return 12;}}
+""",
+    "android/bluetooth/BluetoothGattCharacteristic.java": """package android.bluetooth;
+public class BluetoothGattCharacteristic {int i;public BluetoothGattCharacteristic(int id){i=id;}public Integer getUuid(){return i;}public int getProperties(){return 4;}}
+""",
+    "android/bluetooth/BluetoothGattService.java": """package android.bluetooth;
+public class BluetoothGattService {public BluetoothGattCharacteristic getCharacteristic(Integer i){return new BluetoothGattCharacteristic(i);}}
+""",
+    "android/content/SharedPreferences.java": """package android.content;
+public class SharedPreferences {
+ java.util.HashMap<String,String> map=new java.util.HashMap<>();
+ public String getString(String k,String def){return map.getOrDefault(k,def);}
+ public Editor edit(){return new Editor();}
+ public class Editor {
+  public Editor putString(String k,String v){map.put(k,v);return this;}public void apply(){}
+ }
+}
+""",
+    "android/media/AudioManager.java": """package android.media;
+public class AudioManager {public static final int MODE_NORMAL=0; public int getMode(){return 0;}}
+""",
+    "android/os/SystemClock.java": """package android.os;
+public class SystemClock { public static long elapsedRealtime(){return 50000;} }
+""",
+    "Simulate.java": """package in.aurawear.lab;
+import java.nio.*;
+import java.nio.file.*;
+import java.util.*;
+import android.bluetooth.*;
+final class Signature{static String[] names=new String[100];static{names[51]="Voyager";names[52]="Apollo";}}
+final class TgSession {
+ boolean available(){return true;}
+ int level=87;boolean fileSubscribed=true,locating;
+ static Integer uuid(int id){return id;}
+ int tx,ops;byte[] last;
+ boolean write(int id,byte[] packet){tx=id;last=packet;ops++;return true;}
+}
+final class WatchLink{
+ final WatchLink gatt=this,h=this;
+ final BluetoothDevice watch=new BluetoothDevice();
+ final TgSession tg=new TgSession();
+ final android.content.SharedPreferences syncPrefs=new android.content.SharedPreferences();
+ boolean busy;
+ boolean compatible(){return true;}
+ Object probe;
+ HashSet<Runnable> timers=new HashSet<>();
+ boolean requestMtu(int size){return true;}
+ void removeCallbacks(Runnable r){timers.remove(r);}
+ void postDelayed(Runnable r,int delay){timers.add(r);}
+ void fire(Runnable r){assert timers.remove(r);r.run();}
+ BluetoothGattService getService(Integer i){return new BluetoothGattService();}
+ android.media.AudioManager getSystemService(Class<?> cls){return new android.media.AudioManager();}
+}
+class Simulate {
+ static WatchLink w=new WatchLink();
+ static DialUpload u=new DialUpload(w);
+ static byte[] profile=new byte[]{2,9,5,0,0,0,0,0,0,0,0,0,(byte)128};
+ static byte[] clean=ActiveSlotTest.list(1,3,2,1,3,1,4,13);
+ static byte[] active=ActiveSlotTest.list(1,1,2,1,3,1,4,13,5,7);
+ static byte[] parked=ActiveSlotTest.list(5,5,1,3,2,1,3,1,4,13);
+ static int reads;
+ static void reply(byte[] b){
+  assert u.flow.writing&&u.flow.waitReply;
+  var c=new BluetoothGattCharacteristic(w.tg.tx);
+  String id=w.tg.tx==0x27f6?"27F7":"27F2";
+  if(reads++%2==0){assert u.incoming(id,b);u.written(c,0);}
+  else{u.written(c,0);assert u.incoming(id,b);}
+ }
+ static void ok(int code){reply(new byte[]{w.tg.last[0],w.tg.last[1],(byte)code});}
+ static void run(byte[] b,boolean second,boolean stall){
+  int id=second?52:51;
+  assert u.check()==null&&!w.busy&&!u.active();u.start(b,id);
+  if(u.mtu==0)u.negotiated(185,0);
+  assert w.busy&&u.active()&&u.flow.motion&&u.flow.confirmed==0;
+  reply(profile);reply(second?active:clean);
+  DialFlow f=u.flow;
+  if(second){
+   assert u.choosing(f)&&!f.chooseMotion(5,true);
+   u.selectMotion(f,f.revision,5,true,false);reply(parked);
+   assert u.choosing(f);u.selectMotion(f,f.revision,5,false,true);reply(parked);
+  }else{u.replace(f,-1);reply(clean);}
+  assert f.stage==DialFlow.Stage.OPEN&&w.tg.last[7]==1&&f.target==5&&!f.removeSent;
+  ok(1);w.fire(u.settle);assert f.stage==DialFlow.Stage.FILE;
+  assert A9504.buffer(w.tg.last).getInt(3)==b.length;
+  ok(0);ok(10);int sent=0,sum=0;
+  while(f.stage==DialFlow.Stage.DATA){
+   byte[] packet=w.tg.last;assert w.tg.tx==0x27f6&&packet.length<=182;
+   for(int i=3;i<packet.length;i++){assert packet[i]==b[sent++];sum+=packet[i]&255;}
+   if(f.waitReply){
+    assert f.inWindow==10;
+    if(sent==b.length&&stall){
+     u.written(new BluetoothGattCharacteristic(w.tg.tx),0);w.fire(u.timeout);
+     assert u.reconnectRequired&&u.status.contains("unconfirmed")&&!u.active()&&f.verifyCode<0&&!w.busy;
+     return;
+    }
+    reply(DialFlow.frame(11,209,2).put((byte)0).putInt(sum).putInt(sent).array());
+   }else u.written(new BluetoothGattCharacteristic(w.tg.tx),0);
+  }
+  assert sent==b.length&&f.confirmed==sent&&f.stage==DialFlow.Stage.VERIFY;
+  ok(0);assert f.stage==DialFlow.Stage.FINISH&&w.tg.last[7]==1;
+  ok(1);w.fire(u.settle);reply(profile);reply(second?parked:active);w.fire(u.settle);reply(second?parked:active);
+  assert !u.active()&&u.completed==null&&!w.busy&&w.timers.isEmpty()&&u.check()==null;
+  String report=w.syncPrefs.getString("dialMotionReport","");
+  assert report.contains(Signature.names[id])&&report.contains("FINISH 1")&&report.contains(second?"inactive":"active");
+  System.out.println("Saved result for "+Signature.names[id]+" • "+sent+" B • clean session");
+ }
+ public static void main(String[] args)throws Exception{
+  A9504 p=args.length==0?null:new A9504(Files.readAllBytes(Paths.get(args[0])));
+  byte[] first=A9504.motion((p==null?MotionFixture.still(true):p.faces[6]),RepeatInstallTest::pixels);
+  byte[] next=A9504.motion((p==null?MotionFixture.still(false):p.faces[2]),k->RepeatInstallTest.pixels(9-k));
+  u.start((p==null?MotionFixture.still(false):p.faces[2]),52);assert !w.busy&&w.tg.ops==0;
+  run(first,false,false);run(next,true,false);run(next,true,true);
+  assert !w.busy&&w.timers.isEmpty()&&u.check()!=null;
+  u.disconnected();assert u.check()==null&&u.mtu==0;
+  System.out.println("Two uploads on one service, early/late replies, still guard, dropped final ACK and reconnect all passed");
+ }
+}
+""",
+}
+with TemporaryDirectory() as tmp:
+    folder = Path(tmp)
+    for name, source in stubs.items():
+        f = folder / name
+        f.parent.mkdir(exist_ok=True, parents=True)
+        f.write_text(source)
+    files = ["A9504.java", "DialFlow.java", "DialUpload.java", "DialFile.java",
+             "tests/MotionFixture.java", "tests/MotionTransferTest.java", "tests/ActiveSlotTest.java",
+             "tests/DialTest.java", "tests/RepeatInstallTest.java"]
+    run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-encoding", "UTF-8", "-d", tmp,
+         *[str(root / f) for f in files], *stubs], cwd=tmp, check=True)
+    run(["java", "-ea", "-cp", tmp, "in.aurawear.lab.Simulate"], cwd=tmp, check=True)

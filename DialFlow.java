@@ -30,7 +30,7 @@ final class DialFlow {
  }
  int verifyCode=-1,finishCode=-1;
  String receipt(){
-  return "Target ID "+target+" · Transfer "+confirmed+" / "+file.length+" B · VERIFY "+(verifyCode<0?"—":verifyCode)+" · FINISH "+(finishCode<0?"—":finishCode);
+  return "Target ID "+target+" · Transfer "+confirmed+" / "+file.length+" B · packet "+chunk+" B · batch "+inWindow+"/"+window+" · VERIFY "+(verifyCode<0?"—":verifyCode)+" · FINISH "+(finishCode<0?"—":finishCode);
  }
  String compare(DialFlow before){
   if(!inspecting()||stage!=Stage.DONE||before.inventory==null)throw new IllegalStateException();
@@ -117,7 +117,16 @@ final class DialFlow {
   return inspecting()||installed<0?"":" • "+(extended?"photo 16":"short 7")+(replacement==0?"":" • replace ID "+replacement)+" • listed "+installed+" • slot field "+slots+" • "+file.length+" B";
  }
  final byte[] file,md5;
- final int chunk;
+ int chunk;
+ // Avoid a partial final ACK window without changing any file bytes.
+ // Limit the throughput cost to at most four bytes per packet.
+ static int payload(int length,int max,int packets){
+  if(packets<=1||length<=max*packets)return max;
+  for(int n=max;n>=Math.max(35,max-4);n--)
+   if(((length+n-1)/n)%packets==0)return n;
+  return max;
+ }
+ boolean lastData(){return stage==Stage.DATA&&offset==file.length&&waitReply;}
  int offset,sum,inWindow,window=10,confirmed;
  boolean writing,waitReply;
  byte[] early;
@@ -208,7 +217,7 @@ final class DialFlow {
     if(status!=0)fail("watch code "+status);else stage=stage==Stage.FILE?Stage.WINDOW:Stage.FINISH;
     break;
    case WINDOW:
-    window=status==0?10:status;stage=Stage.DATA;break;
+    window=status==0?10:status;chunk=payload(file.length,chunk,window);stage=Stage.DATA;break;
    case DATA:
     if(b.length<11||(status!=0&&status!=126)){fail("watch code "+status);break;}
     ByteBuffer ack=ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN);

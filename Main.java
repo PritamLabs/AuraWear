@@ -678,7 +678,7 @@ public class Main extends Activity {
   hero.addView(face,dp(side),dp(side));
   hero.setOnClickListener(v->{
    TgSession active=session();
-   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.52")
+   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.53")
     .setMessage(active==null?tgText.getText():active.summary()).setPositiveButton("Close",null).show();
   });
   tgText=txt(box,"Tap Scan to connect your watch.",14,gray);
@@ -853,7 +853,7 @@ public class Main extends Activity {
    heading.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
    ImageView mark=new ImageView(this);mark.setImageResource(R.drawable.emblem);
    mark.setBackground(shape(0xff463560,20));mark.setContentDescription("About Aura Wear");
-   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.52\nFastrack Optimus 2 Pro + standard BLE explorer").setPositiveButton("Close",null).show());
+   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.53\nFastrack Optimus 2 Pro + standard BLE explorer").setPositiveButton("Close",null).show());
    brand.addView(mark,dp(48),dp(48));brand.setPadding(dp(3),0,dp(3),dp(14));sheet.addView(brand,-1,-2);
    if(i==0)heading.setOnClickListener(v->dashboard.device(false));
    TextView item=nav[i]=new TextView(this);item.setText(tabs[i]);item.setGravity(Gravity.CENTER);
@@ -861,8 +861,8 @@ public class Main extends Activity {
    item.setAutoSizeTextTypeUniformWithConfiguration(9,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);
    item.setCompoundDrawablesWithIntrinsicBounds(null,getDrawable(glyphs[i]).mutate(),null,null);
    android.graphics.drawable.Drawable glyph=item.getCompoundDrawables()[1];
-   glyph.setBounds(0,0,dp(21),dp(21));item.setCompoundDrawables(null,glyph,null,null);
-   item.setCompoundDrawablePadding(dp(5));
+   glyph.setBounds(0,0,dp(19),dp(19));item.setCompoundDrawables(null,glyph,null,null);
+   item.setCompoundDrawablePadding(dp(2));
    item.setOnClickListener(v->{if(index==0&&dashboard!=null)dashboard.device(false);if(tab==index)pager.screens[index].smoothScrollTo(0,0);select(index);});
    pager.dock.addView(item,new LinearLayout.LayoutParams(0,dp(48),1));
   }
@@ -1010,7 +1010,7 @@ public class Main extends Activity {
  public void onCreate(Bundle b){
   super.onCreate(b);reduceMotion=getSharedPreferences("ui",0).getBoolean("reduceMotion",false);studio=new DialStudio(this);
   if(getSharedPreferences("ui",0).getBoolean("amoled",false)){ink=0xff000000;dusk=iris=grape=0xff101014;}
-  getWindow().setStatusBarColor(ink);getWindow().setNavigationBarColor(0xff201c29);
+  getWindow().setStatusBarColor(ink);getWindow().setNavigationBarColor(ink);
   navigation();
   tgPanel();group=1;healthPanel();finderPanel();group=2;alertPanel();group=3;settingsPanel();group=0;
   audio=new AudioPanel(this);group=4;
@@ -1033,7 +1033,7 @@ public class Main extends Activity {
   listen=button(card,"Start 40 s comparison",this::subscribe);
   listen.setVisibility(View.GONE);
   copy=button(card,"Copy BLE report",()->{
-   String text="Aura Wear 0.1.52\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
+   String text="Aura Wear 0.1.53\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("BLE report",text));
    Toast.makeText(this,"Report copied",Toast.LENGTH_SHORT).show();
   });

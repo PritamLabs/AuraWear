@@ -216,7 +216,28 @@ public final class DialTest {
   assert f.next()[1]==5;ok(f,209,5,10);
   return f;
  }
+ static void motion(){
+  int start=112,thumb=start+140294,end=thumb+46468;
+  ByteBuffer b=ByteBuffer.allocate(end).order(ByteOrder.LITTLE_ENDIAN);
+  b.putInt(0,0x02e84657).putShort(8,(short)1200).put(14,(byte)1).putInt(48,end);
+  b.putInt(52,start).putInt(72,thumb).putInt(92,end);
+  for(int w:new int[]{466,262}){
+   int p=w==466?start:thumb,q=w==466?42:10;
+   b.putShort(q,(short)w).putShort(q+2,(short)w);
+   b.putShort(p,(short)0x4150).putShort(p+4,(short)w).putShort(p+6,(short)w).putShort(p+10,(short)(w==466?298:174));
+   A9504.paint(b,p,w==466?thumb:end,new int[w*w]);
+  }
+  b.putInt(4,A9504.sum(b.array()));
+  byte[] out=A9504.motion(b.array(),k->{int[] a=new int[466*466];Arrays.fill(a,k<<20);return a;});
+  ByteBuffer d=A9504.buffer(out);
+  assert out[14]==3&&d.getInt(end)==out.length-end&&d.getInt(end+4)==0x2468;
+  assert d.getInt(end+24)==64&&d.getInt(end+60)+A9504.FRAME_SIZE==out.length-end;
+  d.putInt(end+24,65).putInt(4,A9504.sum(out));
+  try{A9504.checkMotion(out,end);throw new AssertionError();}catch(IllegalArgumentException expected){}
+  try{A9504.motion(b.array(),k->new int[466*466]);throw new AssertionError();}catch(IllegalArgumentException expected){}
+ }
  public static void main(String[] args)throws Exception{
+  motion();
   byte[] colorBytes=new byte[22];
   for(int color:new int[]{-1,0xffd5baff,0xffa7f3d0,0xffffbe96,0xff99dcff,0xffffb3cd}){
    A9504.writeClockColor(colorBytes,color);

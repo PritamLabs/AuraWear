@@ -37,21 +37,36 @@ public final class DialTest {
   assert !f.choose(0)&&!f.choose(1)&&!f.choose(-1)&&!f.choose(5)&&f.choose(4);
   assert Arrays.equals(f.next(),new byte[]{14,2});
   assert f.reply(false,list);f.written();
+  assert Arrays.equals(f.next(),new byte[]{3,(byte)228,2,5,0,0,0});
+  ok(f,3,228,1);assert Arrays.equals(f.next(),new byte[]{14,2});
+  byte[] after=Arrays.copyOf(list,23);after[2]=4;
+  f.written();assert f.reply(false,after)&&f.removed;
   ByteBuffer open=ByteBuffer.wrap(f.next()).order(ByteOrder.LITTLE_ENDIAN);
-  assert open.get(2)==4&&open.getInt(3)==5&&open.get(7)==3&&open.getInt(8)==3&&open.getInt(12)==5;
+  assert open.get(2)==1&&open.getInt(3)==5&&open.get(7)==3&&open.getInt(8)==3&&open.getInt(12)==0;
   ok(f,3,228,1);f.next();ok(f,209,1,0);f.next();ok(f,209,5,10);
   f.next();f.written();
   assert f.reply(true,DialFlow.frame(11,209,2).put((byte)0).putInt(6).putInt(3).array());
   f.next();ok(f,209,3,0);
   ByteBuffer finish=ByteBuffer.wrap(f.next()).order(ByteOrder.LITTLE_ENDIAN);
-  assert finish.get(2)==3&&finish.getInt(3)==5&&finish.getInt(12)==5;
+  assert finish.get(2)==3&&finish.getInt(3)==5&&finish.getInt(12)==0;
   ok(f,3,228,1);assert f.stage==DialFlow.Stage.DONE;
   assert full(list,false).ended();
   f=full(list,true);assert f.choose(4);f.next();f.written();
   list[27]=15;list[7]=4;
   assert f.reply(false,list)&&f.ended()&&f.next()==null&&f.offset==0;
   assert full(list,true).ended();
-  list=inventory();list[27]=9;assert full(list,true).ended();
+  for(int flags:new int[]{1,5,9,13}){
+   list=inventory();list[27]=(byte)flags;
+   for(int error:new int[]{0,1,2}){
+    f=full(list,true);assert f.choose(4);f.next();f.written();assert f.reply(false,list);
+    assert f.next()[2]==2;ok(f,3,228,error==0?3:1);
+    if(error!=0){
+     f.next();f.written();byte[] wrong=after.clone();wrong[3]=5;
+     assert f.reply(false,error==1?list:wrong);
+    }
+    assert f.ended()&&f.next()==null&&!f.removed;
+   }
+  }
   list=inventory();list[27]=13;list[3]=7;assert full(list,true).ended();
   list=inventory();list[27]=12;assert full(list,true).ended();
   list=inventory();list[23]=1;assert full(list,true).ended();

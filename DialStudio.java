@@ -187,7 +187,7 @@ final class DialStudio {
   preview.setContentDescription("Approximate template preview");body.addView(preview,-1,a.dp(200));
   a.txt(body,"A9504  ·  WF "+(index+1)+"  ·  "+source.faces[index].length+" B",16,a.paper);
   a.txt(body,custom?"Your background with the watch’s clock. Time and position shown are approximate.":"Original template unchanged. Sample time shown.",14,a.gray);
-  a.txt(body,"Experimental • use a free slot or explicitly replace an inactive photo. Keep the watch nearby until installation finishes.",14,a.accent);
+  a.txt(body,"Experimental • use a free slot or choose an inactive removable face. Keep the watch nearby until installation finishes.",14,a.accent);
   String why=link==null?"Connect your Optimus 2 Pro first":link.dial.check();
   if(why!=null)a.txt(body,why,15,a.paper);
   AlertDialog prompt=new AlertDialog.Builder(a).setTitle(custom?"My design":"Original template").setView(scroll)
@@ -237,7 +237,7 @@ final class DialStudio {
  void picker(LinearLayout rows,DialUpload upload,DialFlow snapshot){
   rows.removeAllViews();
   a.txt(rows,"Choose within 90 seconds. Numbers follow the watch list. If unsure, cancel.",14,a.gray);
-  if(!snapshot.room())a.txt(rows,"All slots used. Only an inactive removable photo can be replaced.",15,a.accent);
+  if(!snapshot.room())a.txt(rows,"All slots used. Choose one removable face. Active and protected faces are locked.",15,a.accent);
   if(snapshot.room()){
    a.txt(rows,"Aura will recheck the list and use the available ID for this experimental install. No replacement requested.",14,a.accent);
    a.button(rows,"Add ID "+snapshot.unusedId()+" without replacing",()->{
@@ -254,8 +254,8 @@ final class DialStudio {
     if(!upload.choosing(snapshot))return;
     rows.removeAllViews();
     a.txt(rows,label,18,a.paper);
-    a.txt(rows,"This face may be permanently lost, even if installation fails. Aura has no backup. Keep the watch nearby and connected.",15,a.accent);
-    a.button(rows,"Confirm permanent replacement of ID "+snapshot.id(slot),()->{
+    a.txt(rows,"Aura will delete this face first. It will be lost even if the new installation fails. Aura has no backup. Keep the watch nearby and connected.",15,a.accent);
+    a.button(rows,"Delete and replace ID "+snapshot.id(slot),()->{
      rows.removeAllViews();
      if(WatchLink.current!=upload.link||WatchLink.screen!=a){
       if(upload.choosing(snapshot))upload.stop("Connection changed");

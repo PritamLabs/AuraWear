@@ -6,12 +6,12 @@ import java.util.*;
 
 /** One outstanding GATT write. Notifications may arrive before its callback. */
 final class DialFlow {
- enum Stage {PROFILE,LIST,CHOOSE,OPEN,FILE,WINDOW,DATA,VERIFY,FINISH,DONE,FAILED}
+ enum Stage {PROFILE,LIST,REMOVE,CHOOSE,OPEN,FILE,WINDOW,DATA,VERIFY,FINISH,DONE,FAILED}
  Stage stage=Stage.PROFILE;
  boolean extended;
  int installed=-1,slots,replacement;
  byte[] inventory;
- boolean confirmedChoice,freeOnly;
+ boolean confirmedChoice,freeOnly,removeSent,removed;
  int target;
  // The Optimus allocates positive IDs independently of list order.
  int unusedId(){
@@ -30,7 +30,7 @@ final class DialFlow {
  }
  int verifyCode=-1,finishCode=-1;
  String receipt(){
-  return "Target ID "+target+" · Transfer "+confirmed+" / "+file.length+" B · packet "+chunk+" B · batch "+inWindow+"/"+window+" · VERIFY "+(verifyCode<0?"—":verifyCode)+" · FINISH "+(finishCode<0?"—":finishCode);
+  return (removeSent?(removed?"Removal confirmed • ":"Removal uncertain • check faces before retrying • "):"")+"Target ID "+target+" · Transfer "+confirmed+" / "+file.length+" B · packet "+chunk+" B · batch "+inWindow+"/"+window+" · VERIFY "+(verifyCode<0?"—":verifyCode)+" · FINISH "+(finishCode<0?"—":finishCode);
  }
  String compare(DialFlow before){
   if(!inspecting()||stage!=Stage.DONE||before.inventory==null)throw new IllegalStateException();
@@ -45,7 +45,7 @@ final class DialFlow {
   for(int id:known)if(!now.contains(id))missing++;
   if(known.size()!=before.installed||now.size()!=installed)state="Duplicate IDs • result uncertain";
   else if(missing!=0)state="Previously listed IDs missing • do not retry";
-  else if(before.replacement>0&&added==0)state="ID "+before.target+" still listed • check the new artwork on the watch";
+  else if(before.replacement>0&&added==0)state="ID "+before.target+" listed again • check the new artwork on the watch";
   else if(added==1&&before.target>0&&id(newIndex)!=before.target)
    state="Unexpected ID "+Integer.toUnsignedString(id(newIndex))+" • target not confirmed";
   else if(added==1&&installed==before.installed+1)state="New listing · "+slotLabel(newIndex)+"\nCheck the actual clock on the watch";
@@ -64,8 +64,8 @@ final class DialFlow {
   if(slots==0||installed>slots)return "Capacity unclear • sending blocked";
   if(room())return unusedId()==0?"Unclear slot IDs • sending blocked":"Available ID "+unusedId()+" • no replacement needed";
   if(freeOnly)return "Full • this test requires a free slot";
-  for(int i=0;i<installed;i++)if(eligible(i))return "Full • choose an inactive photo";
-  return "Full • switch away from the photo on the watch first";
+  for(int i=0;i<installed;i++)if(eligible(i))return "Full • choose a removable face";
+  return "Full • no eligible face";
  }
  int id(int index){
   return ByteBuffer.wrap(inventory).order(ByteOrder.LITTLE_ENDIAN).getInt(3+index*5);
@@ -73,7 +73,7 @@ final class DialFlow {
  int flags(int index){return inventory[7+index*5]&255;}
  boolean eligible(int index){
   if(!extended||inventory==null||index<0||index>=installed||id(index)<=0||(flags(index)&3)!=1)return false;
-  if((flags(index)&12)!=12||installed!=slots)return false;
+  if((flags(index)&~15)!=0||installed!=slots)return false;
   boolean[] seen=new boolean[slots+1];
   int current=0;
   for(int i=0;i<installed;i++){
@@ -104,8 +104,25 @@ final class DialFlow {
  void list(byte[] packet,int count){
   if(count>64||packet.length<3+5*count){fail("invalid dial list");return;}
   byte[] fresh=Arrays.copyOf(packet,3+count*5);
+  if(removeSent){
+   if(removed||count!=installed-1||packet.length!=fresh.length){fail("Removal not confirmed • check faces");return;}
+   ByteBuffer list=ByteBuffer.wrap(fresh).order(ByteOrder.LITTLE_ENDIAN);
+   for(int i=0;i<installed;i++){
+    if(id(i)==replacement)continue;
+    boolean found=false;
+    for(int j=0;j<count;j++)
+     if(list.getInt(3+j*5)==id(i)&&(fresh[7+j*5]&255)==flags(i))found=true;
+    if(!found){fail("Unexpected list after removal • check faces");return;}
+   }
+   removed=true;stage=Stage.OPEN;return;
+  }
   if(confirmedChoice){
    if(!Arrays.equals(fresh,inventory)||(replacement==0&&(target==0||target!=unusedId()))){fail("Face list changed • select again");return;}
+   if(replacement!=0){
+    if(packet.length!=fresh.length||freeOnly||target!=replacement){fail("Unclear selection");return;}
+    for(int i=0;i<installed;i++)if(id(i)==replacement&&eligible(i)){stage=Stage.REMOVE;return;}
+    fail("Selection unavailable");return;
+   }
    stage=Stage.OPEN;return;
   }
   installed=count;inventory=fresh;
@@ -116,7 +133,7 @@ final class DialFlow {
   if(count==slots&&extended){
    for(int i=0;i<count;i++)if(eligible(i)){stage=Stage.CHOOSE;return;}
   }
-  fail(report()+"\nNo inactive removable photo. Switch to a built-in face on the watch before checking again.");
+  fail(report()+"\nNo eligible removable face. Switch to a built-in face on the watch before checking again.");
  }
  String detail(){
   return inspecting()||installed<0?"":" • "+(extended?"photo 16":"short 7")+(replacement==0?"":" • replace ID "+replacement)+" • listed "+installed+" • slot field "+slots+" • "+file.length+" B";
@@ -154,10 +171,13 @@ final class DialFlow {
   switch(stage){
    case PROFILE:return new byte[]{2,9};
    case LIST:return new byte[]{14,2};
+   case REMOVE:
+    removeSent=true;
+    return frame(7,3,228).put((byte)2).putInt(replacement).array();
    case OPEN:case FINISH:
-    ByteBuffer dial=frame(extended?16:7,3,228).put((byte)(stage==Stage.FINISH?3:replacement==0?1:4)).putInt(target);
-    // Replacement uses mode 4 after confirmation. No separate delete operation.
-    if(extended)dial.put((byte)3).putInt(file.length).putInt(replacement);
+    ByteBuffer dial=frame(extended?16:7,3,228).put((byte)(stage==Stage.FINISH?3:1)).putInt(target);
+    // A verified vacant ID follows the same add flow as a free slot.
+    if(extended)dial.put((byte)3).putInt(file.length).putInt(0);
     return dial.array();
    case FILE:return frame(21,209,1).put((byte)19).putInt(file.length).put((byte)0)
      .put("cfg_res.watch".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).array();
@@ -212,6 +232,10 @@ final class DialFlow {
     break;
    case LIST:
     list(b,status);
+    break;
+   case REMOVE:
+    if(status!=1)fail("watch code "+status+" • stopped before upload");
+    else stage=Stage.LIST;
     break;
    case OPEN:case FINISH:
     if(stage==Stage.FINISH)finishCode=status;

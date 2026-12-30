@@ -135,11 +135,14 @@ final class DialUpload {
   if(flow.stage==DialFlow.Stage.OPEN&&flow.target>0){
    saveReport("Started • final result pending\n"+flow.receipt());
   }
-  if(flow.stage==DialFlow.Stage.OPEN&&flow.replacement>0&&link.syncPrefs!=null){
+  if(flow.stage==DialFlow.Stage.REMOVE&&flow.replacement>0&&link.syncPrefs!=null){
+   saveReport("Removing ID "+flow.replacement+" • check faces before retrying");
    for(int i=0;i<flow.installed;i++)if(flow.id(i)==flow.replacement)
     link.syncPrefs.edit().putString("dialLastTarget",flow.slotLabel(i)).apply();
   }
   status=inspecting?"Reading watch faces…":flow.stage+"  ·  "+(100*flow.confirmed/prepared.length)+"% confirmed";
+  if(flow.stage==DialFlow.Stage.REMOVE)status="Removing ID "+flow.replacement+"…";
+  if(flow.stage==DialFlow.Stage.LIST&&flow.removeSent)status="Checking the freed slot…";
   if(flow.stage==DialFlow.Stage.FINISH)status="File verified • waiting for install reply";
   if(flow.stage==DialFlow.Stage.FILE)status="FILE • waiting for watch acknowledgement";
   arm(flow.lastData()?45000:flow.stage==DialFlow.Stage.FILE?30000:flow.stage==DialFlow.Stage.FINISH?60000:flow.stage==DialFlow.Stage.VERIFY?30000:15000);
@@ -158,7 +161,7 @@ final class DialUpload {
   if(!active())return;
   link.h.removeCallbacks(timeout);
   if(settle!=null){link.h.removeCallbacks(settle);settle=null;}
-  if(flow!=null&&(flow.fileChannel()||flow.stage==DialFlow.Stage.FINISH||flow.stage==DialFlow.Stage.FAILED&&fileReady))
+  if(flow!=null&&((flow.removeSent&&!flow.removed)||flow.fileChannel()||flow.stage==DialFlow.Stage.FINISH||flow.stage==DialFlow.Stage.FAILED&&fileReady))
    reconnectRequired=true;
   if(completed!=null){
    status=reason+"\n"+completed.receipt();

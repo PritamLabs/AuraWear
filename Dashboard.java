@@ -54,19 +54,15 @@ final class Dashboard {
   sub=label(nums,"",14,0xffe2ccc0);
   line.setOnClickListener(v->details(slide==0?0:3));
   dots=action(hero,"",this::flip);dots.setContentDescription("Switch between steps and sleep");
-  hero.setOnTouchListener(new View.OnTouchListener(){
-   float x,y;
+  line.setOnTouchListener(new View.OnTouchListener(){
+   float x,y;boolean vertical;
    public boolean onTouch(View v,MotionEvent e){
-    if(e.getActionMasked()==0){x=e.getX();y=e.getY();v.getParent().requestDisallowInterceptTouchEvent(true);}
-    if(e.getActionMasked()==2&&Math.abs(e.getY()-y)>dp(12)&&Math.abs(e.getY()-y)>Math.abs(e.getX()-x))v.getParent().requestDisallowInterceptTouchEvent(false);
-    if(e.getActionMasked()==1&&Math.abs(e.getX()-x)>dp(36))flip();
+    float dx=e.getX()-x,dy=e.getY()-y;
+    if(e.getActionMasked()==0){x=e.getX();y=e.getY();vertical=false;v.getParent().requestDisallowInterceptTouchEvent(true);}
+    if(e.getActionMasked()==2&&Math.abs(dy)>dp(10)&&Math.abs(dy)>Math.abs(dx)){vertical=true;v.getParent().requestDisallowInterceptTouchEvent(false);}
+    if(e.getActionMasked()==1&&!vertical){if(Math.abs(dx)>dp(36))flip();else v.performClick();}
     return true;
    }
-  });
-  line.setOnTouchListener((v,e)->{
-   if(e.getActionMasked()==0){v.setTag(Float.valueOf(e.getX()));v.getParent().requestDisallowInterceptTouchEvent(true);}
-   if(e.getActionMasked()==1){if(Math.abs(e.getX()-(Float)v.getTag())>dp(36))flip();else v.performClick();}
-   return true;
   });
   LinearLayout shortcuts=a.horizontal(home);inset(shortcuts,0,12);
   String[] keys={"Device","Sync","Faces"};
@@ -76,7 +72,7 @@ final class Dashboard {
     if(k==1){if(a.syncHealth.isEnabled()){a.syncHealth.performClick();a.select(1);}else device(true);}
     if(k==2)new FaceStore(a).open();
    });
-   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(52),1);if(i==1)lp.setMargins(dp(8),0,dp(8));v.setLayoutParams(lp);
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(52),1);if(i==1)lp.setMargins(dp(8),0,dp(8),0);v.setLayoutParams(lp);
    v.setTextColor(i==1?0xff271102:a.paper);
    v.setBackground(i==1?a.panel(0xffffc089,0xffff8545,0x55ffffff,19):a.panel(0xff352118,0xff191313,0x44ff9955,19));
   }

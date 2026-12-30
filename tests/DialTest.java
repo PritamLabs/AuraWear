@@ -18,12 +18,12 @@ public final class DialTest {
  static void command(DialFlow f,int mode){
   byte[] packet=f.next();
   ByteBuffer d=ByteBuffer.wrap(packet).order(ByteOrder.LITTLE_ENDIAN);
-  assert packet.length==(f.extended?16:7)&&packet[0]==3&&(packet[1]&255)==228&&packet[2]==mode&&d.getInt(3)==0;
+  assert packet.length==(f.extended?16:7)&&packet[0]==3&&(packet[1]&255)==228&&packet[2]==mode&&d.getInt(3)==f.target&&f.target>0;
   if(f.extended)assert packet[7]==3&&d.getInt(8)==f.file.length&&d.getInt(12)==0;
  }
  static byte[] inventory(){
   ByteBuffer list=DialFlow.frame(28,14,2).put((byte)5);
-  for(int i=0;i<5;i++)list.putInt(101+i).put((byte)(i==0?6:i==4?13:4));
+  for(int i=0;i<5;i++)list.putInt(1+i).put((byte)(i==0?6:i==4?13:4));
   return list.array();
  }
  static DialFlow full(byte[] list,boolean ext){
@@ -38,13 +38,13 @@ public final class DialTest {
   assert Arrays.equals(f.next(),new byte[]{14,2});
   assert f.reply(false,list);f.written();
   ByteBuffer open=ByteBuffer.wrap(f.next()).order(ByteOrder.LITTLE_ENDIAN);
-  assert open.get(2)==4&&open.getInt(3)==0&&open.get(7)==3&&open.getInt(8)==3&&open.getInt(12)==105;
+  assert open.get(2)==4&&open.getInt(3)==0&&open.get(7)==3&&open.getInt(8)==3&&open.getInt(12)==5;
   ok(f,3,228,1);f.next();ok(f,209,1,0);f.next();ok(f,209,5,10);
   f.next();f.written();
   assert f.reply(true,DialFlow.frame(11,209,2).put((byte)0).putInt(6).putInt(3).array());
   f.next();ok(f,209,3,0);
   ByteBuffer finish=ByteBuffer.wrap(f.next()).order(ByteOrder.LITTLE_ENDIAN);
-  assert finish.get(2)==3&&finish.getInt(12)==105;
+  assert finish.get(2)==3&&finish.getInt(12)==5;
   ok(f,3,228,1);assert f.stage==DialFlow.Stage.DONE;
   assert full(list,false).ended();
   f=full(list,true);assert f.choose(4);f.next();f.written();
@@ -52,7 +52,7 @@ public final class DialTest {
   assert f.reply(false,list)&&f.ended()&&f.next()==null&&f.offset==0;
   assert full(list,true).ended();
   list=inventory();list[27]=12;assert full(list,true).ended();
-  list=inventory();list[23]=101;assert full(list,true).ended();
+  list=inventory();list[23]=1;assert full(list,true).ended();
   list=inventory();list[7]=4;assert full(list,true).ended();
   System.out.println("Full list, confirmed ID, changed list and protected faces passed");
  }
@@ -93,6 +93,25 @@ public final class DialTest {
  }
  public static void main(String[] args)throws Exception{
   inspect();slots();
+  int[] ids={5,1,4,2};
+  byte[] live=Arrays.copyOf(inventory(),23);live[2]=4;
+  for(int n=0;n<4;n++)live[3+n*5]=(byte)ids[n];
+  live[7]=2;live[12]=1;live[17]=9;live[22]=1;
+  DialFlow candidate=full(live,true);
+  assert candidate.unusedId()==3&&candidate.add();
+  candidate.next();candidate.written();assert candidate.reply(false,live);
+  assert candidate.target==3;command(candidate,1);ok(candidate,3,228,1);
+  candidate.next();ok(candidate,209,1,0);candidate.next();ok(candidate,209,5,10);
+  candidate.next();candidate.written();
+  assert candidate.reply(true,DialFlow.frame(11,209,2).put((byte)0).putInt(6).putInt(3).array());
+  candidate.next();ok(candidate,209,3,0);command(candidate,3);ok(candidate,3,228,1);
+  assert candidate.receipt().contains("ID 3");
+  for(int bad:new int[]{0,1,6}){
+   byte[] invalid=live.clone();invalid[18]=(byte)bad;assert full(invalid,true).ended();
+  }
+  candidate=full(live,true);assert candidate.add();candidate.next();candidate.written();
+  live[18]=3;assert candidate.reply(false,live)&&candidate.ended()&&candidate.next()==null;
+  System.out.println("ID 3 in both commands, ambiguous IDs and occupied ID race passed");
   byte[] four=Arrays.copyOf(inventory(),23);four[2]=4;
   DialFlow before=full(four,true);
   for(int n=0;n<3;n++){

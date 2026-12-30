@@ -12,9 +12,25 @@ final class DialFlow {
  int installed=-1,slots,replacement;
  byte[] inventory;
  boolean confirmedChoice,freeOnly;
+ int target;
+ // The Optimus allocates positive IDs independently of list order.
+ int unusedId(){
+  if(!room()||inventory==null)return 0;
+  boolean[] seen=new boolean[slots+1];
+  int active=0;
+  for(int i=0;i<installed;i++){
+   int value=id(i);
+   if(value<1||value>slots||seen[value])return 0;
+   seen[value]=true;
+   if((flags(i)&2)!=0)active++;
+  }
+  if(installed>0&&active!=1)return 0;
+  for(int n=1;n<=slots;n++)if(!seen[n])return n;
+  return 0;
+ }
  int verifyCode=-1,finishCode=-1;
  String receipt(){
-  return "Transfer "+confirmed+" / "+file.length+" B · VERIFY "+(verifyCode<0?"—":verifyCode)+" · FINISH "+(finishCode<0?"—":finishCode);
+  return "Target ID "+target+" · Transfer "+confirmed+" / "+file.length+" B · VERIFY "+(verifyCode<0?"—":verifyCode)+" · FINISH "+(finishCode<0?"—":finishCode);
  }
  String compare(DialFlow before){
   if(!inspecting()||stage!=Stage.DONE||before.inventory==null)throw new IllegalStateException();
@@ -29,6 +45,8 @@ final class DialFlow {
   for(int id:known)if(!now.contains(id))missing++;
   if(known.size()!=before.installed||now.size()!=installed)state="Duplicate IDs • result uncertain";
   else if(missing!=0)state="Previously listed IDs missing • do not retry";
+  else if(added==1&&before.target>0&&id(newIndex)!=before.target)
+   state="Unexpected ID "+Integer.toUnsignedString(id(newIndex))+" • target not confirmed";
   else if(added==1&&installed==before.installed+1)state="New listing · "+slotLabel(newIndex)+"\nCheck the actual clock on the watch";
   else if(added!=0)state="List changed • result uncertain";
   return state+"\nFaces "+before.installed+" → "+installed+" / "+slots;
@@ -38,11 +56,12 @@ final class DialFlow {
  boolean room(){return installed>=0&&slots>installed;}
  boolean add(){
   if(inspecting()||stage!=Stage.CHOOSE||!room())return false;
+  target=unusedId();if(target==0)return false;
   confirmedChoice=true;stage=Stage.LIST;return true;
  }
  String summary(){
   if(slots==0||installed>slots)return "Capacity unclear • sending blocked";
-  if(room())return (slots-installed)+" free by count • no replacement needed";
+  if(room())return unusedId()==0?"Unclear slot IDs • sending blocked":"Available ID "+unusedId()+" • no replacement needed";
   if(freeOnly)return "Full • compact test requires a free slot";
   for(int i=0;i<installed;i++)if(eligible(i))return "Full • only inactive removable faces can be replaced";
   return "Full • no safe replacement found";
@@ -81,13 +100,13 @@ final class DialFlow {
   if(count>64||packet.length<3+5*count){fail("invalid dial list");return;}
   byte[] fresh=Arrays.copyOf(packet,3+count*5);
   if(confirmedChoice){
-   if(!Arrays.equals(fresh,inventory)){fail("Face list changed • select again");return;}
+   if(!Arrays.equals(fresh,inventory)||(replacement==0&&(target==0||target!=unusedId()))){fail("Face list changed • select again");return;}
    stage=Stage.OPEN;return;
   }
   installed=count;inventory=fresh;
   if(inspecting()){stage=Stage.DONE;return;}
   if(slots==0||count>slots){fail(report());return;}
-  if(room()){stage=Stage.CHOOSE;return;}
+  if(room()){if(unusedId()==0)fail(report());else stage=Stage.CHOOSE;return;}
   if(freeOnly){fail("No free slot • no changes made");return;}
   if(count==slots&&extended){
    for(int i=0;i<count;i++)if(eligible(i)){stage=Stage.CHOOSE;return;}
@@ -122,7 +141,7 @@ final class DialFlow {
    case PROFILE:return new byte[]{2,9};
    case LIST:return new byte[]{14,2};
    case OPEN:case FINISH:
-    ByteBuffer dial=frame(extended?16:7,3,228).put((byte)(stage==Stage.FINISH?3:replacement==0?1:4)).putInt(0);
+    ByteBuffer dial=frame(extended?16:7,3,228).put((byte)(stage==Stage.FINISH?3:replacement==0?1:4)).putInt(target);
     // Replacement uses mode 4 after confirmation. No separate delete operation.
     if(extended)dial.put((byte)3).putInt(file.length).putInt(replacement);
     return dial.array();

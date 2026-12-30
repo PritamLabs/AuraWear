@@ -138,8 +138,8 @@ final class DialStudio {
   rows.removeAllViews();
   a.txt(rows,"Choose within 90 seconds. Numbers follow the watch list. If unsure, cancel.",14,a.gray);
   if(snapshot.room()){
-   a.txt(rows,"The watch chooses the slot. No installed ID will be targeted. Installation is experimental and may fail.",14,a.accent);
-   a.button(rows,"Add without replacing",()->{
+   a.txt(rows,"Aura will recheck the list and use the available ID for this experimental install. No replacement requested.",14,a.accent);
+   a.button(rows,"Add ID "+snapshot.unusedId()+" without replacing",()->{
     if(!upload.choosing(snapshot))return;
     if(WatchLink.current!=upload.link||WatchLink.screen!=a){upload.stop("Connection changed");return;}
     upload.replace(snapshot,-1);

@@ -42,30 +42,43 @@ final class A9504 {
   for(int i=8;i<data.length;i++)total+=data[i]&255;
   return total;
  }
+ static boolean isMotion(byte[] data){
+  return data.length>=52&&buffer(data).getInt(0)==0x02e84657&&(data[14]&2)!=0;
+ }
  static void check(byte[] data){
+  if(isMotion(data))checkMotion(data,buffer(data).getInt(48));
+  else checkBanks(data,data.length);
+ }
+ // Byte 48 ends the base resource banks. Only a still WF ends there.
+ // A motion WF has a second, independently sized section at that offset.
+ static void checkBanks(byte[] data,int bankEnd){
+  if(bankEnd<112||bankEnd>data.length||bankEnd>260000)throw new IllegalArgumentException("WF bounds");
   ByteBuffer b=buffer(data);
-  if(b.getInt(0)!=0x02e84657||b.getInt(4)!=sum(data)||b.getInt(48)!=data.length||
+  if(b.getInt(0)!=0x02e84657||b.getInt(4)!=sum(data)||b.getInt(48)!=bankEnd||
      b.getShort(42)!=466||b.getShort(44)!=466||b.getShort(10)!=262||b.getShort(12)!=262)
    throw new IllegalArgumentException("Bad WF header");
   for(int i=0;i<2;i++){
    int p=b.getInt(52+i*20),end=b.getInt(72+i*20),w=i==0?466:262;
+   if(p<112||end>bankEnd||end<=p)throw new IllegalArgumentException("Image bank bounds");
    checkImage(data,b,p,end,w);
   }
  }
  static void checkImage(byte[] data,ByteBuffer b,int p,int end,int w){
+   if(p<0||end>data.length||p>end-18-2*w)throw new IllegalArgumentException("Image bounds");
    if(b.getShort(p)!=0x4150||b.getShort(p+4)!=w||b.getShort(p+6)!=w)throw new IllegalArgumentException("Bad image");
    int stride=b.getShort(p+10),base=p+18+2*w,cursor=base;
    for(int y=0;y<w;y++){
     if(cursor!=base+y*stride+b.getShort(p+16+2*y))throw new IllegalArgumentException("Bad row");
     int x=0;
     while(x<w){
+     if(cursor>=end)throw new IllegalArgumentException("Truncated row");
      int tag=data[cursor++]&255;
      if(tag<128){x++;continue;}
      int n=tag&63;
      if(n==0)throw new IllegalArgumentException("Empty run");
      x+=n;cursor+=tag<192?2:n*2;
     }
-    if(x!=w)throw new IllegalArgumentException("Bad width");
+    if(x!=w||cursor>end)throw new IllegalArgumentException("Bad width");
    }
    if(cursor!=end||end!=base+w*stride+b.getShort(p+16+2*w))throw new IllegalArgumentException("Bad image length");
  }
@@ -81,7 +94,8 @@ final class A9504 {
   byte[] data=Arrays.copyOf(still,total);
   ByteBuffer b=buffer(data);
   data[14]|=2;
-  b.putInt(48,total);
+  // Retain the original end-of-banks pointer at +48. The transport
+  // announces the complete size, and the WF checksum covers both parts.
   b.putInt(base,TRAILER);b.putInt(base+4,0x2468);
   b.putInt(base+8,(FRAMES<<15)|1);
   b.putInt(base+12,(FRAMES-1)*INTERVAL);
@@ -97,9 +111,11 @@ final class A9504 {
   return data;
  }
  static void checkMotion(byte[] data,int base){
-  check(data);
+  if(base<112||base!=data.length-TRAILER||data.length>1200000)
+   throw new IllegalArgumentException("Motion bounds");
+  checkBanks(data,base);
   ByteBuffer b=buffer(data);
-  if(data[14]!=3||data.length!=base+TRAILER||b.getInt(base+8)!=((FRAMES<<15)|1)
+  if(data[14]!=3||data.length>(b.getShort(8)&65535)*1024||b.getInt(base+8)!=((FRAMES<<15)|1)
    ||b.getInt(base+12)!=(FRAMES-1)*INTERVAL||b.getLong(base+16)!=0
    ||b.getInt(base)!=TRAILER||b.getInt(base+4)!=0x2468)
    throw new IllegalArgumentException("Motion header");
@@ -107,6 +123,7 @@ final class A9504 {
   for(int i=0;i<FRAMES;i++){
    int off=base+b.getInt(base+24+4*i);
    if(off!=base+8+TABLE+i*FRAME_SIZE)throw new IllegalArgumentException("Frame pointer");
+   if(b.getShort(off+10)!=STRIDE)throw new IllegalArgumentException("Frame stride");
    checkImage(data,b,off,off+FRAME_SIZE,466);
    if(i>0&&!different)for(int j=0;j<FRAME_SIZE;j++)if(data[off+j]!=data[base+8+TABLE+j]){different=true;break;}
   }

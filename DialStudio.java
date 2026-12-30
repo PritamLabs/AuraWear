@@ -130,7 +130,7 @@ final class DialStudio {
   ScrollView scroll=new ScrollView(a);scroll.addView(body);
   view=new Dial();view.setContentDescription("Watch preview with live digital clock");
   body.addView(view,-1,a.dp(212));
-  a.txt(body,moving?"10 frames  ·  Live digital clock\nExperimental playback. The watch may show a still image or reject this face.":"Still background with live digital time. No animation or analog hands.",14,a.gray);
+  a.txt(body,moving?"10 frames  ·  Live digital clock\nFree slot only. Playback is experimental.":"Still background with live digital time. No animation or analog hands.",14,a.gray);
   LinearLayout options=group(body);
   TextView label=a.txt(options,"Choose frame",15,a.paper);
   SeekBar seek=new SeekBar(a);seek.setMax(143);seek.setContentDescription("Animation frame");
@@ -342,7 +342,7 @@ final class DialStudio {
   ImageView preview=new ImageView(a);preview.setImageBitmap(sample);
   preview.setContentDescription("Approximate template preview");body.addView(preview,-1,a.dp(200));
   a.txt(body,layouts[index]+"  ·  "+(custom?fontNames[type]:"Original")+" clock",16,a.paper);
-  if(worker!=null)a.txt(body,"Motion test with digital time. Playback is unverified. Replacing a photo can permanently remove it even if installation fails.",15,a.accent);
+  if(worker!=null)a.txt(body,"Motion needs a free slot. Aura will not delete a face. After transfer, check the animation on the watch.",15,a.accent);
   a.txt(body,styled?"Experimental font or colour. Appearance and installation on this watch are unverified. Choose Original and white for the tested clock.":"The watch controls time format and date. Position is approximate.",14,styled?a.accent:a.gray);
   a.button(a.disclosure(body,"Save for Fastrack"),"Save background PNG",()->saveForFastrack(base));
   String why=link==null?"Connect your Optimus 2 Pro first":link.dial.check();
@@ -363,6 +363,7 @@ final class DialStudio {
      }
      final byte[] ready=data;
      A9504.check(ready);
+     if(A9504.isMotion(ready)!=(worker!=null))throw new IllegalArgumentException("Face type mismatch");
      a.ui.post(()->{
       if(!prompt.isShowing()||a.isDestroyed())return;
       prompt.dismiss();
@@ -371,7 +372,7 @@ final class DialStudio {
       if(error!=null){note(error);return;}
       link.dial.start(ready);progress(link,base);
      });
-    }catch(RuntimeException e){a.ui.post(()->{prompt.dismiss();note("WF validation failed. Nothing sent.");});}
+    }catch(RuntimeException e){a.ui.post(()->{prompt.dismiss();note(worker==null?"WF validation failed. Nothing sent.":"Animation validation failed. No watch changes. Try Apply still to watch.");});}
    },"Aura-dial").start();
   });
  }
@@ -400,11 +401,11 @@ final class DialStudio {
  void picker(LinearLayout rows,DialUpload upload,DialFlow snapshot){
   rows.removeAllViews();
   a.txt(rows,"Choose a face within 90 seconds.",14,a.gray);
-  boolean photo=snapshot.hasPhoto();
+  boolean photo=snapshot.photoReplacement();
   if(photo)a.txt(rows,"Only the existing photo can be replaced. This deletes it first. Other faces are locked.",15,a.accent);
   else if(!snapshot.room())a.txt(rows,"All slots used. Choose one removable face. Active and protected faces are locked.",15,a.accent);
   if(!photo&&snapshot.room()){
-   a.txt(rows,"Aura will recheck the list and use the available ID for this experimental install. No replacement requested.",14,a.accent);
+   a.txt(rows,snapshot.motion?"Motion test • existing faces stay in place. Check playback on the watch after transfer.":"Aura will recheck the list and use the available ID for this experimental install. No replacement requested.",14,a.accent);
    a.button(rows,"Add ID "+snapshot.unusedId()+" without replacing",()->{
     if(!upload.choosing(snapshot))return;
     if(WatchLink.current!=upload.link||WatchLink.screen!=a){upload.stop("Connection changed");return;}

@@ -25,6 +25,21 @@ public class MotionProof extends android.app.Activity {
    try(FileOutputStream out=new FileOutputStream(new File(dir,"face"+(100+i)+".png"))){a.compress(Bitmap.CompressFormat.PNG,100,out);}
   }
   System.out.println("100 unique moving faces passed");
+  // Exercise the actual gallery renderer and WF encoder on Android. The base
+  // is synthetic, so this does not establish firmware or physical playback.
+  Signature voyager=new Signature(Arrays.asList(Signature.names).indexOf("Voyager"));
+  Bitmap frame=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
+  int[] rgb=new int[466*466];
+  byte[] wf=A9504.motion(MotionFixture.still(),k->{
+   frame.eraseColor(Color.BLACK);
+   voyager.draw(new Canvas(frame),466,466,k/(float)A9504.FRAMES,null,true);
+   frame.getPixels(rgb,0,466,0,0,466,466);
+   return rgb;
+  });
+  MotionFixture.read(wf);
+  try(PrintWriter report=new PrintWriter(new File(dir,"voyager.txt"))){
+   report.println("Voyager • synthetic WF • "+A9504.FRAMES+" frames • animation starts at "+A9504.buffer(wf).getInt(48)+" of "+wf.length+" bytes");
+  }
   LoopVideo.encode(0,new File(dir,"demo.mp4"),n->{});
  }
 }

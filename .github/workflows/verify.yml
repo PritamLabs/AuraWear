@@ -1,7 +1,7 @@
 name: Verify
 on:
   push:
-    branches: [main, integrate-0.1.25]
+    branches: [main, integrate-0.1.25, fix/optimus-motion-58]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -53,11 +53,11 @@ jobs:
           set -eu
           if AURA_KEYSTORE=out/test.p12 AURA_STORE_PASS=android bash build.sh update > out/rejection.log 2>&1; then exit 1; fi
           grep -F 'Signer mismatch' out/rejection.log
-          test ! -e out/AuraWear-0.1.57.apk
-      - name: Check out the original source for an isolated upgrade test
+          test ! -e out/AuraWear-0.1.58.apk
+      - name: Check out 0.1.57 for the isolated upgrade test
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: c0ef05afcbef53692824855ffce14af73f303c4b
+          ref: b46b613118555ea3b6b99273236fd4d2445a1324
           path: baseline
           persist-credentials: false
       - name: Build both versions with the same disposable identity
@@ -103,7 +103,7 @@ jobs:
           adb shell am force-stop in.aurawear.lab
           adb install -r out/emulator-only.apk
           test "$before" = "$(adb shell pm list packages -U in.aurawear.lab)"
-          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=62 '
+          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=63 '
           adb shell am start -W -n in.aurawear.lab/.Main
           sleep 3
           mkdir -p out/screens
@@ -240,6 +240,7 @@ jobs:
           grep -q "Position Stacked" "$RUNNER_TEMP/preview.xml"
           python3 -c 'import sys,xml.etree.ElementTree as ET; assert any(n.get("content-desc")=="Clock colour Peach" and n.get("selected")=="true" for n in ET.parse(sys.argv[1]).iter())' "$RUNNER_TEMP/preview.xml"
           grep -q "10 frames" "$RUNNER_TEMP/preview.xml"
+          grep -q "Free slot only" "$RUNNER_TEMP/preview.xml"
           grep -q "Send to watch" "$RUNNER_TEMP/preview.xml"
           adb exec-out screencap -p > out/screens/Apply.png
           adb shell input keyevent 4
@@ -338,7 +339,7 @@ jobs:
           mkdir -p out/proof
           cp tests/MotionProof.java.fixture out/MotionProof.java
           jar="$ANDROID_HOME/platforms/android-35/android.jar"
-          javac -source 11 -target 11 -d out/proof -cp "$jar" out/MotionProof.java Signature.java LoopVideo.java
+          javac -source 11 -target 11 -d out/proof -cp "$jar" out/MotionProof.java Signature.java LoopVideo.java A9504.java tests/MotionFixture.java
           "$ANDROID_HOME/build-tools/35.0.0/d8" --lib "$jar" --min-api 31 --output out/proof.zip out/proof/in/aurawear/lab/*.class
           bt="$ANDROID_HOME/build-tools/35.0.0"
           echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="in.aurawear.motionproof"><uses-sdk android:minSdkVersion="31" android:targetSdkVersion="34"/><application android:debuggable="true"><activity android:name="in.aurawear.lab.MotionProof" android:exported="true"/></application></manifest>' > out/AndroidManifest.xml
@@ -356,6 +357,7 @@ jobs:
           test -f out/motion/done
           test "$(find out/motion -name '*.png' | wc -l)" -eq 100
           test -s out/motion/demo.mp4
+          cat out/motion/voyager.txt
       - name: Store motion review
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

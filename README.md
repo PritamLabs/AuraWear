@@ -1,12 +1,20 @@
 # Aura Wear
 
-[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.57
+[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.58
 
 Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and send a fixed test alert. PritamLabs develops Aura Wear independently of the manufacturer.
 
 **[Archived 0.1.24 test APK](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk)** · [Checksums](docs/APK-SHA256SUMS) · [Verify the signature](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
 
 > This build uses a test certificate. Saved stress readings still need confirmation on a physical watch. Use it for testing and keep any important records separately.
+
+## 0.1.58 • Experimental motion install repair
+
+In 0.1.56 and 0.1.57 the WF header pointed to the end of the entire file. The animation section starts earlier, immediately after the base resources. The encoder now preserves that boundary at byte 48. The outer transfer still uses the total file size and verifies all bytes. A separate test reader follows the embedded offsets and rejects the old layout even with a recomputed checksum.
+
+With a paired Optimus 2 Pro, go to **Faces → Digital → Voyager → Try motion on watch → Send to watch → Check slot**. The test sends a standalone dynamic face to a rechecked free ID. It never issues a removal or retries automatically. If no slot is available, stop. The still photo workflow retains its existing explicit replacement rules.
+
+Wait for two list checks after the transfer and confirm actual movement on the watch. If the watch rejects the file, stop and open **Settings → Watch face studio → Watch & template settings → Last install report**. The report includes the sizes, target ID and watch reply codes. A successful transfer or listing cannot confirm playback. This candidate needs a physical watch test.
 
 ## 0.1.57 • Voyager clock consistency
 

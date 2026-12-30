@@ -41,7 +41,9 @@ final class DialUpload {
    if(completed!=expected||flow!=expected)return;
    settle=null;
    if(!link.compatible()){stop("Connection changed • installation unconfirmed");return;}
-   inspecting=true;flow=new DialFlow();pump();
+   inspecting=true;flow=new DialFlow();
+   // Recheck a motion listing after the watch has had time to unpack it.
+   flow.doubleCheck=expected.motion;secondRead=false;pump();
   };
   link.h.postDelayed(settle,12000);
  }
@@ -80,7 +82,11 @@ final class DialUpload {
   mtu=size;begin();
  }
  void begin(){
-  flow=inspecting?new DialFlow():new DialFlow(prepared,mtu);flow.doubleCheck=inspecting;flow.freeOnly=inspecting||prepared.length<8||prepared[0]!=87||prepared[1]!=70;pump();
+  try{flow=inspecting?new DialFlow():new DialFlow(prepared,mtu);}
+  catch(IllegalArgumentException e){stop("Invalid face package • nothing sent");return;}
+  flow.doubleCheck=inspecting;
+  flow.freeOnly=inspecting||flow.motion||prepared.length<8||prepared[0]!=87||prepared[1]!=70;
+  pump();
  }
  void arm(int ms){
   link.h.removeCallbacks(timeout);link.h.postDelayed(timeout,ms);
@@ -128,6 +134,7 @@ final class DialUpload {
    if(flow.error==null){checkInstall();return;}
    if(flow.checking33){stop(flow.error);return;}
    if(flow.error.startsWith("LIST •")&&!flow.removeSent){stop(flow.error+"\nNo changes made");return;}
+   if(flow.motion&&flow.finishCode>=0){stop(flow.error+" • motion install declined. No retry.");return;}
    stop(flow.error+flow.detail()+" • MTU "+mtu+(flow.stage==DialFlow.Stage.FAILED&&flow.error.startsWith("OPEN • watch code")?" • request declined, no file data sent":" • reconnect before retrying"));return;
   }
   if(SystemClock.elapsedRealtime()-started>600000){stop("Transfer exceeded ten minutes");return;}
@@ -138,7 +145,7 @@ final class DialUpload {
 
    link.h.removeCallbacks(timeout);
    DialFlow expected=flow;
-   status="First list received • checking again in 3 seconds…";
+   status=completed!=null?"Confirming motion slot • second check in 3 seconds…":"First list received • checking again in 3 seconds…";
    settle=()->{
     if(flow!=expected)return;
     settle=null;
@@ -202,9 +209,10 @@ final class DialUpload {
   if(flow!=null&&((flow.removeSent&&!flow.removed)||flow.fileChannel()||flow.stage==DialFlow.Stage.FINISH||flow.stage==DialFlow.Stage.FAILED&&fileReady))
    reconnectRequired=true;
   if(completed!=null){
+   if(completed.motion&&reason.startsWith("Link lost"))reason="Link lost • motion installation unconfirmed. Check the watch before retrying.";
    status=reason+"\n"+completed.receipt();
    saveReport(status);completed=null;
-  }else if(!inspecting&&flow!=null&&(fileReady||flow.target>0)){
+  }else if(!inspecting&&flow!=null&&(fileReady||flow.target>0||flow.motion)){
    status=reason+"\n"+flow.receipt();
    saveReport(status);
   }else status=reason+(inspecting||flow==null?"":" • "+flow.confirmed+" B confirmed");

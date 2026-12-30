@@ -85,7 +85,7 @@ final class DialUpload {
   try{flow=inspecting?new DialFlow():new DialFlow(prepared,mtu);}
   catch(IllegalArgumentException e){stop("Invalid face package • nothing sent");return;}
   flow.doubleCheck=inspecting;
-  flow.freeOnly=inspecting||flow.motion||prepared.length<8||prepared[0]!=87||prepared[1]!=70;
+  flow.freeOnly=inspecting||prepared.length<8||prepared[0]!=87||prepared[1]!=70;
   pump();
  }
  void arm(int ms){
@@ -99,6 +99,15 @@ final class DialUpload {
   if(!link.compatible()||link.tg.level<30||link.tg.level>100||!(slot==-1?flow.add():flow.choose(slot))){
    stop("Could not verify slot or battery • no transfer");return;
   }
+  pump();
+ }
+ void selectMotion(DialFlow expected,int revision,int key,boolean refresh,boolean direct){
+  if(!choosing(expected)||!flow.motion||expected.revision!=revision)return;
+  if(!link.compatible()||link.tg.level<30||link.tg.level>100){
+   stop("Connection or battery changed • nothing sent");return;
+  }
+  boolean accepted=refresh?flow.refreshMotion(key):flow.chooseMotion(key,direct);
+  if(!accepted){stop("Slot changed • no transfer");return;}
   pump();
  }
  void pump(){
@@ -134,6 +143,7 @@ final class DialUpload {
    if(flow.error==null){checkInstall();return;}
    if(flow.checking33){stop(flow.error);return;}
    if(flow.error.startsWith("LIST •")&&!flow.removeSent){stop(flow.error+"\nNo changes made");return;}
+   if(flow.motion&&flow.inPlace&&flow.openCode>=0&&flow.openCode!=1){stop(flow.error);return;}
    if(flow.motion&&flow.finishCode>=0){stop(flow.error+" • motion install declined. No retry.");return;}
    stop(flow.error+flow.detail()+" • MTU "+mtu+(flow.stage==DialFlow.Stage.FAILED&&flow.error.startsWith("OPEN • watch code")?" • request declined, no file data sent":" • reconnect before retrying"));return;
   }
@@ -168,7 +178,8 @@ final class DialUpload {
    link.h.postDelayed(settle,900);
    return;
   }
-  if(flow.stage==DialFlow.Stage.REMOVE){
+  if(flow.stage==DialFlow.Stage.REMOVE||flow.stage==DialFlow.Stage.OPEN&&flow.motion&&flow.inPlace){
+   if(link.tg.level<30||link.tg.level>100){stop("Check battery • replacement cancelled");return;}
    android.media.AudioManager audio=link.getSystemService(android.media.AudioManager.class);
    if(audio!=null&&audio.getMode()!=android.media.AudioManager.MODE_NORMAL){
     stop("Call or communication audio active • no removal sent. Wait for the call to end.");return;
@@ -176,8 +187,11 @@ final class DialUpload {
   }
   tx=flow.fileChannel()?0x27f6:0x27f1;
   byte[] packet=flow.next();
+  if(packet==null){stop(flow.error==null?"Transfer stopped":flow.error);return;}
   if(flow.stage==DialFlow.Stage.OPEN&&flow.target>0){
    saveReport("Started • final result pending\n"+flow.receipt());
+   if(flow.motion&&flow.inPlace&&link.syncPrefs!=null)
+    link.syncPrefs.edit().putString("dialLastTarget","Animation ID "+flow.target+" • in place").apply();
   }
   if(flow.stage==DialFlow.Stage.REMOVE&&flow.replacement>0&&link.syncPrefs!=null){
    saveReport("Removing ID "+flow.replacement+" • check faces before retrying");

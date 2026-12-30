@@ -182,6 +182,8 @@ final class A9504 {
   int bytes=end-base,groups=bytes/3,extra=bytes%3;
   if(pixels.length!=w*w||extra==1)throw new IllegalArgumentException();
   b.position(base);
+  boolean[] cut=new boolean[w+1];
+  long[] rank=new long[w-1];
   for(int y=0;y<=w;y++){
    int delta=b.position()-base-y*stride;
    if((short)delta!=delta)throw new IllegalArgumentException();
@@ -192,16 +194,16 @@ final class A9504 {
     b.put((byte)194).putShort((short)rgb(pixels[0])).putShort((short)rgb(pixels[1]));
     count--;start=2;
    }
-   boolean[] cut=new boolean[w+1];cut[w]=true;
-   long[] rank=new long[w-start-1];
+   Arrays.fill(cut,false);cut[w]=true;
+   int length=w-start-1;
    for(int x=start+1;x<w;x++){
     int l=pixels[row+x-1],r=pixels[row+x];
     int diff=Math.abs((l&255)-(r&255))+Math.abs((l>>8&255)-(r>>8&255))+Math.abs((l>>16&255)-(r>>16&255));
     int score=(x%16==0?10000:diff*4+Integer.numberOfTrailingZeros(x));
     rank[x-start-1]=((long)score<<32)|x;
    }
-   Arrays.sort(rank);
-   for(int j=1;j<count;j++)cut[(int)rank[rank.length-j]]=true;
+   Arrays.sort(rank,0,length);
+   for(int j=1;j<count;j++)cut[(int)rank[length-j]]=true;
    for(int x=start;x<w;){
     int left=x,r=0,g=0,blue=0;
     do{int c=pixels[row+x++];r+=c>>16&255;g+=c>>8&255;blue+=c&255;}while(!cut[x]);

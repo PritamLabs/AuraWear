@@ -17,9 +17,32 @@ public class MotionProof extends android.app.Activity {
   Set<Integer> hashes=new HashSet<>();
   int[] px=new int[256*256];
   if(Signature.names.length!=100||new HashSet<>(Arrays.asList(Signature.names)).size()!=100)throw new AssertionError();
+  Bitmap stamp=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
+  Canvas stampCanvas=new Canvas(stamp);
+  stampCanvas.translate(233,233);
+  int[] coverage=new int[466*466];
   for(int i=0;i<100;i++){
    Signature sig=new Signature(i);a.eraseColor(Color.BLACK);b.eraseColor(Color.BLACK);
    sig.draw(new Canvas(a),256,256,.08f,cal,true);sig.draw(new Canvas(b),256,256,.27f,cal,true);
+   // Render all clock positions in physical panel coordinates. Test visible
+   // white pixels and check the complete mark stays clear of the clock zone.
+   for(int layout=0;layout<7;layout++){
+    stamp.eraseColor(Color.TRANSPARENT);
+    sig.brand.watch(stampCanvas,layout,i<50,Color.WHITE,DialMark.AURA);
+    stamp.getPixels(coverage,0,466,0,0,466,466);
+    int left=466,right=-1,bright=0,centre=layout==6?57:layout%2==0?389:83;
+    for(int j=0;j<coverage.length;j++){
+     int v=coverage[j];if((v>>>24)<128)continue;
+     int x=j%466,y=j/466;
+     if((x-233)*(x-233)+(y-233)*(y-233)>=200*200||
+        (layout==6?y>72:layout%2==0?y<345:y>103))
+      throw new AssertionError("Mark overlaps clock or ring "+i+" / "+layout);
+     if(Math.abs(y-centre)<=10&&(v&255)>180){
+      left=Math.min(left,x);right=Math.max(right,x);bright++;
+     }
+    }
+    if(bright<100||Math.abs(left+right-465)>4)throw new AssertionError("Off-centre mark "+i+" / "+layout);
+   }
    a.getPixels(px,0,256,0,0,256,256);
    if(a.sameAs(b)||!hashes.add(Arrays.hashCode(px)))throw new AssertionError("Static or duplicate "+i);
    try(FileOutputStream out=new FileOutputStream(new File(dir,"face"+(100+i)+".png"))){a.compress(Bitmap.CompressFormat.PNG,100,out);}
@@ -33,11 +56,14 @@ public class MotionProof extends android.app.Activity {
   byte[] wf=A9504.motion(MotionFixture.still(),k->{
    frame.eraseColor(Color.BLACK);
    voyager.draw(new Canvas(frame),466,466,k/(float)A9504.FRAMES,null,true);
+   Canvas overlay=new Canvas(frame);overlay.translate(233,233);
+   voyager.brand.watch(overlay,6,false,Color.WHITE,DialMark.AURA);
    frame.getPixels(rgb,0,466,0,0,466,466);
    return rgb;
   });
   MotionFixture.read(wf);
   try(PrintWriter report=new PrintWriter(new File(dir,"voyager.txt"))){
+   report.println("700 on-panel signature placements • 100 presets x 7 layouts passed");
    report.println("Voyager • synthetic WF • "+A9504.FRAMES+" frames • animation starts at "+A9504.buffer(wf).getInt(48)+" of "+wf.length+" bytes");
   }
   LoopVideo.encode(0,new File(dir,"demo.mp4"),n->{});

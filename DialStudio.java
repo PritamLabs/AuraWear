@@ -77,7 +77,7 @@ final class DialStudio {
  Signature gallery;
  // One preset for the gallery, both install modes, and the encoded WF banks.
  void preset(Signature sig){
-  gallery=sig;
+  gallery=sig;signature=prefs.getString("label",DialMark.AURA);
   analog=false;zoom=0;shade=12;
   color=new int[]{0,2,1,3,4,1,2,0,4,3}[Signature.hue(sig.id)];
   ticks=sig.id<50;
@@ -99,17 +99,29 @@ final class DialStudio {
   p.setStyle(Paint.Style.FILL);p.setColor(0x98060610);
   if(layoutIndex==6)c.drawRoundRect(-102,-177,102,177,65,65,p);
   else c.drawRoundRect(x-132,y-82,x+132,y+82,48,48,p);
-  p.setTextAlign(Paint.Align.CENTER);p.setTypeface(gallery.type);p.setColor(Color.WHITE);p.setTextSize(17);
-  c.drawText("A U R A",0,layoutIndex==6?-151:y<0?102:-90,p);
-  p.setTypeface(Typeface.DEFAULT);
  }
 
+ // Dedicated export worker owns these buffers. paint() consumes each frame
+ // synchronously, so one raster and two canvases serve the entire animation.
+ private Bitmap frameOut;
+ private Canvas rawCanvas,frameCanvas;
+ private int[] framePixels;
  int[] motionPixels(Signature sig,int k){
+  if(frameOut==null){
+   frameOut=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
+   rawCanvas=new Canvas(photo);frameCanvas=new Canvas(frameOut);framePixels=new int[466*466];
+  }
   photo.eraseColor(Color.BLACK);
-  sig.draw(new Canvas(photo),466,466,k/(float)A9504.FRAMES,null,true);
-  Bitmap out=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
-  paint(new Canvas(out),466,466);
-  return pixels(out);
+  sig.draw(rawCanvas,466,466,k/(float)A9504.FRAMES,null,true);
+  frameOut.eraseColor(Color.BLACK);
+  paint(frameCanvas,466,466);
+  frameOut.getPixels(framePixels,0,466,0,0,466,466);
+  return framePixels;
+ }
+ void clearWorker(){
+  if(frameOut!=null)frameOut.recycle();
+  if(photo!=null)photo.recycle();
+  frameOut=photo=null;rawCanvas=frameCanvas=null;framePixels=null;
  }
  void applyFrame(int id,boolean moving){
   if(editor!=null&&editor.isShowing())return;
@@ -130,7 +142,7 @@ final class DialStudio {
   ScrollView scroll=new ScrollView(a);scroll.addView(body);
   view=new Dial();view.setContentDescription("Watch preview with live digital clock");
   body.addView(view,-1,a.dp(212));
-  a.txt(body,moving?"10 frames  ·  Live digital clock\nFree slot only. Playback is experimental.":"Still background with live digital time. No animation or analog hands.",14,a.gray);
+  a.txt(body,moving?"10 frames  ·  Live digital clock\nUpdate a watch face or use a free slot.":"Still background with live digital time. No animation or analog hands.",14,a.gray);
   LinearLayout options=group(body);
   TextView label=a.txt(options,"Choose frame",15,a.paper);
   SeekBar seek=new SeekBar(a);seek.setMax(143);seek.setContentDescription("Animation frame");
@@ -138,7 +150,7 @@ final class DialStudio {
   java.util.function.IntConsumer draw=n->{
    frame.eraseColor(Color.BLACK);
    design.draw(target,466,466,moving?n/(float)A9504.FRAMES:n/144f,null,true);
-   label.setText(String.format(Locale.ROOT,"Choose frame    ·    %.2f s",n/24f));
+   if(!moving)label.setText(String.format(Locale.ROOT,"Choose frame    ·    %.2f s",n/24f));
    view.invalidate();
   };
   seek.setProgress((int)(System.currentTimeMillis()%6000)*24/1000);
@@ -331,7 +343,7 @@ final class DialStudio {
   if(worker!=null){
    worker.preset(new Signature(motionId));worker.motionId=motionId;worker.layoutIndex=index;worker.color=color;worker.shade=shade;
    worker.ticks=ticks;worker.backgroundOnly=true;
-   worker.photo=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
+   worker.signature=signature;
   }
   final boolean styled=custom&&(type!=0||tint!=Color.WHITE);
   if(custom)paint(new Canvas(sample),466,466);
@@ -342,7 +354,7 @@ final class DialStudio {
   ImageView preview=new ImageView(a);preview.setImageBitmap(sample);
   preview.setContentDescription("Approximate template preview");body.addView(preview,-1,a.dp(200));
   a.txt(body,layouts[index]+"  ·  "+(custom?fontNames[type]:"Original")+" clock",16,a.paper);
-  if(worker!=null)a.txt(body,"Motion needs a free slot. Aura will not delete a face. After transfer, check the animation on the watch.",15,a.accent);
+  if(worker!=null)a.txt(body,"Choose an animation to replace or add a new one. Protected faces stay locked.",15,a.accent);
   a.txt(body,styled?"Experimental font or colour. Appearance and installation on this watch are unverified. Choose Original and white for the tested clock.":"The watch controls time format and date. Position is approximate.",14,styled?a.accent:a.gray);
   a.button(a.disclosure(body,"Save for Fastrack"),"Save background PNG",()->saveForFastrack(base));
   String why=link==null?"Connect your Optimus 2 Pro first":link.dial.check();
@@ -359,7 +371,9 @@ final class DialStudio {
      if(styled)data=A9504.clock(data,tint,type==0?null:(d,w,h)->raster(type,d,w,h));
      if(worker!=null){
       Signature sig=worker.gallery;
-      data=A9504.motion(data,k->worker.motionPixels(sig,k));
+      worker.photo=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
+      try{data=A9504.motion(data,k->worker.motionPixels(sig,k));}
+      finally{worker.clearWorker();}
      }
      final byte[] ready=data;
      A9504.check(ready);
@@ -401,11 +415,12 @@ final class DialStudio {
  void picker(LinearLayout rows,DialUpload upload,DialFlow snapshot){
   rows.removeAllViews();
   a.txt(rows,"Choose a face within 90 seconds.",14,a.gray);
+  if(snapshot.motion){motionPicker(rows,upload,snapshot);return;}
   boolean photo=snapshot.photoReplacement();
   if(photo)a.txt(rows,"Only the existing photo can be replaced. This deletes it first. Other faces are locked.",15,a.accent);
   else if(!snapshot.room())a.txt(rows,"All slots used. Choose one removable face. Active and protected faces are locked.",15,a.accent);
   if(!photo&&snapshot.room()){
-   a.txt(rows,snapshot.motion?"Motion test • existing faces stay in place. Check playback on the watch after transfer.":"Aura will recheck the list and use the available ID for this experimental install. No replacement requested.",14,a.accent);
+   a.txt(rows,"Aura will recheck the list and use the available ID for this experimental install. No replacement requested.",14,a.accent);
    a.button(rows,"Add ID "+snapshot.unusedId()+" without replacing",()->{
     if(!upload.choosing(snapshot))return;
     if(WatchLink.current!=upload.link||WatchLink.screen!=a){upload.stop("Connection changed");return;}
@@ -435,6 +450,72 @@ final class DialStudio {
   }
   a.button(rows,"Cancel transfer",()->{if(upload.choosing(snapshot))upload.stop("Cancelled • no file sent");});
  }
+ boolean ready(DialUpload upload,DialFlow f,int revision){
+  if(!upload.choosing(f)||f.revision!=revision)return false;
+  if(WatchLink.current==upload.link&&WatchLink.screen==a)return true;
+  upload.stop("Connection changed");return false;
+ }
+ void motionPicker(LinearLayout rows,DialUpload upload,DialFlow f){
+  int revision=f.revision,active=f.currentMotion();
+  if(active>=0&&f.motionPin==0){
+   int id=f.id(active);
+   if(f.writableMotion(active)){
+    a.button(rows,"Update current · ID "+id,()->motionConfirm(rows,upload,f,revision,id,true));
+   }else a.txt(rows,"The current animation is locked while it is active.",15,a.accent);
+   a.button(rows,"Switch first · keep ID "+id,()->{
+    if(ready(upload,f,revision))upload.selectMotion(f,revision,id,true,false);
+   });
+  }
+  if(f.motionSwitch()){
+   int id=f.motionPin;
+   a.txt(rows,"ID "+id+" is selected. On your watch, switch to a different face temporarily. Aura will keep ID "+id+" as the target.",15,a.paper);
+   a.button(rows,"I switched · check ID "+id,()->{
+    if(ready(upload,f,revision))upload.selectMotion(f,revision,id,true,false);
+   });
+  }
+  for(int i=0;i<f.installed;i++){
+   if(i==active||!f.writableMotion(i))continue;
+   int id=f.id(i);
+   a.button(rows,"Replace animation · ID "+id,()->motionConfirm(rows,upload,f,revision,id,false));
+  }
+  if(f.motionPin==0&&f.unusedId()>0){
+   a.button(rows,"Add as new · ID "+f.unusedId(),()->{
+    if(ready(upload,f,revision))upload.replace(f,-1);
+   });
+  }
+  if(active<0&&f.motionPin==0)a.txt(rows,"Only writable animations can be replaced. Switch faces on the watch and refresh to change your selection.",14,a.gray);
+  a.button(rows,f.motionPin==0?"Refresh watch selection":"Back to all slots",()->{
+   if(ready(upload,f,revision))upload.selectMotion(f,revision,0,true,false);
+  });
+  a.button(rows,"Cancel transfer",()->{if(upload.choosing(f))upload.stop("Cancelled • no changes made");});
+ }
+ void motionConfirm(LinearLayout rows,DialUpload upload,DialFlow f,int revision,int id,boolean direct){
+  if(!ready(upload,f,revision))return;
+  rows.removeAllViews();
+  a.txt(rows,"Animation · ID "+id,20,a.paper);
+  if(direct){
+   a.txt(rows,"Replace the artwork in this exact slot? The watch may overwrite it. Aura sends no delete command and will stop if the watch declines.",15,a.paper);
+   a.button(rows,"Apply to ID "+id,()->{
+    if(ready(upload,f,revision))upload.selectMotion(f,revision,id,false,true);
+   });
+  }else{
+   a.txt(rows,"This animation is inactive. Try updating the same ID without deleting it first.",15,a.paper);
+   a.button(rows,"Apply to ID "+id,()->{
+    if(ready(upload,f,revision))upload.selectMotion(f,revision,id,false,true);
+   });
+   a.button(rows,"Reinstall options",()->{
+    if(!ready(upload,f,revision))return;
+    rows.removeAllViews();
+    a.txt(rows,"Delete animation "+id+"?",20,a.paper);
+    a.txt(rows,"Only use this if the watch refuses an update. Permanently delete ID "+id+" and install the new face in that slot. A failed transfer can leave it empty. No backup is available.",15,0xffffb5ba);
+    a.button(rows,"Keep this face",()->motionConfirm(rows,upload,f,revision,id,false));
+    a.button(rows,"Delete & reinstall ID "+id,()->{
+     if(ready(upload,f,revision))upload.selectMotion(f,revision,id,false,false);
+    });
+   });
+  }
+  a.button(rows,"Back to slots",()->{if(ready(upload,f,revision))picker(rows,upload,f);});
+ }
  void saveForFastrack(Bitmap base){
   output=base;launch(create("image/png","Aura-Fastrack-466.png"),PNG);
  }
@@ -451,7 +532,7 @@ final class DialStudio {
    .setView(scroll).setCancelable(false).setPositiveButton("Close",null).show();
   p.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   new Runnable(){
-   DialFlow selection,waiting;
+   DialFlow selection,waiting;int revision=-1;
    public void run(){
     if(!p.isShowing()||a.isDestroyed())return;
     boolean live=link.dial.active();
@@ -469,7 +550,9 @@ final class DialStudio {
      }
     }else if(link.dial.choosing(current)){
      waiting=null;
-     if(selection!=link.dial.flow){selection=link.dial.flow;picker(rows,link.dial,selection);}
+     if(selection!=current||revision!=current.revision){
+      selection=current;revision=current.revision;picker(rows,link.dial,current);scroll.scrollTo(0,0);
+     }
     }else if(selection!=null||waiting!=null){waiting=null;rows.removeAllViews();selection=null;scroll.scrollTo(0,0);}
     String status=link.dial.status;
     bar.setVisibility(live&&status.contains("% confirmed")?View.VISIBLE:View.GONE);
@@ -576,38 +659,45 @@ final class DialStudio {
   Dial(){super(a);setContentDescription("Watch face preview");}
   protected void onDraw(Canvas c){paint(c,getWidth(),getHeight());if(isShown())postInvalidateDelayed(analog&&a.motion()?50:1000);}
  }
+ private String signature=DialMark.AURA;
+ private final Paint brush=new Paint();
+ private final Path dialClip=new Path();
+ private final Rect sourceRect=new Rect();
+ private final RectF targetRect=new RectF(-250,-250,250,250);
+ private Shader backdrop;
  void paint(Canvas c,int width,int height){
   c.save();c.translate(width/2f,height/2f);float scale=Math.min(width,height)/500f;c.scale(scale,scale);
-  Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);int tone=palette[color];
-  Path clip=new Path();clip.addCircle(0,0,248,Path.Direction.CW);c.clipPath(clip);
+  Paint p=brush;p.reset();p.setFlags(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);int tone=palette[color];
+  if(dialClip.isEmpty())dialClip.addCircle(0,0,248,Path.Direction.CW);
+  c.clipPath(dialClip);
   if(photo!=null||gallery==null){
-  p.setShader(new RadialGradient(60,-150,370,new int[]{0xff40325a,0xff161321,0xff080910},null,Shader.TileMode.CLAMP));
+  if(backdrop==null)backdrop=new RadialGradient(60,-150,370,new int[]{0xff40325a,0xff161321,0xff080910},null,Shader.TileMode.CLAMP);
+  p.setShader(backdrop);
   c.drawCircle(0,0,250,p);p.setShader(null);
   }
   if(photo!=null){
    int w=photo.getWidth(),h=photo.getHeight(),side=Math.max(1,Math.min(w,h)*100/(100+zoom)),left=(w-side)*panX/100,top=(h-side)*panY/100;
-   c.drawBitmap(photo,new Rect(left,top,left+side,top+side),new RectF(-250,-250,250,250),p);
+   sourceRect.set(left,top,left+side,top+side);c.drawBitmap(photo,sourceRect,targetRect,p);
   }
   if(photo!=null||gallery!=null)c.drawColor((shade*255/100)<<24);
   boolean digital=gallery!=null&&gallery.id>=50;
   if(digital)plate(c,p);
   p.setStrokeCap(Paint.Cap.ROUND);
+  c.save();
   if(ticks)for(int i=0;i<60;i++){
    p.setColor(i%5==0?tone:0x80ffffff);p.setStrokeWidth(i%5==0?5:2);
    c.drawLine(0,-232,0,i%5==0?-215:-227,p);c.rotate(6);
   }
+  c.restore();
   c.scale(500f/466,500f/466);
   p.setTextAlign(Paint.Align.CENTER);
-  if(!digital&&!analog&&layoutIndex!=6){
+  if(gallery!=null){
+   gallery.brand.watch(c,layoutIndex,!digital,digital?Color.WHITE:tone,digital?DialMark.AURA:signature);
+  }else if(!analog&&layoutIndex!=6){
    p.setColor(tone);p.setTextSize(20);String label=prefs.getString("label","A U R A");
    if(p.measureText(label)>200)p.setTextSize(4000/p.measureText(label));
    int y=layoutIndex%2==0?97:-68;
    c.drawText(label,0,y,p);
-   if(motionId>=0&&motionId<50){
-    Path mark=new Path();mark.moveTo(-19,y-42);mark.lineTo(-9,y-34);mark.lineTo(0,y-47);
-    mark.lineTo(9,y-34);mark.lineTo(19,y-42);mark.lineTo(14,y-26);mark.lineTo(-14,y-26);mark.close();
-    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);c.drawPath(mark,p);p.setStyle(Paint.Style.FILL);
-   }
   }
   if(!backgroundOnly){
    LocalDateTime now=LocalDateTime.now();
@@ -615,9 +705,13 @@ final class DialStudio {
   }
   c.restore();
  }
- static Typeface digits(int choice){
-  return Typeface.create(new String[]{"sans-serif","sans-serif-medium","serif","monospace"}[choice],choice==0?Typeface.NORMAL:Typeface.BOLD);
- }
+ static final Typeface[] FONTS={Typeface.create("sans-serif",0),Typeface.create("sans-serif-medium",1),Typeface.create("serif",1),Typeface.create("monospace",1)};
+ static Typeface digits(int choice){return FONTS[choice];}
+ private static final DateTimeFormatter H24=DateTimeFormatter.ofPattern("HH",Locale.US),H12=DateTimeFormatter.ofPattern("hh",Locale.US),
+   MIN=DateTimeFormatter.ofPattern("mm",Locale.US),DAY=DateTimeFormatter.ofPattern("EEE dd",Locale.US);
+ private LocalDateTime displayedMinute;
+ private boolean display24;
+ private String hour,minute,dayText,clockText;
  static int[] raster(int choice,int d,int w,int h){
   Bitmap tile=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
   Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);pen.setTypeface(digits(choice));pen.setTextSize(150);pen.setColor(Color.WHITE);
@@ -631,19 +725,23 @@ final class DialStudio {
   float x=layoutIndex<2?-50:layoutIndex<4||stack?0:50;
   float y=upper?-76:148;
   p.setColor(inks[clockTone]);p.setTypeface(digits(faceFont));p.setTextSize(stack?145:94);
-  String hour=t.format(DateTimeFormatter.ofPattern(android.text.format.DateFormat.is24HourFormat(a)?"HH":"hh",Locale.US));
-  String minute=t.format(DateTimeFormatter.ofPattern("mm",Locale.US));
+  if(displayedMinute==null||!displayedMinute.toLocalDate().equals(t.toLocalDate())||
+     displayedMinute.getHour()!=t.getHour()||displayedMinute.getMinute()!=t.getMinute()){
+   displayedMinute=t;display24=android.text.format.DateFormat.is24HourFormat(a);
+   hour=t.format(display24?H24:H12);minute=t.format(MIN);clockText=hour+":"+minute;
+   dayText=t.format(DAY).toUpperCase(Locale.US);
+  }
   if(stack&&gallery!=null){
    p.setTextSize(140);
    p.setTextScaleX(146/p.measureText("00"));
    c.drawText(hour,0,-32,p);c.drawText(minute,0,98,p);p.setTextScaleX(1);
   }else if(stack){c.drawText(hour,0,-28,p);c.drawText(minute,0,93,p);}
   else{
-   String value=hour+":"+minute;
+   String value=clockText;
    p.setTextScaleX(213/p.measureText(value));c.drawText(value,x,y,p);p.setTextScaleX(1);
   }
   p.setTypeface(Typeface.DEFAULT);p.setTextSize(stack&&gallery!=null?26:33);
-  c.drawText(t.format(DateTimeFormatter.ofPattern("EEE dd",Locale.US)).toUpperCase(Locale.US),x,stack?148:upper?y+46:y-88,p);
+  c.drawText(dayText,x,stack?148:upper?y+46:y-88,p);
  }
  void analog(Canvas c,Paint p,LocalDateTime t,int tone){
   boolean diver=handStyle==2,thin=handStyle==1;

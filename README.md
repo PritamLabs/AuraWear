@@ -1,12 +1,20 @@
 # Aura Wear
 
-[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.58
+[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.59
 
 Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and send a fixed test alert. PritamLabs develops Aura Wear independently of the manufacturer.
 
 **[Archived 0.1.24 test APK](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk)** · [Checksums](docs/APK-SHA256SUMS) · [Verify the signature](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
 
 > This build uses a test certificate. Saved stress readings still need confirmation on a physical watch. Use it for testing and keep any important records separately.
+
+## 0.1.59 • Watch signatures and selected animation updates
+
+The owner reported a successful Voyager installation on an Optimus 2 Pro with 0.1.58. The 0.1.59 replacement path needs its own wrist test. AURA now uses centred lettering clear of the stacked hour and minute ring. For upper and lower clocks the signature goes on the opposite side. Gallery animations, watch previews and their exported watch layers use the same mark. Rendering reuses frame and row buffers.
+
+In **Faces → Try motion on watch → Send to watch → Check slot**, the current writable animation is offered first, even when a free ID exists. Choose **Update current**, then **Apply to ID**. If you change the face on your watch with this list open, tap **Refresh watch selection**. You can also choose another writable animation by ID. **Add as new** is a separate action. Aura checks IDs and flags again before writing. A refused in-place attempt stops without deleting a face or trying another ID.
+
+For a locked active animation, **Switch first** keeps its ID selected. Temporarily choose another face on your wrist and check the pinned ID again. If the watch refuses updates, an inactive, removable animation has a separate **Reinstall options** confirmation. This permanently deletes that animation and can leave the slot empty if upload fails. The app rechecks removal and never automatically retries. Non-animation faces are excluded from this picker. A matching ID cannot prove new artwork or playback, so verify both on the watch.
 
 ## 0.1.58 • Experimental motion install repair
 

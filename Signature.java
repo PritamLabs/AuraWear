@@ -22,6 +22,7 @@ final class Signature {
  static final int[] dark={0xff7942e8,0xffc16a15,0xff07766f,0xff145edf,0xffc01a74,0xff38914a,0xffe04422,0xff4b31e0,0xffc31a37,0xff5971c3};
  static int hue(int id){return (id%5*3+id%50/5*7+id/50*3)%10;}
  final Paint p=new Paint(3);
+ final DialMark brand=new DialMark();
  final Path path=new Path(),mask=new Path();
  final RectF box=new RectF();
  final int id,f,v,a,b;
@@ -153,9 +154,8 @@ final class Signature {
    float t=i*TAU/12;
    if(v==2||i%3==0||v==1)text(c,v==2?roman[i]:v==1?number[i*5]:Integer.toString(i==0?12:i),174*s(t),10-174*q(t),v==2?21:28,-1);
   }
-  // A small coronet on the dial.
-  pen(a,4);path.reset();path.moveTo(-21,-113);path.lineTo(-16,-95);path.lineTo(16,-95);path.lineTo(21,-113);path.lineTo(10,-104);path.lineTo(0,-120);path.lineTo(-10,-104);path.close();c.drawPath(path,p);
-  text(c,"A U R A",0,-65,16,a);text(c,number[day],0,100,26,-1);
+  brand.draw(c,-78,true,a,DialMark.AURA,108);
+  text(c,number[day],0,100,26,-1);
   for(int i=0;i<3;i++){
    c.save();c.rotate(i==0?hr*30+min*.5f:i==1?min*6+sec*.1f:sec*6);
    float end=i==0?111:i==1?165:194,width=i==2?3:i==0?12+v*2:7+v;
@@ -173,10 +173,10 @@ final class Signature {
   if(v==1||v==3){
    c.drawRoundRect(-102,-165,102,165,65,65,p);
    text(c,number[hour],0,-12,135,-1);text(c,number[minute],0,104,135,a);
-   text(c,"A U R A",0,-123,17,a);text(c,"DAY "+number[day],0,140,17,-1);
+   brand.draw(c,-179,false,a,DialMark.AURA,104);text(c,"DAY "+number[day],0,140,17,-1);
   }else{
    c.drawRoundRect(-186,-89,186,89,55,55,p);
-   text(c,"A U R A",0,-54,17,a);
+   brand.draw(c,-131,false,a,DialMark.AURA,150);
    text(c,number[hour],-73,31,98,-1);text(c,number[minute],73,31,98,a);
    pen(-1,0);c.drawCircle(0,-14,5,p);c.drawCircle(0,14,5,p);
    text(c,"DAY "+number[day]+"    /    "+number[(int)sec]+" SEC",0,68,18,-1);

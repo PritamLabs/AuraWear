@@ -114,6 +114,7 @@ final class FaceStore {
    star.setOnClickListener(v->{if(!saved.add(key))saved.remove(key);prefs.edit().putStringSet("saved",new HashSet<>(saved)).apply();
     if(library)refresh();else star.setText(saved.contains(key)?"★":"☆");});
    item.setOnClickListener(v->{if(live)showLive((int)id);else choose(id);});
+   name.setOnClickListener(v->item.performClick());
   }
   if(count==0)a.txt(grid,query.isEmpty()?"No designs here yet.":"No matches for this search.",14,a.gray);
  }

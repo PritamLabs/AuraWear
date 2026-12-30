@@ -193,7 +193,7 @@ jobs:
           adb shell cat /sdcard/analog.xml | grep -q 'Save PNG'
           adb shell input keyevent 4
           sleep 1
-      - name: Open offline face store and generate a new page
+      - name: Open Digital gallery and animated detail
         run: |
           set -eu
           for item in "Face store" "Digital"; do
@@ -206,7 +206,7 @@ jobs:
           adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
           grep -q "Afterglow" "$RUNNER_TEMP/view.xml"
           adb exec-out screencap -p > out/screens/Store.png
-          python3 tests/tap.py "$RUNNER_TEMP/view.xml" "Afterglow"
+          python3 tests/tap.py "$RUNNER_TEMP/view.xml" "Andromeda"
           sleep 1
           adb shell uiautomator dump /sdcard/preview.xml
           adb shell cat /sdcard/preview.xml | grep -q "Export motion background"
@@ -279,6 +279,7 @@ jobs:
           grep -q 'All readings' "$RUNNER_TEMP/view.xml"
 
       - name: Keep clean emulator screens for layout review
+        if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: android-14-screens
@@ -287,6 +288,7 @@ jobs:
           if-no-files-found: error
 
       - name: Verify motion on all one hundred faces
+        if: always()
         run: |
           set -eu
           mkdir -p out/proof
@@ -296,11 +298,12 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/d8" --lib "$jar" --min-api 31 --output out/proof.zip out/proof/in/aurawear/lab/*.class
           adb push out/proof.zip /data/local/tmp/proof.zip
           adb shell chmod 444 /data/local/tmp/proof.zip
-          adb shell CLASSPATH=/data/local/tmp/proof.zip app_process /system/bin in.aurawear.lab.MotionProof
+          adb shell CLASSPATH=/data/local/tmp/proof.zip app_process /system/bin in.aurawear.lab.MotionProof || { adb pull /data/local/tmp/aura-proof out/motion || true; exit 1; }
           adb pull /data/local/tmp/aura-proof out/motion
           test "$(find out/motion -name '*.png' | wc -l)" -eq 100
           test -s out/motion/demo.mp4
       - name: Store motion review
+        if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: motion-proof

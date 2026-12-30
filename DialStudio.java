@@ -31,16 +31,12 @@ final class DialStudio {
   view=new Dial();
   box.addView(view,-1,a.dp(218));
   a.txt(box,"Phone preview • the watch uses its own digital clock. Pick a layout before sending.",14,a.gray);
-  a.button(box,"Import A9504 ZIP",this::pickPack);
-  a.button(box,"Check watch faces",this::inspect);
-  a.button(box,"Last install report",()->{
-   WatchLink w=WatchLink.current;
-   if(w==null||!w.compatible()||w.syncPrefs==null){note("Connect the watch to read its last report");return;}
-   new AlertDialog.Builder(a).setTitle("Last install report").setMessage(w.syncPrefs.getString("dialReport","No report recorded since this update.")).setPositiveButton("Close",null).show();
-  });
   a.button(box,"Send to watch",this::transfer);
   WatchLink lastLink=WatchLink.current;
   if(lastLink!=null&&!"No transfer yet".equals(lastLink.dial.status))a.txt(box,lastLink.dial.status,13,a.gray);
+  a.button(box,"Choose photo",()->launch(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),PHOTO));
+  a.button(box,"Remove photo",()->{photo=null;view.invalidate();});
+  a.txt(box,"Accent colour",16,a.paper);
   LinearLayout colors=new LinearLayout(a);box.addView(colors);
   String[] labels={"Lilac","Mint","Peach","Sky","Rose"};
   for(int i=0;i<palette.length;i++){
@@ -52,6 +48,7 @@ final class DialStudio {
    b.setOnClickListener(v->{color=k;save();for(int j=0;j<colors.getChildCount();j++)((Button)colors.getChildAt(j)).setText(j==color?"✓":"");});
    b.setText(k==color?"✓":"");
   }
+  a.txt(box,"Preview layout and font",16,a.paper);
   choice(box,new String[]{"Orbit · digital","Classic · hands","Stack · digital"},style,true);
   choice(box,new String[]{"Rounded","Serif","Mono"},font,false);
   a.button(box,"Personalise dial",()->{
@@ -62,21 +59,30 @@ final class DialStudio {
     prefs.edit().putString("label",name.getText().toString().trim()).apply();view.invalidate();
    }).setNegativeButton("Cancel",null).show();
   });
-  a.button(box,"Choose photo",()->launch(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),PHOTO));
-  a.button(box,"Remove photo",()->{photo=null;view.invalidate();});
-  a.button(box,"Save PNG",()->{
+  LinearLayout tools=a.disclosure(box,"Templates & install report");
+  a.button(tools,"Import A9504 ZIP",this::pickPack);
+  a.button(tools,"Check watch faces",this::inspect);
+  a.button(tools,"Last install report",()->{
+   WatchLink w=WatchLink.current;
+   if(w==null||!w.compatible()||w.syncPrefs==null){note("Connect the watch to read its last report");return;}
+   new AlertDialog.Builder(a).setTitle("Last install report").setMessage(w.syncPrefs.getString("dialReport","No report recorded since this update.")).setPositiveButton("Close",null).show();
+  });
+  LinearLayout exports=a.disclosure(box,"Export artwork");
+  a.button(exports,"Save PNG",()->{
    output=Bitmap.createBitmap(1080,1080,Bitmap.Config.ARGB_8888);
    paint(new Canvas(output),1080,1080);
    launch(create("image/png","Aura-Dial.png"),PNG);
   });
-  a.button(box,"Save background without clock",()->{
+  a.button(exports,"Save background without clock",()->{
    output=Bitmap.createBitmap(1080,1080,Bitmap.Config.ARGB_8888);
    backgroundOnly=true;
    try{paint(new Canvas(output),1080,1080);}finally{backgroundOnly=false;}
    launch(create("image/png","Aura-Background.png"),PNG);
   });
   ScrollView scroll=new ScrollView(a);scroll.addView(box);
-  new AlertDialog.Builder(a).setTitle("Watch face studio").setView(scroll).setPositiveButton("Done",null).show();
+  box.setBackgroundColor(a.ink);
+  AlertDialog editor=new AlertDialog.Builder(a).setTitle("Watch face studio").setView(scroll).setPositiveButton("Done",null).show();
+  editor.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(a.ink));editor.getWindow().setLayout(-1,-1);
  }
  void pickPack(){
   launch(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")

@@ -86,6 +86,7 @@ final class DialStudio {
   gallery.setOnClickListener(v->{dialog.dismiss();new FaceStore(a).open();});
   ScrollView scroll=new ScrollView(a);scroll.setVerticalScrollBarEnabled(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout box=new LinearLayout(a);box.setOrientation(1);scroll.addView(box);
+  Signature.add(a,box);
   LinearLayout modes=a.horizontal(box);modes.setPadding(6,6,6,6);modes.setBackground(a.shape(a.dusk,26));
   TextView digital=a.txt(modes,"Digital",15,a.paper),hands=a.txt(modes,"Analog",15,a.paper);
   for(TextView tab:new TextView[]{digital,hands}){

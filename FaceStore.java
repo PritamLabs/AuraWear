@@ -39,6 +39,7 @@ final class FaceStore {
   LinearLayout heading=a.horizontal(root);
   title=a.txt(heading,"Watch faces",24,a.paper);title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
   TextView done=a.txt(heading,"Done",16,a.accent);done.setOnClickListener(v->dialog.dismiss());done.setMinHeight(a.dp(44));done.setGravity(Gravity.CENTER);
+  Signature.add(a,root);
   LinearLayout tabs=a.horizontal(root);
   for(String t:new String[]{"Explore","My faces","Custom"}){
    TextView label=a.txt(tabs,t,15,a.paper);label.setGravity(Gravity.CENTER);

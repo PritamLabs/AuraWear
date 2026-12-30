@@ -217,6 +217,14 @@ public final class DialTest {
   return f;
  }
  public static void main(String[] args)throws Exception{
+  byte[] colorBytes=new byte[22];
+  for(int color:new int[]{-1,0xffd5baff,0xffa7f3d0,0xffffbe96,0xff99dcff,0xffffb3cd}){
+   A9504.writeClockColor(colorBytes,color);
+   assert ByteBuffer.wrap(colorBytes).order(ByteOrder.BIG_ENDIAN).getInt(15)==color;
+   assert colorBytes[14]==0&&colorBytes[19]==0;
+  }
+  assert Arrays.equals(Arrays.copyOfRange(colorBytes,15,19),new byte[]{-1,-1,(byte)0xb3,(byte)0xcd});
+  System.out.println("WF clock ARGB and pink regression passed");
   reorder();removal33();inspect();slots();paddedList();photoUpdate();
   assert DialFlow.payload(219730,241,10)==239;
   assert DialFlow.payload(254008,241,10)==231;

@@ -26,13 +26,13 @@ final class FaceStore {
  TextView title;
  FaceStore(Main host){
   a=host;studio=a.studio;prefs=a.getSharedPreferences("faces",0);
+  for(String key:prefs.getString("recent","").split(","))if(!key.isEmpty())recent.add(key);
   saved=new HashSet<>(prefs.getStringSet("saved",Collections.emptySet()));
  }
  String query="";
  TextView explore,mine;
  ArrayList<String> recent=new ArrayList<>();
  void open(){
-  for(String key:prefs.getString("recent","").split(","))if(!key.isEmpty())recent.add(key);
   LinearLayout root=new LinearLayout(a);root.setOrientation(1);root.setBackgroundColor(a.ink);
   root.setPadding(a.dp(16),a.dp(14),a.dp(16),a.dp(14));
   LinearLayout heading=a.horizontal(root);
@@ -131,6 +131,7 @@ final class FaceStore {
    face.draw(c,getWidth(),getHeight(),animate?(ms%6000)/6000f:0,clock,format24);
    if(isShown()&&hasWindowFocus())postInvalidateDelayed(animate?(big?32:83):1000);
   }
+  public void onVisibilityAggregated(boolean visible){super.onVisibilityAggregated(visible);if(visible)invalidate();}
   public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)invalidate();}
  }
  void showLive(int id){
@@ -146,7 +147,7 @@ final class FaceStore {
   ScrollView scroll=new ScrollView(a);scroll.addView(body);
   new AlertDialog.Builder(a).setTitle(Signature.names[id]).setView(scroll).setPositiveButton("Done",null)
    .setNeutralButton(saved.contains(key)?"Unsave":"Save face",(d,i)->{
-    if(!saved.add(key))saved.remove(key);prefs.edit().putStringSet("saved",new HashSet<>(saved)).apply();refresh();
+    if(!saved.add(key))saved.remove(key);prefs.edit().putStringSet("saved",new HashSet<>(saved)).apply();if(grid!=null)refresh();
    }).setOnDismissListener(d->{if(library)refresh();}).show();
  }
  void choose(long id){

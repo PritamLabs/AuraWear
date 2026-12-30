@@ -678,7 +678,7 @@ public class Main extends Activity {
   hero.addView(face,dp(side),dp(side));
   hero.setOnClickListener(v->{
    TgSession active=session();
-   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.54")
+   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.55")
     .setMessage(active==null?tgText.getText():active.summary()).setPositiveButton("Close",null).show();
   });
   tgText=txt(box,"Tap Scan to connect your watch.",14,gray);
@@ -806,7 +806,7 @@ public class Main extends Activity {
  int group,tab;
  final String[] tabs={"Home","Fitness","Alerts","Settings","Lab"};
  final String[] titles={"‹  Device","Fitness","Wrist tools","Settings","Connection lab"};
- final TextView[] nav=new TextView[5];
+ final ImageView[] nav=new ImageView[5];
  final LinearLayout[] sheets=new LinearLayout[5];
  GlassPager pager;
  TextView settingText;
@@ -823,14 +823,12 @@ public class Main extends Activity {
   tab=index;if(index==2&&alertText!=null)wristPanel.render();if(index==1)refreshSchedule();
   for(int i=0;i<nav.length;i++){
    boolean active=i==index;
-   int tint=active?accent:0xffb6b1ad;
-   nav[i].setTextColor(tint);
-   nav[i].getCompoundDrawables()[1].setTint(tint);
+   nav[i].setColorFilter(active?0xffffffff:0xfff4f3f6);
    nav[i].setSelected(active);
   }
   pager.settle(index);ui.removeCallbacks(pulse);pulse.run();
   if(motion()){
-   TextView target=nav[index];
+   ImageView target=nav[index];
    target.animate().cancel();target.setAlpha(.65f);
    target.animate().alpha(1f).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
   }
@@ -853,16 +851,14 @@ public class Main extends Activity {
    heading.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
    ImageView mark=new ImageView(this);mark.setImageResource(R.drawable.emblem);
    mark.setBackground(shape(0xff463560,20));mark.setContentDescription("About Aura Wear");
-   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.54\nFastrack Optimus 2 Pro + standard BLE explorer").setPositiveButton("Close",null).show());
+   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.55\nFastrack Optimus 2 Pro + standard BLE explorer").setPositiveButton("Close",null).show());
    brand.addView(mark,dp(48),dp(48));brand.setPadding(dp(3),0,dp(3),dp(14));sheet.addView(brand,-1,-2);
    if(i==0)heading.setOnClickListener(v->dashboard.device(false));
-   TextView item=nav[i]=new TextView(this);item.setText(tabs[i]);item.setGravity(Gravity.CENTER);
-   item.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));item.setSingleLine(true);item.setIncludeFontPadding(false);
-   item.setAutoSizeTextTypeUniformWithConfiguration(9,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);
-   item.setCompoundDrawablesWithIntrinsicBounds(null,getDrawable(glyphs[i]).mutate(),null,null);
-   android.graphics.drawable.Drawable glyph=item.getCompoundDrawables()[1];
-   glyph.setBounds(0,0,dp(21),dp(21));item.setCompoundDrawables(null,glyph,null,null);
-   item.setCompoundDrawablePadding(dp(5));
+   ImageView item=nav[i]=new ImageView(this);
+   item.setContentDescription(tabs[i]);item.setTooltipText(tabs[i]);
+   item.setImageDrawable(getDrawable(glyphs[i]).mutate());
+   item.setScaleType(ImageView.ScaleType.FIT_CENTER);
+   item.setPadding(dp(6),dp(11),dp(6),dp(11));
    item.setOnClickListener(v->{if(index==0&&dashboard!=null)dashboard.device(false);if(tab==index)pager.screens[index].smoothScrollTo(0,0);select(index);});
    pager.dock.addView(item,new LinearLayout.LayoutParams(0,dp(48),1));
   }
@@ -919,11 +915,13 @@ public class Main extends Activity {
   LinearLayout box=section(plum);
   txt(box,"Watch faces",21,paper);
   LinearLayout samples=horizontal(box);
-  for(int i=0;i<3;i++){
-   ImageView art=new ImageView(this);art.setImageBitmap(FaceStore.draw(512L*i+i,250,true));
-   art.setContentDescription("Browse watch faces • "+FaceStore.names[i]);
-   art.setOnClickListener(v->new FaceStore(this).open());
-   samples.addView(art,new LinearLayout.LayoutParams(0,dp(92),1));
+  FaceStore previews=new FaceStore(this);
+  for(int id:new int[]{5,51,22}){
+   View art=previews.new Live(id,false);
+   art.setContentDescription("Preview "+Signature.names[id]);
+   art.setOnClickListener(v->new FaceStore(this).showLive(id));
+   LinearLayout.LayoutParams tile=new LinearLayout.LayoutParams(0,dp(94),1);
+   tile.setMargins(dp(4),0,dp(4),dp(6));samples.addView(art,tile);
   }
   LinearLayout design=actions(box);
   button(design,"Watch face studio",studio::open);
@@ -1010,7 +1008,7 @@ public class Main extends Activity {
  public void onCreate(Bundle b){
   super.onCreate(b);reduceMotion=getSharedPreferences("ui",0).getBoolean("reduceMotion",false);studio=new DialStudio(this);
   if(getSharedPreferences("ui",0).getBoolean("amoled",false)){ink=0xff000000;dusk=iris=grape=0xff101014;}
-  getWindow().setStatusBarColor(ink);getWindow().setNavigationBarColor(0xff201c29);
+  getWindow().setStatusBarColor(ink);getWindow().setNavigationBarColor(ink);
   navigation();
   tgPanel();group=1;healthPanel();finderPanel();group=2;alertPanel();group=3;settingsPanel();group=0;
   audio=new AudioPanel(this);group=4;
@@ -1033,7 +1031,7 @@ public class Main extends Activity {
   listen=button(card,"Start 40 s comparison",this::subscribe);
   listen.setVisibility(View.GONE);
   copy=button(card,"Copy BLE report",()->{
-   String text="Aura Wear 0.1.54\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
+   String text="Aura Wear 0.1.55\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("BLE report",text));
    Toast.makeText(this,"Report copied",Toast.LENGTH_SHORT).show();
   });

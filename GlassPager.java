@@ -22,40 +22,48 @@ final class GlassPager extends FrameLayout {
   screens=new ScrollView[a.tabs.length];deck=new FrameLayout(a);
   addView(deck,new LayoutParams(-1,-1));
   if(android.os.Build.VERSION.SDK_INT>=31){
-   glass.setRenderEffect(RenderEffect.createBlurEffect(a.dp(12),a.dp(12),Shader.TileMode.CLAMP));
+   glass.setRenderEffect(RenderEffect.createBlurEffect(a.dp(9),a.dp(9),Shader.TileMode.CLAMP));
   }
   for(int i=0;i<screens.length;i++){
    ScrollView sv=screens[i]=new ScrollView(a);
-   sv.setPadding(0,0,0,a.dp(74));sv.setClipToPadding(false);sv.setVerticalScrollBarEnabled(false);sv.setOverScrollMode(OVER_SCROLL_NEVER);
+   sv.setPadding(0,0,0,a.dp(84));sv.setClipToPadding(false);sv.setVerticalScrollBarEnabled(false);sv.setOverScrollMode(OVER_SCROLL_NEVER);
    sv.setVisibility(i==0?VISIBLE:INVISIBLE);deck.addView(sv,-1,-1);
   }
   dock=new LinearLayout(a){
    @Override protected void dispatchDraw(Canvas c){
-    float step=(getWidth()-2*host.dp(5))/(float)screens.length;
-    float x=host.dp(5)+step*position;
-    float stretch=host.dp(4)*(float)Math.abs(Math.sin(position*Math.PI));
-    float inset=Math.max(host.dp(3),(step-host.dp(60))/2);
-    bounds.set(x+inset-stretch,host.dp(5),x+step-inset+stretch,host.dp(53));
-    c.drawRoundRect(bounds,host.dp(28),host.dp(28),lens);
-    c.drawRoundRect(bounds,host.dp(28),host.dp(28),rim);
+    float step=(getWidth()-2*getPaddingLeft())/(float)screens.length;
+    float center=getPaddingLeft()+step*(position+.5f);
+    float half=step*.54f+host.dp(4)*(float)Math.abs(Math.sin(position*Math.PI));
+    float edge=host.dp(4);
+    bounds.set(Math.max(edge,center-half),edge,Math.min(getWidth()-edge,center+half),getHeight()-edge);
+    c.drawRoundRect(bounds,host.dp(23),host.dp(23),lens);
+    c.drawRoundRect(bounds,host.dp(23),host.dp(23),rim);
     super.dispatchDraw(c);
    }
   };
-  dock.setPadding(a.dp(5),a.dp(5),a.dp(5),a.dp(5));
-  dock.setBackground(a.panel(0xaf3c3450,0xd0181522,0x50f0e5ff,29));
-  dock.setClickable(true);
-  LayoutParams lp=new LayoutParams(-1,a.dp(58),Gravity.BOTTOM);
-  lp.setMargins(a.dp(16),0,a.dp(16),a.dp(8));addView(dock,lp);
-  lens.setShader(new LinearGradient(0,0,0,a.dp(54),0xdd976fdb,0x993e276b,Shader.TileMode.CLAMP));
+  dock.setPadding(a.dp(6),a.dp(3),a.dp(6),a.dp(3));
+  android.graphics.drawable.GradientDrawable shell=new android.graphics.drawable.GradientDrawable(
+   android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x40ffffff,0x49141118,0x65040407,0x42242228});
+  shell.setCornerRadius(a.dp(27));shell.setStroke(a.dp(1),0x52ffffff);
+  dock.setBackground(shell);dock.setClickable(true);
+  LayoutParams lp=new LayoutParams(-1,a.dp(54),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+  lp.bottomMargin=a.dp(16);addView(dock,lp);
+  lens.setShader(new LinearGradient(0,0,0,a.dp(54),new int[]{0x95ffffff,0x55ffffff,0x42ffffff,0x68ffffff},null,Shader.TileMode.CLAMP));
   rim.setStyle(Paint.Style.STROKE);rim.setStrokeWidth(a.dp(1));
-  rim.setShader(new LinearGradient(0,0,0,a.dp(54),0x80ffffff,0x28e2ceff,Shader.TileMode.CLAMP));
+  rim.setShader(new LinearGradient(0,0,0,a.dp(54),0xbaffffff,0x50ffffff,Shader.TileMode.CLAMP));
+ }
+ @Override protected void onMeasure(int w,int h){
+  int width=MeasureSpec.getSize(w);
+  LayoutParams lp=(LayoutParams)dock.getLayoutParams();
+  lp.width=Math.min(width,Math.min(host.dp(440),Math.max(host.dp(252),Math.round(width*.835f))));
+  super.onMeasure(w,h);
  }
  // Record the page once. Blur only a narrow strip beneath the dock.
  final RenderNode page=new RenderNode("Aura page"),glass=new RenderNode("Aura dock");
  final Path pill=new Path();
  @Override protected boolean drawChild(Canvas c,View child,long time){
   if(child!=deck||!c.isHardwareAccelerated()||!isHardwareAccelerated()||dock==null||
-     dock.getWidth()==0||getWidth()==0||getHeight()==0||!host.motion())return super.drawChild(c,child,time);
+     dock.getWidth()==0||getWidth()==0||getHeight()==0 )return super.drawChild(c,child,time);
   page.setPosition(0,0,getWidth(),getHeight());
   RecordingCanvas frame=page.beginRecording();
   boolean more;

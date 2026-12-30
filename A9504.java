@@ -88,12 +88,17 @@ final class A9504 {
     (digit<9&&next!=bank+(b.getInt(table+3)&0xffffff)))throw new IllegalArgumentException("Digit size");
   return r;
  }
+ // WF stores the clock as A,R,G,B bytes even though the integer fields are little endian.
+ static void writeClockColor(byte[] out,int argb){
+  if((argb>>>24)!=255)throw new IllegalArgumentException("Opaque clock required");
+  for(int i=0;i<4;i++)out[15+i]=(byte)(argb>>>(24-i*8));
+ }
  static byte[] clock(byte[] source,int tint,Raster raster){
   check(source);
   byte[] out=source.clone();
   ByteBuffer b=buffer(out);
   if(b.getInt(15)!=-1||(tint>>>24)!=255)throw new IllegalArgumentException("Clock colour");
-  b.putInt(15,tint);
+  writeClockColor(out,tint);
   if(raster!=null)for(int d=0;d<10;d++){
    int r=record(source,d),w=source[r+2]&255,h=source[r+3]&255;
    int[] px=raster.pixels(d,w,h);

@@ -72,6 +72,57 @@ final class DialStudio {
   output=Bitmap.createBitmap(1080,1080,Bitmap.Config.ARGB_8888);paint(new Canvas(output),1080,1080);
   launch(create("image/png","Aura-Dial.png"),PNG);
  }
+ // Isolate a gallery install from the user's unfinished Custom design.
+ void applyFrame(int id){
+  if(editor!=null&&editor.isShowing())return;
+  WatchLink link=WatchLink.current;
+  if(link!=null&&link.dial.active()){progress(link);return;}
+  int oldLayout=layoutIndex,oldColor=color,oldFont=faceFont,oldTone=clockTone;
+  boolean oldAnalog=analog,oldTicks=ticks;
+  int oldZoom=zoom,oldShade=shade;
+  Bitmap oldPhoto=photo;
+  analog=false;ticks=true;zoom=0;shade=12;layoutIndex=2;faceFont=clockTone=0;
+  color=new int[]{0,2,1,3,4,1,2,0,4,3}[Signature.hue(id)];
+  Signature design=new Signature(id);
+  Bitmap frame=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
+  Canvas target=new Canvas(frame);
+  photo=frame;
+  LinearLayout body=new LinearLayout(a);body.setOrientation(1);
+  int gap=a.dp(20);body.setPadding(gap,0,gap,gap);
+  ScrollView scroll=new ScrollView(a);scroll.addView(body);
+  view=new Dial();view.setContentDescription("Watch preview with live digital clock");
+  body.addView(view,-1,a.dp(212));
+  a.txt(body,"Optimus 2 Pro uses a still background and its own live digital clock. Animation and analog hands stay on the phone.",14,a.gray);
+  LinearLayout options=group(body);
+  TextView label=a.txt(options,"Choose frame",15,a.paper);
+  SeekBar seek=new SeekBar(a);seek.setMax(143);seek.setContentDescription("Animation frame");
+  options.addView(seek,-1,a.dp(46));
+  java.util.function.IntConsumer draw=n->{
+   frame.eraseColor(Color.BLACK);
+   design.draw(target,466,466,n/144f,null,true);
+   label.setText(String.format(Locale.ROOT,"Choose frame    ·    %.2f s",n/24f));
+   view.invalidate();
+  };
+  seek.setProgress((int)(System.currentTimeMillis()%6000)*24/1000);
+  draw.accept(seek.getProgress());
+  seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+   public void onProgressChanged(SeekBar bar,int progress,boolean user){draw.accept(progress);}
+   public void onStartTrackingTouch(SeekBar bar){}
+   public void onStopTrackingTouch(SeekBar bar){}
+  });
+  option(options,"Position",layouts,layoutIndex,i->layoutIndex=i);
+  Switch markers=a.toggle();markers.setText("Minute markers");markers.setChecked(true);
+  markers.setOnCheckedChangeListener((v,on)->{ticks=on;view.invalidate();});options.addView(markers,-1,a.dp(46));
+  a.button(body,"Send to watch",this::transfer);
+  Dialog sheet=editor=new AlertDialog.Builder(a).setTitle(Signature.names[id]+"  ·  Watch preview")
+   .setView(scroll).setNegativeButton("Back",null).create();
+  sheet.setOnDismissListener(d->{
+   if(editor!=sheet)return;
+   pending=0;view=null;photo=oldPhoto;layoutIndex=oldLayout;color=oldColor;faceFont=oldFont;
+   clockTone=oldTone;analog=oldAnalog;ticks=oldTicks;zoom=oldZoom;shade=oldShade;
+  });
+  sheet.show();
+ }
  void open(){
   if(editor!=null&&editor.isShowing())return;
   analog=false;faceFont=prefs.getInt("digits",0);clockTone=prefs.getInt("ink",0);

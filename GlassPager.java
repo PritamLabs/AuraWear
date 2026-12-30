@@ -20,18 +20,17 @@ final class GlassPager extends FrameLayout {
  GlassPager(Main a){
   super(a);host=a;slop=ViewConfiguration.get(a).getScaledTouchSlop();
   screens=new ScrollView[a.tabs.length];deck=new FrameLayout(a);
-  LayoutParams content=new LayoutParams(-1,-1);content.bottomMargin=a.dp(84);addView(deck,content);
-  View glow=new View(a);
-  glow.setBackground(a.panel(0x55613820,0x332f1f12,0,32));
-  glow.setAlpha(.46f);
-  LayoutParams light=new LayoutParams(-1,a.dp(76),Gravity.BOTTOM);light.setMargins(a.dp(12),0,a.dp(12),a.dp(6));addView(glow,light);
+  addView(deck,new LayoutParams(-1,-1));
+  if(android.os.Build.VERSION.SDK_INT>=31){
+   glass.setRenderEffect(RenderEffect.createBlurEffect(a.dp(12),a.dp(12),Shader.TileMode.CLAMP));
+  }
   for(int i=0;i<screens.length;i++){
    ScrollView sv=screens[i]=new ScrollView(a);
    if(i==0&&!a.getSharedPreferences("ui",0).getBoolean("amoled",false)){
-    android.graphics.drawable.GradientDrawable sky=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff381709,0xff140b07,0xff050505,0xff050505});
+    android.graphics.drawable.GradientDrawable sky=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff241a36,0xff15121e,0xff100f16,0xff100f16});
     sv.setBackground(sky);
    }
-   sv.setVerticalScrollBarEnabled(false);sv.setOverScrollMode(OVER_SCROLL_NEVER);
+   sv.setPadding(0,0,0,a.dp(74));sv.setClipToPadding(false);sv.setVerticalScrollBarEnabled(false);sv.setOverScrollMode(OVER_SCROLL_NEVER);
    sv.setVisibility(i==0?VISIBLE:INVISIBLE);deck.addView(sv,-1,-1);
   }
   dock=new LinearLayout(a){
@@ -39,21 +38,41 @@ final class GlassPager extends FrameLayout {
     float step=(getWidth()-2*host.dp(5))/(float)screens.length;
     float x=host.dp(5)+step*position;
     float stretch=host.dp(4)*(float)Math.abs(Math.sin(position*Math.PI));
-    float inset=Math.max(host.dp(3),(step-host.dp(60))/2);
-    bounds.set(x+inset-stretch,host.dp(5),x+step-inset+stretch,host.dp(63));
+    float inset=Math.max(host.dp(3),(step-host.dp(56))/2);
+    bounds.set(x+inset-stretch,host.dp(5),x+step-inset+stretch,host.dp(53));
     c.drawRoundRect(bounds,host.dp(28),host.dp(28),lens);
     c.drawRoundRect(bounds,host.dp(28),host.dp(28),rim);
     super.dispatchDraw(c);
    }
   };
   dock.setPadding(a.dp(5),a.dp(5),a.dp(5),a.dp(5));
-  dock.setBackground(a.panel(0xee252323,0xf0131314,0x39fff6ec,36));
+  dock.setBackground(a.panel(0xb63c3450,0xde181522,0x50f0e5ff,29));
   dock.setClickable(true);
-  LayoutParams lp=new LayoutParams(-1,a.dp(68),Gravity.BOTTOM);
-  lp.setMargins(a.dp(13),0,a.dp(13),a.dp(12));addView(dock,lp);
-  lens.setShader(new LinearGradient(0,0,0,a.dp(65),0xed533221,0xc22d201b,Shader.TileMode.CLAMP));
+  LayoutParams lp=new LayoutParams(-1,a.dp(58),Gravity.BOTTOM);
+  lp.setMargins(a.dp(23),0,a.dp(23),a.dp(9));addView(dock,lp);
+  lens.setShader(new LinearGradient(0,0,0,a.dp(54),0xc58d66c9,0x833e276b,Shader.TileMode.CLAMP));
   rim.setStyle(Paint.Style.STROKE);rim.setStrokeWidth(a.dp(1));
-  rim.setShader(new LinearGradient(0,0,0,a.dp(65),0x50ffffff,0x12ffd6b5,Shader.TileMode.CLAMP));
+  rim.setShader(new LinearGradient(0,0,0,a.dp(54),0x50ffffff,0x28e2ceff,Shader.TileMode.CLAMP));
+ }
+ // Record the page once. Blur only a narrow strip beneath the dock.
+ final RenderNode page=new RenderNode("Aura page"),glass=new RenderNode("Aura dock");
+ final Path pill=new Path();
+ @Override protected boolean drawChild(Canvas c,View child,long time){
+  if(child!=deck||!c.isHardwareAccelerated()||!isHardwareAccelerated()||dock==null||
+     dock.getWidth()==0||getWidth()==0||getHeight()==0||!host.motion())return super.drawChild(c,child,time);
+  page.setPosition(0,0,getWidth(),getHeight());
+  RecordingCanvas frame=page.beginRecording();
+  boolean more;
+  try{more=super.drawChild(frame,child,time);}finally{page.endRecording();}
+  c.drawRenderNode(page);
+  int top=Math.max(0,dock.getTop()-host.dp(24));
+  glass.setPosition(0,top,getWidth(),getHeight());
+  RecordingCanvas crop=glass.beginRecording();
+  try{crop.translate(0,-top);crop.drawRenderNode(page);}finally{glass.endRecording();}
+  pill.reset();pill.addRoundRect(dock.getLeft(),dock.getTop(),dock.getRight(),dock.getBottom(),
+   dock.getHeight()/2f,dock.getHeight()/2f,Path.Direction.CW);
+  c.save();c.clipPath(pill);c.drawRenderNode(glass);c.restore();
+  return more;
  }
  @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
   super.onLayout(changed,l,t,r,b);
@@ -109,6 +128,6 @@ final class GlassPager extends FrameLayout {
  }
  @Override protected void onDetachedFromWindow(){
   if(motion!=null)motion.cancel();
-  super.onDetachedFromWindow();
+  page.discardDisplayList();glass.discardDisplayList();super.onDetachedFromWindow();
  }
 }

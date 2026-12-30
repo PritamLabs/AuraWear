@@ -12,10 +12,11 @@ final class Dashboard {
  final Main a;
  final SharedPreferences prefs;
  final LinearLayout home,grid,device;
+ final TextView[] syncNotes=new TextView[2];
  final TextView status,name,main,caption,sub,dots;
  final TextView[] values=new TextView[6],dates=new TextView[6];
  final String[] names={"Steps","Heart rate","SpO₂","Sleep","Stress","Active time"};
- final int[] tones={0xffff9b4e,0xffff706d,0xff68b6ff,0xffb598ff,0xff54dac5,0xffffc35c};
+ final int[] tones={0xffcfafff,0xffff706d,0xff68b6ff,0xffb598ff,0xff54dac5,0xffb8e994};
  final Ring ring;
  int slide;
  String activity;
@@ -41,17 +42,17 @@ final class Dashboard {
   status=label(head,"",13,a.accent);
   head.setOnClickListener(v->device(true));
   TextView avatar=action(bar,"",()->profile());avatar.setLayoutParams(new LinearLayout.LayoutParams(dp(46),dp(46)));
-  avatar.setBackground(a.panel(0xff573628,0xff211614,0x67ffb47f,28));
+  avatar.setBackground(a.panel(0xff624690,0xff271e40,0x67e0cdff,28));
   avatar.setContentDescription("Edit profile");avatar.setTag("avatar");rename();
-  LinearLayout hero=column(home);hero.setBackground(new Glow(0xffff8842,28,true));inset(hero,18,16);
+  LinearLayout hero=column(home);hero.setBackground(new Glow(0xffbb96ff,28,true));inset(hero,18,16);
   LinearLayout top=a.horizontal(hero);top.setGravity(Gravity.CENTER_VERTICAL);
-  caption=label(top,"",13,0xffffc095);weight(caption);caption.setLetterSpacing(.12f);
+  caption=label(top,"",13,a.accent);weight(caption);caption.setLetterSpacing(.12f);
   action(top,"Edit goal",a::chooseGoal);
   LinearLayout line=a.horizontal(hero);line.setGravity(Gravity.CENTER_VERTICAL);
   ring=new Ring();line.addView(ring,dp(90),dp(90));
   LinearLayout nums=column(line);weight(nums);nums.setPadding(dp(16),0,0,0);
   main=label(nums,"—",36,a.paper);main.setSingleLine();main.setAutoSizeTextTypeUniformWithConfiguration(16,36,1,2);
-  sub=label(nums,"",14,0xffe2ccc0);
+  sub=label(nums,"",14,a.gray);
   line.setOnClickListener(v->details(slide==0?0:3));
   dots=action(hero,"",this::flip);dots.setContentDescription("Switch between steps and sleep");
   line.setOnTouchListener(new View.OnTouchListener(){
@@ -64,18 +65,7 @@ final class Dashboard {
     return true;
    }
   });
-  LinearLayout shortcuts=a.horizontal(home);inset(shortcuts,0,12);
-  String[] keys={"Device","Sync","Faces"};
-  for(int i=0;i<3;i++){
-   int k=i;TextView v=action(shortcuts,keys[i],()->{
-    if(k==0)device(true);
-    if(k==1){if(a.syncHealth.isEnabled()){a.syncHealth.performClick();a.select(1);}else device(true);}
-    if(k==2)new FaceStore(a).open();
-   });
-   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(52),1);if(i==1)lp.setMargins(dp(8),0,dp(8),0);v.setLayoutParams(lp);
-   v.setTextColor(i==1?0xff271102:a.paper);
-   v.setBackground(i==1?a.panel(0xffffc089,0xffff8545,0x55ffffff,19):a.panel(0xff352118,0xff191313,0x44ff9955,19));
-  }
+  shortcuts(home,false);
   LinearLayout heading=a.horizontal(home);heading.setGravity(Gravity.CENTER_VERTICAL);
   weight(label(heading,"Your dashboard",21,a.paper));action(heading,"Edit",this::edit);
   grid=column(home);tiles();
@@ -84,7 +74,45 @@ final class Dashboard {
   label(banner,"Create a dial with your photo and a native clock.",14,a.gray);
   action(banner,"Customise  ›",a.studio::open);
   device=sheet;
+  LinearLayout strip=column(device);
+  device.removeView(strip);device.addView(strip,2);
+  shortcuts(strip,true);
   device(false);
+ }
+ void shortcuts(LinearLayout parent,boolean isDevice){
+  LinearLayout shortcuts=a.horizontal(parent);inset(shortcuts,0,8);
+  String[] keys={isDevice?"Overview":"Device","Sync","Faces"};
+  for(int i=0;i<3;i++){
+   int k=i;
+   TextView v=action(shortcuts,keys[i],()->{
+    if(k==0)device(!isDevice);
+    if(k==1)syncPicker();
+    if(k==2)new FaceStore(a).open();
+   });
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);
+   if(i==1)lp.setMargins(dp(8),0,dp(8),0);v.setLayoutParams(lp);
+   v.setTextColor(i==1?0xff241238:a.paper);
+   v.setBackground(i==1?a.panel(0xffe4d5ff,a.accent,0x70ffffff,24):a.panel(0xff30293e,0xff211c2f,0x39dfcaff,24));
+  }
+  TextView note=syncNotes[isDevice?1:0]=label(parent,"",13,a.gray);
+  note.setGravity(Gravity.CENTER);note.setVisibility(View.GONE);
+ }
+ void syncPicker(){
+  String[] options={"Daily sync · activity, pulse, SpO₂ and stress","Activity","Heart rate","SpO₂","Sleep","Stress"};
+  int selected=prefs.getInt("syncChoice",0);
+  AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Choose what to sync")
+   .setSingleChoiceItems(options,selected,null).setNegativeButton("Cancel",null)
+   .setPositiveButton("Sync now",null).create();
+  dialog.show();
+  dialog.getButton(-1).setOnClickListener(v->{
+   int choice=dialog.getListView().getCheckedItemPosition();
+   if(choice<0||choice>=options.length)return;
+   prefs.edit().putInt("syncChoice",choice).apply();
+   TgSession s=a.session();
+   if(s==null||!s.owner.compatible()){dialog.dismiss();device(true);a.studio.note("Connect the watch first");return;}
+   if(!s.available()){a.studio.note("Wait for the current watch task to finish");return;}
+   dialog.dismiss();if(choice==0)s.sync();else s.one(choice-1);a.refreshHealth();
+  });
  }
  void rename(){
   String who=prefs.getString("nickname","").trim();
@@ -116,7 +144,10 @@ final class Dashboard {
    if(count++%2==0)row=a.horizontal(grid);
    LinearLayout cell=column(row);inset(cell,14,15);cell.setBackground(new Glow(tones[k],23,false));
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(count%2==0?dp(5):0,0,count%2==1?dp(5):0,dp(11));cell.setLayoutParams(lp);
-   label(cell,names[k]+"  ›",14,tones[k]);
+   LinearLayout top=a.horizontal(cell);
+   weight(label(top,names[k],14,tones[k]));
+   ImageView glyph=new ImageView(a);glyph.setImageResource(k==3?R.drawable.watch:k==0||k==5?R.drawable.fitness:R.drawable.forward);
+   glyph.setColorFilter(tones[k]);top.addView(glyph,dp(17),dp(17));
    TextView value=values[k]=label(cell,"—",26,a.paper);value.setSingleLine();value.setAutoSizeTextTypeUniformWithConfiguration(13,26,1,2);value.setHeight(dp(52));
    dates[k]=label(cell,"No record",12,a.gray);cell.setOnClickListener(v->details(k));
   }
@@ -130,6 +161,11 @@ final class Dashboard {
  void flip(){slide=1-slide;update();}
  void update(){
   TgSession s=a.session();
+  for(TextView note:syncNotes){
+   boolean visible=s!=null&&s.owner.compatible()&&(s.syncing||s.readState!=0);
+   note.setVisibility(visible?View.VISIBLE:View.GONE);
+   if(visible)Main.changed(note,s.syncStatus);
+  }
   String line=s!=null&&s.owner.compatible()?(s.syncing?"Syncing…":s.level>=0?s.level+"% battery":"Connected"):"Open device  ›";
   Main.changed(status,"Optimus 2 Pro   ·   "+line);
   int k=slide==0?0:3;
@@ -175,10 +211,19 @@ final class Dashboard {
   public void draw(Canvas c){
    RectF b=new RectF(getBounds());b.inset(1,1);if(b.width()<1||b.height()<1)return;
    Paint p=new Paint(3);int hue=color&0xffffff;
-   p.setShader(new LinearGradient(0,0,0,b.bottom,new int[]{wide?0xff2b1b16:0xff131315,0xff0c0b0d,hue|0x66000000},new float[]{0,.65f,1},Shader.TileMode.CLAMP));
-   c.drawRoundRect(b,r,r,p);p.setShader(null);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));p.setColor(hue|0x50000000);c.drawRoundRect(b,r,r,p);
+   p.setShader(new LinearGradient(0,0,0,b.bottom,new int[]{wide?0xff3e3058:0xff24202f,wide?0xff2d2541:0xff1e1b28,wide?0xff241d36:0xff191821},new float[]{0,.65f,1},Shader.TileMode.CLAMP));
+   c.drawRoundRect(b,r,r,p);p.setShader(null);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));p.setColor(hue|0x31000000);c.drawRoundRect(b,r,r,p);
    Path clip=new Path();clip.addRoundRect(b,r,r,Path.Direction.CW);c.save();c.clipPath(clip);
-   for(int i=0;i<5;i++){p.setColor(hue|((40-i*6)<<24));c.drawCircle(b.right*.94f,b.bottom*1.3f,b.width()*(wide?.40f:.52f)+dp(i*6),p);}
+   if(wide){
+    c.rotate(-30,b.right,b.bottom);
+    for(int i=0;i<12;i++){
+     p.setColor(hue|((68-i*5)<<24));
+     c.drawOval(b.right-dp(143+i*5),b.bottom-dp(68+i*6),b.right+dp(93+i*6),b.bottom+dp(77),p);
+    }
+   }else{
+    p.setStyle(Paint.Style.FILL);
+    p.setShader(new RadialGradient(b.right,b.bottom,b.width()*.76f,hue|0x23000000,hue,Shader.TileMode.CLAMP));c.drawRect(b,p);
+   }
    c.restore();
   }
   public void setAlpha(int alpha){}public void setColorFilter(ColorFilter f){}public int getOpacity(){return PixelFormat.TRANSLUCENT;}

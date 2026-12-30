@@ -45,6 +45,7 @@ final class DialFlow {
   for(int id:known)if(!now.contains(id))missing++;
   if(known.size()!=before.installed||now.size()!=installed)state="Duplicate IDs • result uncertain";
   else if(missing!=0)state="Previously listed IDs missing • do not retry";
+  else if(before.replacement>0&&added==0)state="ID "+before.target+" still listed • check the new artwork on the watch";
   else if(added==1&&before.target>0&&id(newIndex)!=before.target)
    state="Unexpected ID "+Integer.toUnsignedString(id(newIndex))+" • target not confirmed";
   else if(added==1&&installed==before.installed+1)state="New listing · "+slotLabel(newIndex)+"\nCheck the actual clock on the watch";
@@ -63,8 +64,8 @@ final class DialFlow {
   if(slots==0||installed>slots)return "Capacity unclear • sending blocked";
   if(room())return unusedId()==0?"Unclear slot IDs • sending blocked":"Available ID "+unusedId()+" • no replacement needed";
   if(freeOnly)return "Full • this test requires a free slot";
-  for(int i=0;i<installed;i++)if(eligible(i))return "Full • only inactive removable faces can be replaced";
-  return "Full • no safe replacement found";
+  for(int i=0;i<installed;i++)if(eligible(i))return "Full • choose an inactive photo";
+  return "Full • switch away from the photo on the watch first";
  }
  int id(int index){
   return ByteBuffer.wrap(inventory).order(ByteOrder.LITTLE_ENDIAN).getInt(3+index*5);
@@ -72,10 +73,14 @@ final class DialFlow {
  int flags(int index){return inventory[7+index*5]&255;}
  boolean eligible(int index){
   if(!extended||inventory==null||index<0||index>=installed||id(index)<=0||(flags(index)&3)!=1)return false;
+  if((flags(index)&12)!=12||installed!=slots)return false;
+  boolean[] seen=new boolean[slots+1];
   int current=0;
   for(int i=0;i<installed;i++){
    if((flags(i)&2)!=0)current++;
-   if(i!=index&&id(i)==id(index))return false;
+   int n=id(i);
+   if(n<1||n>slots||seen[n])return false;
+   seen[n]=true;
   }
   return current==1;
  }
@@ -91,8 +96,8 @@ final class DialFlow {
   return out.append("\n\n").append(summary()).toString();
  }
  boolean choose(int index){
-  if(inspecting()||room()||stage!=Stage.CHOOSE||!eligible(index))return false;
-  confirmedChoice=true;replacement=id(index);
+  if(freeOnly||inspecting()||room()||stage!=Stage.CHOOSE||!eligible(index))return false;
+  confirmedChoice=true;target=replacement=id(index);
   stage=Stage.LIST; // Read again after the user confirms.
   return true;
  }
@@ -111,7 +116,7 @@ final class DialFlow {
   if(count==slots&&extended){
    for(int i=0;i<count;i++)if(eligible(i)){stage=Stage.CHOOSE;return;}
   }
-  fail(report()+"\nNo safe replacement available. If the removable face is active, switch to a built-in face on the watch first.");
+  fail(report()+"\nNo inactive removable photo. Switch to a built-in face on the watch before checking again.");
  }
  String detail(){
   return inspecting()||installed<0?"":" • "+(extended?"photo 16":"short 7")+(replacement==0?"":" • replace ID "+replacement)+" • listed "+installed+" • slot field "+slots+" • "+file.length+" B";

@@ -10,7 +10,9 @@ import java.time.*;
 import java.time.format.DateTimeFormatter;
 
 final class DialStudio {
- static final int PHOTO=701,PNG=702,CSV=703;
+ static final int PHOTO=701,PNG=702,CSV=703,PACK=704;
+ A9504 pack;
+ int layoutIndex=2;
  final Main a;
  final SharedPreferences prefs;
  Bitmap photo,output;
@@ -28,7 +30,8 @@ final class DialStudio {
   int p=a.dp(20);box.setPadding(p,p/2,p,p);
   view=new Dial();
   box.addView(view,-1,a.dp(218));
-  a.txt(box,"Phone preview • send Orbit or Stack as a digital face. Classic is preview only.",14,a.gray);
+  a.txt(box,"Phone preview • the watch uses its own digital clock. Pick a layout before sending.",14,a.gray);
+  a.button(box,"Import A9504 ZIP",this::pickPack);
   a.button(box,"Check watch faces",this::inspect);
   a.button(box,"Last install report",()->{
    WatchLink w=WatchLink.current;
@@ -75,31 +78,84 @@ final class DialStudio {
   ScrollView scroll=new ScrollView(a);scroll.addView(box);
   new AlertDialog.Builder(a).setTitle("Watch face studio").setView(scroll).setPositiveButton("Done",null).show();
  }
+ void pickPack(){
+  launch(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+    .putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/zip","application/x-zip-compressed","application/octet-stream"}),PACK);
+ }
+ java.io.File packFile(){return new java.io.File(a.getNoBackupFilesDir(),"a9504.zip");}
+ void loadPack(Uri uri){
+  new Thread(()->{
+   try{
+    byte[] bytes;
+    try(java.io.InputStream in=uri==null?new java.io.FileInputStream(packFile()):a.getContentResolver().openInputStream(uri)){
+     bytes=A9504.read(in,1600000);
+    }
+    A9504 loaded=new A9504(bytes);
+    if(uri!=null){
+     android.util.AtomicFile dest=new android.util.AtomicFile(packFile());
+     java.io.FileOutputStream out=dest.startWrite();
+     try{out.write(bytes);dest.finishWrite(out);}catch(Exception ex){dest.failWrite(out);throw ex;}
+    }
+    a.ui.post(()->{if(!a.isDestroyed()&&!a.isFinishing()){pack=loaded;transfer();}});
+   }catch(Exception ex){note("Import the original custom_FT_A9504.zip without repacking it.");}
+  },"Aura-import").start();
+ }
  void transfer(){
   WatchLink link=WatchLink.current;
   if(link!=null&&link.dial.active()){progress(link);return;}
-  if(style==1){note("Classic is preview only. Choose Orbit or Stack to send a digital dial.");return;}
+  if(pack==null){if(packFile().isFile())loadPack(null);else pickPack();return;}
+  String[] items={"1    Upper left","2    Lower left","3    Upper centre","4    Lower centre",
+   "5    Upper right","6    Lower right","7    Stacked"};
+  new AlertDialog.Builder(a).setTitle("Watch clock layout")
+   .setSingleChoiceItems(items,layoutIndex,(d,i)->layoutIndex=i)
+   .setPositiveButton("My design",(d,i)->confirmPack(pack,layoutIndex,true))
+   .setNeutralButton("Original",(d,i)->confirmPack(pack,layoutIndex,false))
+   .setNegativeButton("Back",null).show();
+ }
+ static int[] pixels(Bitmap b){
+  int w=b.getWidth();int[] px=new int[w*w];b.getPixels(px,0,w,0,0,w,w);return px;
+ }
+ void confirmPack(A9504 source,int index,boolean custom){
+  WatchLink link=WatchLink.current;
   android.bluetooth.BluetoothGatt original=link==null?null:link.gatt;
-  DialDesign design=new DialDesign(this);
+  Bitmap base=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
+  Canvas canvas=new Canvas(base);canvas.drawColor(Color.BLACK);
+  Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+  Rect square=new Rect(0,0,466,466);
+  if(custom){
+   backgroundOnly=true;
+   try{paint(canvas,466,466);}finally{backgroundOnly=false;}
+   brush.setColor(palette[color]);brush.setTextSize(20);brush.setTextAlign(Paint.Align.CENTER);
+   String label=prefs.getString("label","A U R A");
+   if(brush.measureText(label)>200)brush.setTextSize(4000/brush.measureText(label));
+   if(index!=6)canvas.drawText(label,233,index%2==0?330:165,brush);
+  }else{
+   byte[] image=source.background;
+   canvas.drawBitmap(BitmapFactory.decodeByteArray(image,0,image.length),null,square,brush);
+  }
+  Bitmap sample=base.copy(Bitmap.Config.ARGB_8888,true);
+  byte[] image=source.styles[index];
+  new Canvas(sample).drawBitmap(BitmapFactory.decodeByteArray(image,0,image.length),null,square,brush);
   ScrollView scroll=new ScrollView(a);
   LinearLayout body=new LinearLayout(a);body.setOrientation(1);
   body.setPadding(a.dp(18),a.dp(6),a.dp(18),a.dp(10));scroll.addView(body);
-  ImageView preview=new ImageView(a);preview.setImageBitmap(design.preview);
-  preview.setContentDescription("Digital watch preview");body.addView(preview,-1,a.dp(200));
-  a.txt(body,"Optimus 2 Pro  ·  466 × 466",18,a.paper);
-  a.txt(body,"The watch supplies the time. Only your artwork, signature and digital digits are included.",14,a.gray);
-  a.txt(body,"Compact test • one shared digit set. Requires a free slot. The watch may reject this layout or show a blank face. Keep the watch nearby and connected until installation ends.",14,a.accent);
+  ImageView preview=new ImageView(a);preview.setImageBitmap(sample);
+  preview.setContentDescription("Approximate template preview");body.addView(preview,-1,a.dp(200));
+  a.txt(body,"A9504  ·  WF "+(index+1)+"  ·  "+source.faces[index].length+" B",16,a.paper);
+  a.txt(body,custom?"Your background with the watch’s clock. Time and position shown are approximate.":"Original template unchanged. Sample time shown.",14,a.gray);
+  a.txt(body,"Experimental • needs a free slot. Keep the watch nearby until installation finishes.",14,a.accent);
   String why=link==null?"Connect your Optimus 2 Pro first":link.dial.check();
   if(why!=null)a.txt(body,why,15,a.paper);
-  AlertDialog prompt=new AlertDialog.Builder(a).setTitle("Watch preview").setView(scroll)
-   .setPositiveButton("Send now",null).setNegativeButton("Back",null).show();
+  AlertDialog prompt=new AlertDialog.Builder(a).setTitle(custom?"My design":"Original template").setView(scroll)
+   .setPositiveButton("Check slot",null).setNegativeButton("Back",null).show();
   Button send=prompt.getButton(AlertDialog.BUTTON_POSITIVE);
   send.setEnabled(why==null);
   send.setOnClickListener(v->{
    send.setEnabled(false);send.setText("Preparing…");
    new Thread(()->{
     try{
-     byte[] data=DialFile.compact(design.stack,design);
+     byte[] data=custom?source.custom(index,pixels(base),pixels(Bitmap.createScaledBitmap(base,262,262,true))):source.faces[index].clone();
+     A9504.check(data);
      a.ui.post(()->{
       if(!prompt.isShowing()||a.isDestroyed())return;
       prompt.dismiss();
@@ -108,7 +164,7 @@ final class DialStudio {
       if(error!=null){note(error);return;}
       link.dial.start(data);progress(link);
      });
-    }catch(RuntimeException e){a.ui.post(()->{prompt.dismiss();note("Could not prepare this design");});}
+    }catch(RuntimeException e){a.ui.post(()->{prompt.dismiss();note("WF validation failed. Nothing sent.");});}
    },"Aura-dial").start();
   });
  }
@@ -222,6 +278,7 @@ final class DialStudio {
   if(result!=Activity.RESULT_OK||data==null||data.getData()==null){output=null;return;}
   Uri uri=data.getData();if(!"content".equals(uri.getScheme())){note("Select a document provider");return;}
   ContentResolver r=a.getContentResolver();
+  if(code==PACK){loadPack(uri);return;}
   if(code==CSV){
    if(watch==null||!watch.equals(a.savedAddress())){note("Watch changed. Export again.");return;}
    HealthLog.get(a).csv(watch,r,uri,this::note);return;

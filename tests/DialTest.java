@@ -93,6 +93,29 @@ public final class DialTest {
  }
  public static void main(String[] args)throws Exception{
   inspect();slots();
+  assert DialFlow.payload(219730,241,10)==239;
+  assert DialFlow.payload(254008,241,10)==231;
+  try{new A9504(new byte[]{1,2});throw new AssertionError();}catch(java.io.IOException expected){}
+  for(int width:new int[]{262,466}){
+   int size=width==262?46468:140294;
+   ByteBuffer pa=ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN);
+   pa.putShort(4,(short)width);pa.putShort(10,(short)(width==262?174:298));
+   int[] solid=new int[width*width];Arrays.fill(solid,0xff00ff00);
+   A9504.paint(pa,0,size,solid);
+   for(int y=0;y<width;y++){
+    int p=18+2*width+y*pa.getShort(10)+pa.getShort(16+2*y);
+    int total=0;
+    while(total<width){
+     int tag=pa.get(p++)&255;
+     assert tag>=129&&(tag&63)!=0;
+     total+=tag&63;
+     for(int j=0;j<(tag<192?1:tag&63);j++){assert pa.getShort(p)==0x07e0;p+=2;}
+    }
+    assert total==width&&p==18+2*width+(y+1)*pa.getShort(10)+pa.getShort(18+2*y);
+   }
+   assert pa.position()==size;
+  }
+  System.out.println("WF image boundaries, RGB565, archive rejection and transfer windows passed");
   assert DialFlow.payload(669172,241,10)==239;
   assert DialFlow.payload(2410,241,10)==241;
   assert DialFlow.payload(2411,241,10)==241;

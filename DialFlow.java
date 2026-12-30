@@ -62,7 +62,7 @@ final class DialFlow {
  String summary(){
   if(slots==0||installed>slots)return "Capacity unclear • sending blocked";
   if(room())return unusedId()==0?"Unclear slot IDs • sending blocked":"Available ID "+unusedId()+" • no replacement needed";
-  if(freeOnly)return "Full • compact test requires a free slot";
+  if(freeOnly)return "Full • this test requires a free slot";
   for(int i=0;i<installed;i++)if(eligible(i))return "Full • only inactive removable faces can be replaced";
   return "Full • no safe replacement found";
  }
@@ -119,10 +119,10 @@ final class DialFlow {
  final byte[] file,md5;
  int chunk;
  // Avoid a partial final ACK window without changing any file bytes.
- // Limit the throughput cost to at most four bytes per packet.
+ // Limit the throughput cost to at most ten bytes per packet.
  static int payload(int length,int max,int packets){
   if(packets<=1||length<=max*packets)return max;
-  for(int n=max;n>=Math.max(35,max-4);n--)
+  for(int n=max;n>=Math.max(35,max-10);n--)
    if(((length+n-1)/n)%packets==0)return n;
   return max;
  }

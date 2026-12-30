@@ -81,7 +81,7 @@ final class DialStudio {
   boolean oldAnalog=analog,oldTicks=ticks;
   int oldZoom=zoom,oldShade=shade;
   Bitmap oldPhoto=photo;
-  analog=false;ticks=true;zoom=0;shade=12;layoutIndex=2;faceFont=clockTone=0;
+  analog=false;ticks=true;zoom=0;shade=12;layoutIndex=2;faceFont=0;clockTone=prefs.getInt("ink",0);
   color=new int[]{0,2,1,3,4,1,2,0,4,3}[Signature.hue(id)];
   Signature design=new Signature(id);
   Bitmap frame=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
@@ -91,7 +91,7 @@ final class DialStudio {
   int gap=a.dp(20);body.setPadding(gap,0,gap,gap);
   ScrollView scroll=new ScrollView(a);scroll.addView(body);
   view=new Dial();view.setContentDescription("Watch preview with live digital clock");
-  body.addView(view,-1,a.dp(212));
+  body.addView(view,-1,a.dp(184));
   a.txt(body,"Optimus 2 Pro uses a still background and its own live digital clock. Animation and analog hands stay on the phone.",14,a.gray);
   LinearLayout options=group(body);
   TextView label=a.txt(options,"Choose frame",15,a.paper);
@@ -111,6 +111,8 @@ final class DialStudio {
    public void onStopTrackingTouch(SeekBar bar){}
   });
   option(options,"Position",layouts,layoutIndex,i->layoutIndex=i);
+  a.txt(options,"Clock colour",15,a.gray);
+  swatches(options,inks,clockTone,i->clockTone=i);
   Switch markers=a.toggle();markers.setText("Minute markers");markers.setChecked(true);
   markers.setOnCheckedChangeListener((v,on)->{ticks=on;view.invalidate();});options.addView(markers,-1,a.dp(46));
   a.button(body,"Send to watch",this::transfer);
@@ -558,7 +560,7 @@ final class DialStudio {
  void time(Canvas c,Paint p,LocalDateTime t){
   boolean stack=layoutIndex==6,upper=layoutIndex%2==0;
   float x=layoutIndex<2?-50:layoutIndex<4||stack?0:50;
-  float y=upper?-76:125;
+  float y=upper?-76:148;
   p.setColor(inks[clockTone]);p.setTypeface(digits(faceFont));p.setTextSize(stack?145:94);
   String hour=t.format(DateTimeFormatter.ofPattern(android.text.format.DateFormat.is24HourFormat(a)?"HH":"hh",Locale.US));
   String minute=t.format(DateTimeFormatter.ofPattern("mm",Locale.US));
@@ -568,7 +570,7 @@ final class DialStudio {
    p.setTextScaleX(213/p.measureText(value));c.drawText(value,x,y,p);p.setTextScaleX(1);
   }
   p.setTypeface(Typeface.DEFAULT);p.setTextSize(33);
-  c.drawText(t.format(DateTimeFormatter.ofPattern("EEE dd",Locale.US)).toUpperCase(Locale.US),x,stack?148:y+46,p);
+  c.drawText(t.format(DateTimeFormatter.ofPattern("EEE dd",Locale.US)).toUpperCase(Locale.US),x,stack?148:upper?y+46:y-88,p);
  }
  void analog(Canvas c,Paint p,LocalDateTime t,int tone){
   boolean diver=handStyle==2,thin=handStyle==1;

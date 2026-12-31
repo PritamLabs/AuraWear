@@ -35,7 +35,7 @@ final class DialStudio {
  boolean analog;
  Dialog editor;
  final String[] fontNames={"Original","Bold","Serif","Mono"};
- final int[] inks={Color.WHITE,0xffd5baff,0xffa7f3d0,0xffffbe96,0xff99dcff,0xffffb3cd};
+ final int[] inks=Signature.CLOCK_INKS;
  LinearLayout group(LinearLayout parent){
   LinearLayout b=new LinearLayout(a);b.setOrientation(1);b.setBackground(a.shape(a.dusk,22));
   b.setPadding(a.dp(16),a.dp(8),a.dp(16),a.dp(8));
@@ -75,18 +75,20 @@ final class DialStudio {
  // Isolate a gallery install from the user's unfinished Custom design.
 
  Signature gallery;
- // One preset for the gallery, both install modes, and the encoded WF banks.
+ // Share one preset between the gallery and the encoded animation.
  void preset(Signature sig){
   gallery=sig;signature=prefs.getString("label",DialMark.AURA);
   analog=false;zoom=0;shade=12;
-  color=new int[]{0,2,1,3,4,1,2,0,4,3}[Signature.hue(sig.id)];
+  color=sig.paletteIndex();
   ticks=sig.id<50;
   layoutIndex=sig.layout();
   faceFont=sig.id<50?0:new int[]{1,1,2,1,3}[sig.v];
   clockTone=sig.id<50?0:color+1;
   String key="face."+sig.id+".";
-  layoutIndex=prefs.getInt(key+"layout",layoutIndex);
-  clockTone=prefs.getInt(key+"ink",clockTone);
+  int savedPosition=prefs.getInt(key+"layout",layoutIndex);
+  if(savedPosition>=0&&savedPosition<layouts.length)layoutIndex=savedPosition;
+  int savedTone=prefs.getInt(key+"ink",clockTone);
+  if(savedTone>=0&&savedTone<inks.length)clockTone=savedTone;
   ticks=prefs.getBoolean(key+"ticks",ticks);
  }
  final Calendar galleryTime=Calendar.getInstance();

@@ -54,6 +54,11 @@ public class MotionProof extends android.app.Activity {
   int[] rgb=new int[466*466];
   Canvas canvas=new Canvas(frame);
   byte[] regular=MotionFixture.withDigits(false),stacked=MotionFixture.withDigits(true);
+  // Emit only original gallery artwork for optional local replay with a user's
+  // template. No paired device or manufacturer resources are present in CI.
+  File layers=new File(dir,"layers");layers.mkdir();
+  java.nio.ByteBuffer staging=java.nio.ByteBuffer.allocate(466*466*4);
+  int[] thumb=new int[262*262];
   try(PrintWriter report=new PrintWriter(new File(dir,"voyager.txt"))){
    report.println("700 on-panel signature placements • 100 presets x 7 layouts passed");
    for(int id=0;id<Signature.names.length;id++){
@@ -63,24 +68,43 @@ public class MotionProof extends android.app.Activity {
     // make the animation look valid when the underlying frames are static.
     byte[] seed=layout==6?stacked:regular;
     if(id>=50){
-     seed=A9504.clock(seed,art.a,art::glyph);
+     seed=A9504.clock(seed,art.ink(),art::glyph);
      Set<Integer> digits=new HashSet<>();
      for(int d=0;d<10;d++){
-      int r=A9504.record(seed,d),n=(seed[r+2]&255)*(seed[r+3]&255)/2;
+      int r=A9504.record(seed,d),n=((seed[r+2]&255)*(seed[r+3]&255)+1)/2;
       byte[] pixels=Arrays.copyOfRange(seed,r+6,r+6+n);
       if(Arrays.equals(pixels,new byte[n])||!digits.add(Arrays.hashCode(pixels)))throw new AssertionError("Missing or repeated glyph "+id+" / "+d);
+     }
+    }
+    try(DataOutputStream layer=id<50?null:new DataOutputStream(new BufferedOutputStream(
+       new java.util.zip.GZIPOutputStream(new FileOutputStream(new File(layers,id+".dat.gz")),65536),65536))){
+    if(layer!=null){
+     layer.writeInt(layout);layer.writeInt(art.ink());
+     for(int d=0;d<10;d++){
+      int r=A9504.record(seed,d),w=seed[r+2]&255,h=seed[r+3]&255;
+      layer.writeInt(w);layer.writeInt(h);
+      for(int pixel:art.glyph(d,w,h))layer.writeByte(pixel>>>24);
      }
     }
     byte[] wf=A9504.motion(seed,k->{
      frame.eraseColor(Color.BLACK);
      art.draw(canvas,466,466,k/(float)A9504.FRAMES,null,true);
-     if(art.id>=50)art.overlay(canvas,466,466,layout,art.a,false,null,true);
+     if(art.id>=50)art.overlay(canvas,466,466,layout,art.ink(),false,null,true);
      frame.getPixels(rgb,0,466,0,0,466,466);
+     if(layer!=null)try{
+      if(k==0){
+       Bitmap scaled=Bitmap.createScaledBitmap(frame,262,262,true);
+       scaled.getPixels(thumb,0,262,0,0,262,262);scaled.recycle();
+       staging.asIntBuffer().put(thumb);layer.write(staging.array(),0,thumb.length*4);
+      }
+      staging.asIntBuffer().put(rgb);layer.write(staging.array());
+     }catch(IOException e){throw new UncheckedIOException(e);}
      return rgb;
     });
     MotionFixture.read(wf);
     if(Signature.names[id].equals("Voyager"))
      report.println("Voyager • synthetic WF • "+A9504.FRAMES+" frames • animation starts at "+A9504.buffer(wf).getInt(48)+" of "+wf.length+" bytes");
+    }
    }
    report.println("100 motion packages • 10 samples each • no phone clock in the frame data");
   }

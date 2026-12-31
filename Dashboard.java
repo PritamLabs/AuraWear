@@ -45,7 +45,7 @@ final class Dashboard {
   home=new LinearLayout(a);home.setOrientation(1);sheet.addView(home,0,new LinearLayout.LayoutParams(-1,-2));
   LinearLayout bar=a.horizontal(home);bar.setGravity(Gravity.CENTER_VERTICAL);inset(bar,2,8);
   LinearLayout head=column(bar);weight(head);
-  name=label(head,"",22,a.paper);
+  name=label(head,"",22,a.paper);name.setMaxLines(1);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
   status=label(head,"",13,a.accent);
   head.setContentDescription("Your device");head.setMinimumHeight(dp(52));
   head.setOnClickListener(v->deviceSheet());
@@ -254,7 +254,7 @@ final class Dashboard {
   boolean connected=s!=null&&s.owner.compatible(),busy=connected&&s.syncing;
   String line=connected?(s.level>=0?s.level+"% battery":"Connected"):"Set up watch";
   String watch=connected&&s.owner.label!=null&&!s.owner.label.trim().isEmpty()?s.owner.label:"Aura Wear";
-  Main.changed(name,watch+"  ⌄");name.setMaxLines(1);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+  Main.changed(name,watch+"  ⌄");
   Main.changed(status,busy?"Sync in progress…":connected?line:"Optimus 2 Pro   ·   Set up watch");
   status.setTextColor(connected?0xff76eabe:honey);
   int choice=syncChoice();
@@ -280,7 +280,8 @@ final class Dashboard {
   for(int j=0;j<stats.length;j++)Main.changed(stats[j],todaySteps?totals[j]:"—");
   Main.changed(sub,k==0?(goal==0?"Set step goal":"/ "+String.format(Locale.getDefault(),"%,d",goal)+" steps"):datesFor(k));
   int steps=0;try{steps=Integer.parseInt(value);}catch(Exception ignored){}
-  ring.progress=k==0&&goal>0&&fresh?Math.min(1f,(float)steps/goal):0;ring.invalidate();
+  float progress=k==0&&goal>0&&fresh?Math.min(1f,(float)steps/goal):0;
+  if(ring.previous!=slide||ring.progress!=progress){ring.progress=progress;ring.previous=slide;ring.invalidate();}
  }
  String datesFor(int k){
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}").matcher(a.readings[k].getText());
@@ -327,7 +328,7 @@ final class Dashboard {
   }
  }
  class Ring extends View{
-  float progress;
+  float progress;int previous=-1;
   Ring(){super(Dashboard.this.a);}
   protected void onDraw(Canvas c){
    float u=getWidth()/100f;c.scale(u,u);

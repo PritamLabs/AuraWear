@@ -46,7 +46,7 @@ final class DialLettering {
   float w=width*(.82f+.029f*variant),h=height*.92f;
   if(style==4||style==7){
    c.scale(w/60,h/100);
-   if(variant%2==1)c.skew(-.062f,0);
+   if(variant%2==1)c.skew(-.047f,0);
    paint.setStrokeWidth(7+variant*.83f);paint.setStyle(Paint.Style.STROKE);
    paint.setStrokeCap(style==4?Paint.Cap.SQUARE:Paint.Cap.ROUND);
    for(int i=0;i<7;i++)if((SEG[n]&(1<<i))!=0){
@@ -55,7 +55,7 @@ final class DialLettering {
    }
   }else{
    RectF b=bounds[n];Path g=glyph[n];
-   float ratio=n==1?max(.55f,min(1,b.width()/bounds[0].width())):1;
+   float ratio=n==1&&width>height*.46f?max(.55f,min(1,b.width()/bounds[0].width())):1;
    c.scale(w*ratio/max(1,b.width()),h/max(1,b.height()));c.translate(-b.centerX(),-b.centerY());
    if(style==5||style==9){
     float r=b.top+b.height()*(.34f+.06f*variant);

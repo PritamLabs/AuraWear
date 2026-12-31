@@ -30,12 +30,14 @@ final class MotionFixture {
   b.putInt(15,-1);
   int bank=b.getInt(92),off=320;
   b.putShort(bank+64,(short)46);
-  int w=stacked?56:38,h=stacked?100:76;
+  // Vary glyph bounds like the digital panel. The numeral one has a narrow cell.
+  int[] widths=stacked?new int[]{73,36,66,69,77,69,71,70,72,71}:new int[]{50,25,44,47,51,47,47,47,49,47};
+  int[] heights=stacked?new int[]{111,107,109,109,107,109,109,108,111,109}:new int[]{72,69,71,70,69,70,70,70,72,71};
   for(int d=0;d<10;d++){
-   int tab=bank+86+d*3;
+   int tab=bank+86+d*3,w=widths[d],h=heights[d];
    for(int k=0;k<3;k++)b.put(tab+k,(byte)(off>>>(8*k)));
    b.put(bank+off+2,(byte)w).put(bank+off+3,(byte)h);
-   off+=6+w*h/2;
+   off+=6+(w*h+1)/2;
   }
   b.putInt(4,A9504.sum(raw));
   return raw;

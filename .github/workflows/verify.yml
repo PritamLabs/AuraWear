@@ -85,16 +85,21 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           adb start-server
-          "$ANDROID_HOME/emulator/emulator" @demo -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" @demo -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -cores 2 -memory 2048 -gpu swiftshader_indirect -feature -Vulkan > "$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
           export pid
           timeout 110 bash -c 'until adb -s emulator-5554 shell getprop sys.boot_completed | grep -q 1; do kill -0 "$pid" || exit 1; sleep 3; done' || { tail -40 "$RUNNER_TEMP/emulator.log"; exit 1; }
           adb shell input keyevent 82
           adb shell wm size 720x1520
           adb shell wm density 280
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put secure long_press_timeout 500
+          adb shell getprop sys.boot_completed
       - name: Test in-place update with disposable keys and check screens
         run: |
           set -eux
+          trap 'tail -30 "$RUNNER_TEMP/emulator.log"; adb logcat -d -s AndroidRuntime | tail -25' ERR
           adb install -g baseline/out/emulator-only.apk
           adb shell am start -W -n in.aurawear.lab/.Main
           sleep 3
@@ -401,7 +406,7 @@ jobs:
           "$bt/apksigner" sign --ks out/test.p12 --ks-pass pass:android out/motion.apk
           adb install out/motion.apk
           adb shell am start -W -n in.aurawear.motionproof/in.aurawear.lab.MotionProof
-          for i in $(seq 1 210); do
+          for i in $(seq 1 235); do
             if adb shell run-as in.aurawear.motionproof test -f files/motion/done; then break; fi
             sleep 1
           done
@@ -412,6 +417,7 @@ jobs:
           test -s out/motion/demo.mp4
           test -s out/motion/analog.mp4
           test -s out/motion/voyager.mp4
+          test "$(find out/motion/layers -name '*.dat.gz' | wc -l)" -eq 50
           grep -F "100 motion packages" out/motion/voyager.txt
           cat out/motion/voyager.txt
       - name: Store motion review
@@ -419,5 +425,14 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: motion-proof
-          path: out/motion/
+          path: |
+            out/motion/*.*
           retention-days: 1
+      - name: Save original rendered frames for offline replay
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: generated-layers
+          path: out/motion/layers/*.dat.gz
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error

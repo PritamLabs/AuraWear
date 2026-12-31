@@ -29,6 +29,10 @@ final class Signature {
  final KineticArt art;
  final DialLettering lettering;
  static final int[] LAYOUT={0,6,3,4,1,5,2,0,6,3,4,1,6,5,2,3,4,0,5,6,6,2,4,1,3,0,5,6,2,1,4,3,0,6,5,2,6,1,3,4,5,0,2,3,6,1,4,6,5,2};
+ static final int[] CLOCK_INKS={Color.WHITE,0xffd5baff,0xffa7f3d0,0xffffbe96,0xff99dcff,0xffffb3cd};
+ static final int[] TONES={0,2,1,3,4,1,2,0,4,3};
+ int paletteIndex(){return TONES[hue(id)];}
+ int ink(){return CLOCK_INKS[paletteIndex()+1];}
  int layout(){return LAYOUT[id%50];}
  int[] glyph(int digit,int w,int h){return lettering.glyphPixels(digit,w,h);}
  final Shader beam;
@@ -65,7 +69,7 @@ final class Signature {
    crown(c,now.get(11),now.get(12),now.get(13)+now.get(14)/1000f,now.get(5));
   }
   c.restore();
-  if(now!=null&&id>=50)overlay(c,w,h,layout(),a,false,now,format24);
+  if(now!=null&&id>=50)overlay(c,w,h,layout(),ink(),false,now,format24);
  }
  void overlay(Canvas c,int w,int h,int layout,int tone,boolean ticks,Calendar now,boolean format24){
   c.save();c.translate(w*.5f,h*.5f);float unit=min(w,h)/466f;c.scale(unit,unit);

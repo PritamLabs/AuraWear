@@ -45,171 +45,17 @@ Aura Wear is developed by **PritamLabs** to explore local-first smartwatch inter
 
 > **Experimental software:** The archived APK uses a test certificate. Recent source versions are not represented by that APK. Keep important records separately. A failed watch-face replacement can permanently remove the previous face; there is no rollback. Use a disposable slot for experiments.
 
-## Development status
+## Latest development
 
-The following version notes preserve the project's development history and distinguish implemented source changes from hardware-confirmed behavior.
+**0.1.56 — Experimental A9504 motion transfer.** Faces → Crown or Digital → Try motion on watch builds a WF package containing ten 466 px frames, a frame index and a live digital clock. Playback and timing require physical validation. Crown hands remain phone-only; MP4 export is separate. No automatic still retry is performed.
 
-## 0.1.56 • A9504 motion test
+Recent updates introduced native-clock gallery stills, ARGB clock colour handling, violet glass navigation and 100 animated phone-preview presets.
 
-Faces → Crown or Digital → Try motion on watch builds an experimental WF file with ten 466 px PA frames, a frame index and a live digital clock. Playback and timing require a physical watch test. Crown hands remain phone-only. No automatic still retry. Use a disposable photo slot because the existing replacement process may delete the old photo before an upload fails. Keep the original artwork separately. MP4 export remains independent.
-
-## 0.1.55 • Glass navigation and clock colours
-
-The compact floating dock uses a blurred backdrop, a translucent selection and accessible icon labels. Settings opens live Moonrise, Voyager and Calibre previews. Clock colour uses ARGB byte order for A9504 templates. Gallery stills start with the saved Studio colour and offer a per-transfer override. The lower clock preview places the date above the time. Verify final colour on hardware after installation.
-
-## 0.1.54 • Apply a gallery frame
-
-Open Crown or Digital and select Apply still to watch. Scrub the six-second animation, position the native digital clock and review before transfer. The app renders only the background and keeps the existing A9504 photo validation and replacement confirmation. Returning restores the previous Custom draft. Animated installation and live analog hands are unsupported by this transfer path.
-
-## 0.1.53 • Signature motion
-
-Faces opens 50 Crown and 50 Digital animated presets. Each combines one of ten motion families with a dial treatment. Search, save and preview local time on the phone. Export six seconds of motion without clock digits or hands as a silent MP4. The video is artwork, not an installable A9504 package. Custom still uses the existing photo transfer. Violet glass navigation returns with reduced motion support.
-
-## 0.1.52 • Violet studio
-
-Material 3 styling, compact navigation and direct access from Faces. The editor and upload share the same photo crop, markers and signature. Digital clock placement approximates the hardware. Original white keeps the native font. Other digit shapes and tint are experimental on A9504. Three analog styles are for phone previews and PNG snapshots only. Switch away from an active photo on the watch. Aura detects the switch and still requires confirmation before permanent deletion. There is no scheduled device switching.
-
-## 0.1.51 • Check faces by ID
-
-Compare IDs and full status flags independently of row order. The read-only check samples the list twice and reports any difference. A changed count, ID, flag or invalid entry stops replacement. Hardware validation pending.
-
-## 0.1.50 • Removal status check
-
-After REMOVE 33, request the list once and report whether the target remains. No automatic retry, second deletion or upload on this path. Allow read-only inspection after an uncertain result. Skip removal while phone call audio is active. Hardware testing pending.
-
-## 0.1.49 • Live face check
-
-With an active photo, keep the prepared design while checking the list every three seconds for up to a minute. Only a confirmed switch unlocks the picker. No automatic selection or deletion. Save the preview background as a 466 × 466 PNG for manual use in Fastrack Custom.
-
-## 0.1.48 • Confirmed photo replacement
-
-When a photo is present, only the sole inactive removable photo is eligible. Explicit confirmation permanently deletes it before installation. Aura rechecks the selected face before deletion and the remaining list afterwards, then requests the freed ID once. A rejected installation can leave the slot empty. There is no rollback. Hardware validation pending.
-
-## 0.1.47 • Existing photo face
-
-If a Photo is listed, only a single verified inactive removable Photo may be targeted. After confirmation and a second list check, Aura requests an experimental in-place update without a delete command. A rejected request stops without fallback. The watch may still overwrite artwork. No hardware confirmation yet.
-
-## 0.1.46 • Face list parsing
-
-Compare the declared list entries on every read. Extra bytes after the entries no longer block selection or verification of a freed slot. Truncated or changed records stop the operation. Hardware testing pending.
-
-## 0.1.45 • Full watch face list
-
-Choose one inactive removable face and confirm permanent deletion. Aura checks the full list again, requests removal once, checks the remaining IDs and flags, then uses the free-slot upload. Cancellation before confirmation sends no removal. A failed upload can leave the old face permanently lost. No rollback or automatic retry. Hardware validation pending.
-
-## 0.1.44 • Aura violet
-
-Home and Device share the sync picker and face shortcuts. The floating dock uses a clipped blur of the underlying page on hardware canvases. Studio adds photo framing, dimming, markers and a remembered watch clock position. HWT artwork import accepts accessible background images only. No foreign package is sent to the watch. When full, only a verified inactive removable photo slot can be explicitly selected for experimental replacement. The face may be lost if transfer fails.
-
-## 0.1.43 • Home and watch faces
-
-Home shows the current watch, day-specific steps, latest sleep, and a configurable grid of dated readings. Tap the avatar for an optional local display name. Open Device for pairing and controls. Faces offers offline design search, bookmarks and recently used backgrounds. Studio separates artwork controls from transfer diagnostics. The A9504 template still supplies the final watch clock.
-
-## 0.1.42 • Optimus 2 Pro WF templates
-
-Import the original custom_FT_A9504.zip in Watch face studio. Only the reviewed archive digest is accepted. Templates remain on the phone. Choose one of seven layouts and either the original file or the Studio background. Custom mode rebuilds the 466 px and 262 px PA images inside the WF file, preserves the native font resources and recalculates the sum. The phone clock overlay is approximate. Physical installation and rendering are experimental. A free slot is required. Do not delete a face to test.
-
-## 0.1.41 • Complete DATA windows
-
-At MTU 247 the compact 669172-byte dial stalled after 667570 confirmed bytes. For a ten-packet window, 239-byte payloads now give 280 complete windows. No file padding or blind retry. The final acknowledgement has up to 45 seconds. An absent response stops before VERIFY. This tests a transfer hypothesis only. Installation compatibility still needs a real watch.
-
-## 0.1.40 • Explicit free dial ID
-
-Aura proposes the first unused positive ID within the reported capacity. Both OPEN and FINISH carry the same ID. Duplicate, invalid or ambiguous inventories stop the transfer. After confirmation a fresh list must still match. The last report includes the requested ID and distinguishes a different listing. Replacement remains disabled. Watch installation is experimental. A matching listing still requires visual verification.
-
-## 0.1.39 • Experimental compact clock and installation checks
-
-A phone transfer can finish while the watch subsequently rejects the design. Studio now uses a smaller file with a single shared digit set over an opaque clock panel. The test requires a free slot and blocks replacement. This layout is unverified on physical hardware. After a successful FINISH response Aura waits 12 seconds and queries the installed IDs once. A new listing does not prove rendering works. Check the watch display. Last install report stores the latest transfer result locally for this watch, starting with this build. Do not resend after failure.
-
-## 0.1.38 • Check watch faces
-
-In Watch face studio, Check watch faces reads the reported capacity and installed IDs without opening a transfer. A lower count after an unsuccessful installation may indicate an empty slot. Sending now requires confirmation even with room available. Aura repeats the list query before opening and stops if the list changed. Replacement choices are disabled while there is room. The last requested replacement ID is remembered per watch from this version onward. This does not back up or restore a removed design.
-
-## 0.1.37 • Watch face file handshake
-
-Aura checks the 27F7 subscription before opening a dial. After the watch accepts, Aura waits 900 ms, sends the file header once on 27F6 and waits up to 30 seconds. Matching D1 replies can arrive on any of the five subscribed watch channels. The expected command, status and data acknowledgement checks still apply. Timeouts show the Bluetooth callback state and notification counts without logging message contents. Wait for the watch to exit transfer mode and reconnect after a stalled transfer. No automatic retry or deletion. Physical compatibility remains experimental.
-
-## 0.1.36 • Full watch face slots
-
-When the list matches the reported capacity, Aura pauses before opening a transfer. On replacement-capable watches, choose a removable inactive face and confirm the specific ID within 90 seconds. The watch list must still match on a second read. No automatic eviction or separate delete command is sent. Cancel if the ID is unfamiliar. Replacement can permanently remove the chosen design. This protocol path is experimental and has only been simulated.
-
-## 0.1.35 • Settings during background sync
-
-Opening Settings gives manual actions a 20-second head start over scheduled reads. A confirmed change can wait up to 45 seconds for a reading, alert or previous command. Full sync yields between metrics and resumes after the change. Cancel a waiting change in Settings. Disconnect clears pending edits. The app never retries an unconfirmed setting automatically.
-
-## 0.1.34 • Watch face negotiation and wrist reminders
-
-Aura reads dial capabilities before opening a transfer. Watches advertising extended support receive the photo type and size on open and finish. A refusal stops the transfer. Capture the format, watch code and confirmed bytes if it fails. Physical Optimus 2 Pro compatibility remains experimental.
-
-Send now can wait up to one minute for the current watch task. Cancel it from Wrist reminders. Disconnect discards the pending message. Aura never resends an unconfirmed write automatically. Check the watch display for delivery.
-
-## 0.1.33 • Saved readings, QR setup and Face store
-
-Fitness keeps the last valid watch value and date visible while waiting, after a failed sync and after an older response. A saved reading can be old. Stress supports an explicit history read and a bounded retry of a rejected Bluetooth write. The parser accepts an omitted stress byte count only for an exact, checksum-verified payload. Physical verification remains pending. Blood pressure has a separate manual notebook for each watch profile. No automatic blood pressure reading is available.
-
-Watch → Scan watch QR uses the camera on demand or a selected image. Aura handles identifiers locally, never opens QR links and checks live BLE results against the supported watch names. Confirm the watch before pairing. A vendor download link may require selecting a nearby device. Android and watch approvals, vendor verification and optional calling setup remain separate.
-
-Settings → Face store generates six styles with new colour and shape variations. Tap a design to save it on the phone, export its PNG background or customise in Studio. The gallery works offline. Direct dial transfer remains experimental.
-
-Building requires curl and sha256sum. The build fetches ZXing Core 3.5.3 from Maven Central and verifies a pinned SHA-256. For offline builds place the matching jar in out/zxing-3.5.3.jar. See assets/ZXing.txt for the Apache license.
-
-## 0.1.32 • Experimental digital watch faces
-
-In **Settings → Watch face studio**, choose Orbit or Stack, a photo, font, signature and colour. Tap **Send to watch** to see the exact artwork and sample digits. The phone preview includes extra date and second effects. The installable design has four time digits. Classic stays on the phone. Review the warning before **Send now**. A custom slot may be overwritten or appear blank. Test with a non-sensitive photo.
-
-Transfer requires a paired Optimus 2 Pro (564/801), at least 30% reported charge and an idle connection. Keep the watch nearby. Aura checks the dial list, uses the photo dial operation, checks offsets and acknowledgements, and waits for file verification and completion. It never retries automatically, sends a standalone delete command, forces activation or writes firmware. A completion reply cannot confirm correct display or time. Inspect the watch and its face picker. If rejected, capture the stage and status before reconnecting. Do not retry a failed install repeatedly.
-
-This is an experimental 466 × 466 TouchGUI RGB565 layout. The container and protocol are based on [TouchGUI interoperability notes](https://github.com/atoms19/silence-for-noisefit/blob/main/docs/silence-os/08-watch-file-transfer.md) for a different device. The slot, parser, preview size and digit mapping have not been validated on the Optimus 2 Pro. A dial list reply alone does not establish support. The file checksum uses MD5 as required by the device protocol.
-
-## Activity calendar
-
-Open **Fitness → History → Activity calendar** and select a date to review saved steps, heart rate, SpO₂, sleep and stress offline. A dot marks saved readings and a check marks days meeting the current step goal. Each date contributes its latest valid saved total once. The monthly average includes recorded zeroes and excludes days without a step total. Missing days break the monthly streak. Select Today to return to the current month. No changes to watch settings or stored records.
-
-## 0.1.31 • Connection and sync feedback
-
-Original vector rings indicate connection and saved-record reads. A mint check means all requested replies for that operation were accepted. An amber mark indicates missing data or setup needing attention. A saved sample may be older than the phone read. Open **Fitness → Sync details → Retry missing** after an incomplete group read. **Settings → Reduce motion** disables status and navigation animations.
-
-History comparisons load only when opened. The app samples signal strength less often outside Lab and keeps health scheduling separate. Existing watch profiles, local records and lower button diagnostics remain available. Physical watch validation is pending.
-
-## 0.1.30 • Lower button test
-
-Connect the Optimus 2 Pro, then open **Lab → Lower button test**. Start on the watch face. Follow six prompts of six seconds each. Leave the watch still, press once, return to the face, press once, return again and press once. The test compares exact events on existing BLE subscriptions and external Android key events. It looks for a repeated event in all three press windows and none of the control windows. Changing packet values, unrelated devices and timing can affect the result. Only counts and candidate channels appear on screen. The test sends no remapping commands and cannot open the watch calculator. Closing the test resumes automatic reads.
-
-## 0.1.29 • Wrist tools
-
-Open **Alerts → Walk mode** and choose a step goal. Wait for the first watch total before walking. The app compares saved totals for today, so delayed watch updates can affect the estimate. Finish after the last count arrives. Recent walks retains five local summaries per watch. Counter resets, midnight, disconnects, two minutes without valid data and a four-hour limit end the session.
-
-**Alerts → Wrist reminders** supports manual messages and opt-in repeats every 30–120 minutes. Text is limited to 48 UTF-8 bytes and stored locally per watch. Reconnecting restarts the interval. Scheduled reminders skip 22:00–07:00 local time. Focus is a separate one-shot timer. A watch reply does not guarantee a visible alert. Check the paired watch before relying on any timer. No phone notification access is needed.
-
-**Settings → Watch face studio** adds a live phone preview, editable signature and PNG background export with the clock removed. Direct dial installation is unavailable. Real-device validation is pending.
-
-## 0.1.28 • Manual watch clock
-
-Settings → Watch date & time shows the phone date and zone. Send now samples the current local clock once, only for a paired, idle Optimus profile (model 564, protocol 801). A reply is not a readback. Compare the actual watch display with the phone. No automatic writes, retries or changes to the phone clock. Compatibility is experimental. Tests cover frame structure, session checks, timeouts and the disconnected UI. The manufacturer APK is not part of this project.
-
-## 0.1.27 • Fastrack reliability and phone tools
-
-Fitness → Sync details separates the last full read from the latest result for each metric. Empty or incomplete pulse and sleep responses get one additional attempt per request. A partial scheduled sync can still retry the missing set once. Foreground standard reads are serialized before vendor setup. Refresh requests the battery on an established verified session.
-
-Set a phone-side goal, switch to yearly trends and export saved history as CSV. CSV contains personal readings in plain text. Choose a private folder. Watch record dates and phone save times are distinct. CSV is for analysis, not database restore.
-
-Settings → Watch face studio renders a design on the phone with a gallery photo, colour, font and layout. Export a static PNG. Direct installation on watch, firmware edits, button remapping, sleep stages, live sensors and vendor weather/time writes are unsupported. Physical validation is pending.
-
-## 0.1.26 • Watch compatibility
-
-Lab → Explore watches → Find BLE devices lists Android-paired BLE devices and nearby connectable results for 15 seconds. Select your own watch. The temporary reader asks only for standard battery level, manufacturer, model and firmware characteristics with read access. It closes after the check or when you leave. Results are local and transient. Nearby devices may include non-watches. Do not approve unexpected pairing prompts.
-
-Full control remains limited to the Optimus 2 Pro profile with model 564 and protocol 801. The explorer does not send control commands, change a watch face, sync health or replace the saved device. Real-device testing is pending. The package and release key are unchanged from 0.1.25.
-
-## 0.1.25 source update
-
-The original Aura Wear package now includes Auto steps & stress, full sync scheduling, battery refresh, reconnect handling and daily, weekly and monthly trends. Enable tracking in Fitness after connecting. Steps and saved stress are checked about every 20 seconds and 1 minute while open, or 2 and 5 minutes in the background. Android scheduling and watch availability affect timing. Device verification is pending. This build excludes phone notification access.
-
-The 0.1.25 series starts with a new signing identity and cannot update archived 0.1.24 in place. Keep the original installation and its storage. Preview app histories are separate. Screens below show 0.1.24.
+[Detailed development history (0.1.25–0.1.56)](https://github.com/PritamLabs/AuraWear/blob/abd2e8e73e14db442570c58d11d9ab3d38c8c8b0/README.md#development-status) · [Commit history](https://github.com/PritamLabs/AuraWear/commits/main/)
 
 ## Compare saved records
 
-Open Fitness → History → View saved readings. Choose a metric and use Older readings to browse the full local list. Each entry compares with the previous save for the same watch and metric, including across pages. Step counts from different dates are separate totals. A failed sync leaves the current value blank and labels any last saved record separately. Reconnecting cannot import another installation’s private database. Keep older apps and their data until migration is available.
+Open Fitness → History → View saved readings. Choose a metric and use Older readings to browse the full local list. Each entry compares with the previous save for the same watch and metric, including across pages. Step counts from different dates are separate totals. A failed sync retains the last valid saved reading with its date; it does not establish a fresh measurement. Reconnecting cannot import another installation’s private database. Keep older apps and their data until migration is available.
 
 ## Explore the app
 
@@ -219,7 +65,7 @@ Open Fitness → History → View saved readings. Choose a metric and use Older 
   <img src="docs/screens/Alerts.png" width="31%" alt="Notification forwarding options">
 </p>
 
-Captured on an Android 14 emulator without a paired watch. [Settings](docs/screens/Settings.png) · [Connection lab](docs/screens/Lab.png) · [Release notes](docs/0.1.24.md)
+Historical 0.1.24 screenshots, captured on an Android 14 emulator without a paired watch; they do not represent the latest interface. [Settings](docs/screens/Settings.png) · [Connection lab](docs/screens/Lab.png) · [Release notes](docs/0.1.24.md)
 
 
 | Tab | What you can do |
@@ -241,7 +87,7 @@ The supported device family is FT_A9504 / FT_38153. The app checks model 564 and
 
 ## Build and test
 
-For a quick check on Linux, install Python 3 and JDK 17 or 21. The first command runs Java suites and simulations covering Bluetooth sessions, persistence and SQLite history. The second checks all 25 archived APKs.
+For a quick check on Linux, install Python 3 and JDK 17 or 21. The first command runs Java suites and simulations covering Bluetooth sessions, persistence and SQLite history. The second checks archived APKs.
 
 ```sh
 bash tests/local.sh

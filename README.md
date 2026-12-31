@@ -1,12 +1,53 @@
+<div align="center">
+
 # Aura Wear
 
-[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.56
+**An independent, open-source Android companion for Fastrack Optimus 2 Pro.**
 
-Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and send a fixed test alert. PritamLabs develops Aura Wear independently of the manufacturer.
+[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml)
+[![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-8B5CF6)](LICENSE)
+![Android](https://img.shields.io/badge/Android-12%2B-3DDC84)
+![Source](https://img.shields.io/badge/source-0.1.56%20experimental-8B5CF6)
 
-**[Archived 0.1.24 test APK](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk)** · [Checksums](docs/APK-SHA256SUMS) · [Verify the signature](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
+[Features](#features) · [Compatibility](#compatibility) · [Download](#download) · [Build and test](#build-and-test) · [Contribute](CONTRIBUTING.md)
 
-> This build uses a test certificate. Saved stress readings still need confirmation on a physical watch. Use it for testing and keep any important records separately.
+</div>
+
+Aura Wear is developed by **PritamLabs** to explore local-first smartwatch interoperability over Bluetooth Low Energy (BLE). It is independent of the manufacturer and does not include the manufacturer's APK.
+
+## Features
+
+| Area | Capabilities |
+| --- | --- |
+| Health | Saved activity, heart rate, SpO₂, sleep and experimental stress readings; local history and trends |
+| Connectivity | BLE pairing, reconnect handling, scheduled reads and battery refresh |
+| Watch faces | 100 animated phone-preview presets (50 Crown and 50 Digital), custom artwork, PNG and MP4 export |
+| A9504 experiments | Native digital clock on custom backgrounds; experimental ten-frame motion transfer |
+| Wrist tools | Walk sessions, reminders, test alerts and manual clock sync |
+| Interface | Material 3, violet glass navigation, live previews and reduced-motion support |
+| Privacy | Local per-watch records, diagnostic guidance and explicit confirmation for destructive face operations |
+
+## Compatibility
+
+- Android 12 or later; application ID: `in.aurawear.lab`.
+- Target: Fastrack Optimus 2 Pro (FT_A9504 / FT_38153; model 564, protocol 801).
+- Other BLE devices can be explored using standard read-only characteristics; full control is not claimed.
+- Physical validation of recent features remains pending. Native analog hands are phone-preview only.
+
+## Download
+
+| Channel | Version | Status |
+| --- | --- | --- |
+| Source | 0.1.56 | Experimental |
+| Archived test APK | [0.1.24](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk) | Older test build |
+
+[All releases](https://github.com/PritamLabs/AuraWear/releases) · [Checksums](docs/APK-SHA256SUMS) · [Signature verification](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
+
+> **Experimental software:** The archived APK uses a test certificate. Recent source versions are not represented by that APK. Keep important records separately. A failed watch-face replacement can permanently remove the previous face; there is no rollback. Use a disposable slot for experiments.
+
+## Development status
+
+The following version notes preserve the project's development history and distinguish implemented source changes from hardware-confirmed behavior.
 
 ## 0.1.56 • A9504 motion test
 
@@ -218,7 +259,7 @@ bash test.sh
 
 This runs the local tests, compiles Java and resources, packages the APK and verifies its signature. No Gradle or vendor APK is needed. The local test output is out/emulator-only.apk. Never distribute it. To build without running tests, use bash build.sh.
 
-**Signing matters.** Fresh builds generate a new local test key. A different signing certificate cannot update the installed test app. Run `bash build.sh update` to produce `out/AuraWear-0.1.44.apk` and its checksum. A certificate mismatch stops the build. Use a protected copy of the 0.1.25 release PKCS12 with AURA_KEYSTORE and AURA_STORE_PASS in your local environment for compatible updates. Do not commit the key or password. Check the installed-build signer fingerprint against docs/continuity.md before distributing. The old test certificate is archived for reference.
+**Signing matters.** Fresh builds generate a new local test key. A different signing certificate cannot update the installed test app. Run `bash build.sh update` to produce the versioned update APK in `out/` and its checksum. A certificate mismatch stops the build. Use a protected copy of the 0.1.25 release PKCS12 with AURA_KEYSTORE and AURA_STORE_PASS in your local environment for compatible updates. Do not commit the key or password. Check the installed-build signer fingerprint against docs/continuity.md before distributing. The old test certificate is archived for reference.
 
 ## Project map
 

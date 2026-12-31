@@ -17,10 +17,14 @@ final class Dashboard {
  LinearLayout syncButton;
  final String[] syncOptions={"Daily sync","Activity","Heart rate","SpO₂","Sleep","Stress"};
  final TextView status,name,main,caption,sub,dots;
- final TextView[] values=new TextView[6],dates=new TextView[6];
- final String[] names={"Steps","Heart rate","SpO₂","Sleep","Stress","Active time"};
- final int[] tones={0xffcfafff,0xffff706d,0xff68b6ff,0xffb598ff,0xff54dac5,0xffb8e994};
+ final TextView[] values=new TextView[7],dates=new TextView[7];
+ final String[] names={"Steps","Heart rate","SpO₂","Sleep","Stress","Active time","Calories"};
+ final int[] tones={0xffff982f,0xffff5742,0xff4699ff,0xff9a62ff,0xff9686ff,0xffffac67,0xffff682e};
  final Ring ring;
+ final TextView[] stats=new TextView[3];
+ final String[] totals={"—","—","—"};
+ final int honey=0xffffac65;
+ final float density(){return a.getResources().getDisplayMetrics().density;}
  int slide;
  String activity;
  int dp(int n){return a.dp(n);}
@@ -33,7 +37,7 @@ final class Dashboard {
  void weight(View v){v.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));}
  void inset(View v,int h,int y){v.setPadding(dp(h),dp(y),dp(h),dp(y));}
  TextView action(LinearLayout b,String text,Runnable on){
-  TextView v=label(b,text,14,a.accent);v.setGravity(Gravity.CENTER);v.setMinHeight(dp(46));
+  TextView v=label(b,text,14,honey);v.setGravity(Gravity.CENTER);v.setMinHeight(dp(46));
   v.setTypeface(Typeface.DEFAULT_BOLD);v.setOnClickListener(x->on.run());return v;
  }
  Dashboard(Main host,LinearLayout sheet){
@@ -43,22 +47,40 @@ final class Dashboard {
   LinearLayout head=column(bar);weight(head);
   name=label(head,"",22,a.paper);
   status=label(head,"",13,a.accent);
-  head.setContentDescription("Device");head.setMinimumHeight(dp(52));
-  head.setOnClickListener(v->device(true));
+  head.setContentDescription("Your device");head.setMinimumHeight(dp(52));
+  head.setOnClickListener(v->deviceSheet());
   TextView avatar=action(bar,"",()->profile());avatar.setLayoutParams(new LinearLayout.LayoutParams(dp(46),dp(46)));
-  avatar.setBackground(a.panel(0xff624690,0xff271e40,0x67e0cdff,28));
+  avatar.setBackground(a.panel(0xff60301c,0xff271509,0x97ffc28b,28));
   avatar.setContentDescription("Edit profile");avatar.setTag("avatar");rename();
-  LinearLayout hero=column(home);hero.setBackground(a.panel(0xff403056,0xff231b36,0x295d4c82,28));inset(hero,18,10);
+  LinearLayout hero=column(home);hero.setBackground(new DashboardArt(-1,0xffad4a18,density()));inset(hero,12,9);
+  ((LinearLayout.LayoutParams)hero.getLayoutParams()).topMargin=dp(10);
   LinearLayout top=a.horizontal(hero);top.setGravity(Gravity.CENTER_VERTICAL);
-  caption=label(top,"",13,a.accent);weight(caption);caption.setLetterSpacing(.12f);
+  inset(top,6,0);caption=label(top,"",12,honey);weight(caption);caption.setLetterSpacing(.12f);
   action(top,"Edit goal",a::chooseGoal);
   LinearLayout line=a.horizontal(hero);line.setGravity(Gravity.CENTER_VERTICAL);
-  ring=new Ring();line.addView(ring,dp(90),dp(90));
+  ring=new Ring();line.addView(ring,dp(72),dp(72));
   LinearLayout nums=column(line);weight(nums);nums.setPadding(dp(16),0,0,0);
   main=label(nums,"—",36,a.paper);main.setSingleLine();main.setAutoSizeTextTypeUniformWithConfiguration(16,36,1,2);
   sub=label(nums,"",14,a.gray);
+  inset(line,6,5);line.setBackground(a.panel(0x6a100906,0x880b0807,0x4bffdec1,22));
+  icon(line,R.drawable.forward,30,6).setColorFilter(0xffffdec4);
   line.setOnClickListener(v->details(slide==0?0:3));
-  dots=action(hero,"",this::flip);dots.setContentDescription("Switch between steps and sleep");
+  LinearLayout chips=a.horizontal(hero);inset(chips,0,8);
+  String[] units={"Active min","Calories","Distance"};
+  int[] glow={0xffff9a34,0xffff6644,0xff6d9eff};
+  for(int j=0;j<3;j++){
+   LinearLayout cell=column(chips);cell.setGravity(Gravity.CENTER);inset(cell,2,6);
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
+   lp.setMargins(j==0?0:dp(3),0,j==2?0:dp(3),0);cell.setLayoutParams(lp);
+   cell.setBackground(a.panel(0x12000000,0x5a070709,0x25ffe0cc,20));
+   cell.addView(new Symbol(j,glow[j]),dp(42),dp(42));
+   TextView v=stats[j]=label(cell,"—",20,a.paper);v.setSingleLine();v.setGravity(Gravity.CENTER);
+   v.setTypeface(Typeface.DEFAULT_BOLD);v.setAutoSizeTextTypeUniformWithConfiguration(11,20,1,2);
+   v.setHeight(dp(31));v.setWidth(dp(84));
+   label(cell,units[j],12,0xffdbd3cd).setGravity(Gravity.CENTER);
+   cell.setOnClickListener(x->details(0));
+  }
+  dots=action(home,"",this::flip);dots.setContentDescription("Switch between steps and sleep");
   line.setOnTouchListener(new View.OnTouchListener(){
    float x,y;boolean vertical;
    public boolean onTouch(View v,MotionEvent e){
@@ -93,24 +115,42 @@ final class Dashboard {
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(48),dp(48));lp.rightMargin=dp(6);tool.setLayoutParams(lp);
  }
  void controls(LinearLayout parent){
-  LinearLayout panel=column(parent);panel.setBackground(a.panel(0xff201d2b,0xff15151c,0x24cfafff,22));
-  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
-  lp.setMargins(0,dp(12),0,dp(4));panel.setLayoutParams(lp);inset(panel,12,4);
-  LinearLayout row=a.horizontal(panel);row.setGravity(Gravity.CENTER_VERTICAL);
-  syncButton=a.horizontal(row);weight(syncButton);syncButton.setGravity(Gravity.CENTER_VERTICAL);
-  syncButton.setMinimumHeight(dp(64));syncButton.setOnClickListener(v->runSync(syncChoice()));
-  syncIcon=icon(syncButton,R.drawable.refresh,40,8);syncIcon.setBackground(a.shape(0x1cc3a3ff,20));
-  LinearLayout desc=column(syncButton);weight(desc);desc.setPadding(dp(10),0,dp(3),0);
-  syncTitle=label(desc,"Sync now",16,a.paper);syncTitle.setTypeface(Typeface.DEFAULT_BOLD);
-  syncNote=label(desc,"",13,a.gray);syncNote.setMaxLines(2);syncNote.setEllipsize(android.text.TextUtils.TruncateAt.END);
-  ImageView tune=icon(row,R.drawable.settings,48,13);
-  tune.setContentDescription("Sync options");tune.setTooltipText("Sync options");tune.setOnClickListener(v->syncPicker());
-  View line=new View(a);line.setBackgroundColor(0x35ffffff);row.addView(line,dp(1),dp(32));
-  LinearLayout faces=column(row);faces.setGravity(Gravity.CENTER);
-  // This is a horizontal row. Reserve width for the weighted sync control.
-  faces.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));faces.setMinimumWidth(dp(72));
-  faces.setContentDescription("Faces");faces.setOnClickListener(v->new FaceStore(a).open());inset(faces,3,5);
-  icon(faces,R.drawable.faces,28,2);label(faces,"Faces",13,a.paper).setGravity(Gravity.CENTER);
+  LinearLayout row=a.horizontal(parent);
+  String[] titles={"Sync now","Faces","Device"};
+  int[] icons={R.drawable.refresh,R.drawable.faces,R.drawable.watch};
+  for(int i=0;i<3;i++){
+   int k=i;LinearLayout item=column(row);item.setGravity(Gravity.CENTER);
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
+   lp.setMargins(i==0?0:dp(4),0,i==2?0:dp(4),0);item.setLayoutParams(lp);
+   item.setBackground(a.panel(i==1?0xff712f09:0xff311d0e,i==1?0xff3c1a05:0xff20150e,i==1?0xafff8f32:0x48ffbc7c,19));
+   inset(item,3,6);
+   ImageView mark=icon(item,icons[i],33,4);mark.setColorFilter(i==1?0xffffb067:0xffffc089);
+   TextView t=label(item,titles[i],14,a.paper);t.setGravity(Gravity.CENTER);
+   if(i==0){syncButton=item;syncIcon=mark;syncTitle=t;}
+   item.setOnClickListener(v->{if(k==0)runSync(syncChoice());else if(k==1)new FaceStore(a).open();else device(true);});
+  }
+  LinearLayout opts=a.horizontal(parent);inset(opts,3,0);
+  syncNote=label(opts,"",13,a.gray);weight(syncNote);syncNote.setMaxLines(2);
+  action(opts,"Sync options",this::syncPicker);
+ }
+ void deviceSheet(){
+  WatchLink link=WatchLink.current;
+  boolean off=false;
+  try{off=a.adapter!=null&&a.allowed()&&!a.adapter.isEnabled();}catch(SecurityException ignored){}
+  boolean enable=off;
+  Dialog d=new Dialog(a,android.R.style.Theme_Material_Dialog_NoActionBar);
+  LinearLayout card=new LinearLayout(a);card.setOrientation(1);inset(card,22,18);
+  card.setBackground(a.panel(0xff201d1c,0xff111113,0x33ffffff,26));
+  LinearLayout row=a.horizontal(card);weight(label(row,"Your device",23,a.paper));action(row,"Close",d::dismiss);
+  label(card,enable?"Bluetooth is off":name.getText().toString(),18,honey);
+  label(card,enable?"Turn on Bluetooth to connect your watch.":status.getText().toString(),15,a.gray);
+  a.button(card,enable?"Turn on Bluetooth":"Open device",()->{d.dismiss();device(true);if(enable)a.requestPower(false);});
+  if(link!=null&&!enable)a.button(card,"Disconnect device",()->{
+   if(link!=WatchLink.current||link.dial.active()){a.studio.note("Device changed or transfer in progress");return;}
+   d.dismiss();a.close();a.refreshHealth();
+  });
+  d.setContentView(card);Window window=d.getWindow();window.setGravity(Gravity.BOTTOM);
+  window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));d.show();window.setLayout(-1,-2);
  }
  int syncChoice(){
   int k=prefs.getInt("syncChoice",0);return k>=0&&k<syncOptions.length?k:0;
@@ -166,7 +206,7 @@ final class Dashboard {
  }
  void rename(){
   String who=prefs.getString("nickname","").trim();
-  name.setText(who.isEmpty()?"Aura Wear":"Hi, "+who);
+  if(name.length()==0)name.setText("Aura Wear  ⌄");
   ((TextView)home.findViewWithTag("avatar")).setText(who.isEmpty()?"A":who.substring(0,who.offsetByCodePoints(0,1)).toUpperCase(Locale.ROOT));
  }
  void profile(){
@@ -179,33 +219,33 @@ final class Dashboard {
  void device(boolean open){
   home.setVisibility(open?View.GONE:View.VISIBLE);
   for(int i=1;i<device.getChildCount();i++)device.getChildAt(i).setVisibility(open?View.VISIBLE:View.GONE);
+  a.pager.screens[0].setBackground(open?null:new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+   new int[]{0xff321409,0xff130907,0xff050507,0xff050507}));
   a.pager.screens[0].scrollTo(0,0);
  }
  void edit(){
-  boolean[] on=new boolean[6];for(int i=0;i<6;i++)on[i]=prefs.getBoolean("tile"+i,true);
+  boolean[] on=new boolean[names.length];for(int i=0;i<on.length;i++)on[i]=prefs.getBoolean("tile"+i,i!=5);
   new AlertDialog.Builder(a).setTitle("Show on dashboard").setMultiChoiceItems(names,on,(d,i,b)->on[i]=b)
-   .setPositiveButton("Save",(d,k)->{SharedPreferences.Editor e=prefs.edit();for(int i=0;i<6;i++)e.putBoolean("tile"+i,on[i]);e.apply();tiles();a.refreshHealth();})
+   .setPositiveButton("Save",(d,k)->{SharedPreferences.Editor e=prefs.edit();for(int i=0;i<on.length;i++)e.putBoolean("tile"+i,on[i]);e.apply();tiles();a.refreshHealth();})
    .setNegativeButton("Cancel",null).show();
  }
  void tiles(){
-  grid.removeAllViews();LinearLayout row=null;int count=0;
-  for(int k:new int[]{0,5,1,2,3,4}){
-   if(!prefs.getBoolean("tile"+k,true))continue;
+  grid.removeAllViews();Arrays.fill(values,null);Arrays.fill(dates,null);LinearLayout row=null;int count=0;
+  for(int k:new int[]{0,6,1,2,3,4,5}){
+   if(!prefs.getBoolean("tile"+k,k!=5))continue;
    if(count++%2==0)row=a.horizontal(grid);
-   LinearLayout cell=column(row);inset(cell,14,15);cell.setBackground(a.shape(a.dusk,21));
+   LinearLayout cell=column(row);inset(cell,7,16);cell.setGravity(Gravity.CENTER);cell.setMinimumHeight(dp(152));cell.setBackground(new DashboardArt(k,tones[k],density()));
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(count%2==0?dp(5):0,0,count%2==1?dp(5):0,dp(11));cell.setLayoutParams(lp);
-   LinearLayout top=a.horizontal(cell);
-   weight(label(top,names[k],14,tones[k]));
-   ImageView glyph=new ImageView(a);glyph.setImageResource(k==3?R.drawable.watch:k==0||k==5?R.drawable.fitness:R.drawable.forward);
-   glyph.setColorFilter(tones[k]);top.addView(glyph,dp(17),dp(17));
-   TextView value=values[k]=label(cell,"—",26,a.paper);value.setSingleLine();value.setAutoSizeTextTypeUniformWithConfiguration(13,26,1,2);value.setHeight(dp(52));
-   dates[k]=label(cell,"No record",12,a.gray);cell.setOnClickListener(v->details(k));
+   label(cell,names[k],16,a.paper).setGravity(Gravity.CENTER);
+   TextView value=values[k]=label(cell,"—",28,a.paper);value.setSingleLine();value.setGravity(Gravity.CENTER);
+   value.setAutoSizeTextTypeUniformWithConfiguration(13,29,1,2);value.setHeight(dp(60));value.setWidth(dp(148));
+   dates[k]=label(cell,"No record",12,0xffc3bfc3);dates[k].setGravity(Gravity.CENTER);cell.setOnClickListener(v->details(k));
   }
   if(count==0)action(grid,"Choose metrics",this::edit);
  }
  void details(int i){
-  int k=i==5?0:i;
-  new AlertDialog.Builder(a).setTitle(names[i]).setMessage(a.figures[k].getText()+"\n"+a.readings[k].getText()+(k==0&&activity!=null?"\n"+activity:""))
+  int k=i>=5?0:i;
+  new AlertDialog.Builder(a).setTitle(names[i]).setMessage(a.figures[k].getText()+"\n"+a.readings[k].getText()+(k==0&&activity!=null?"\n"+activity+"\nCalories and distance use unconfirmed watch units.":""))
    .setPositiveButton("Fitness",(d,j)->a.select(1)).setNeutralButton("Trends",(d,j)->a.showTrends()).setNegativeButton("Close",null).show();
  }
  void flip(){slide=1-slide;update();}
@@ -213,7 +253,10 @@ final class Dashboard {
   TgSession s=a.session();
   boolean connected=s!=null&&s.owner.compatible(),busy=connected&&s.syncing;
   String line=connected?(s.level>=0?s.level+"% battery":"Connected"):"Set up watch";
-  Main.changed(status,"Optimus 2 Pro  ·  "+line+"  ›");
+  String watch=connected&&s.owner.label!=null&&!s.owner.label.trim().isEmpty()?s.owner.label:"Aura Wear";
+  Main.changed(name,watch+"  ⌄");name.setMaxLines(1);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+  Main.changed(status,busy?"Sync in progress…":connected?line:"Optimus 2 Pro   ·   Set up watch");
+  status.setTextColor(connected?0xff76eabe:honey);
   int choice=syncChoice();
   Main.changed(syncTitle,busy?"Syncing…":choice==0?"Sync now":choice==3?"Sync SpO₂":"Sync "+syncOptions[choice].toLowerCase(Locale.ROOT));
   String detail=!connected?"Connect watch":busy?s.syncStatus:s.readState==0?"Ready":
@@ -226,13 +269,15 @@ final class Dashboard {
    spin.setRepeatCount(-1);spin.setDuration(1250);spin.setInterpolator(new android.view.animation.LinearInterpolator());syncIcon.startAnimation(spin);
   }else if(!busy||!a.motion())syncIcon.clearAnimation();
   int k=slide==0?0:3;
-  Main.changed(caption,k==0?"TODAY  /  STEPS":"SLEEP  /  LATEST");
+  Main.changed(caption,k==0?"STEPS  ·  TODAY":"SLEEP  ·  LATEST");
   Main.changed(dots,k==0?"━━  •     Sleep  ›":"‹  Steps     •  ━━");
   int goal=prefs.getInt("goal",0);
   String today=java.time.LocalDate.now().toString();
   boolean fresh=a.readings[k].getText().toString().contains(today);
   String value=a.figures[k].getText().toString();
   Main.changed(main,k==0&&!fresh?"—":value);
+  boolean todaySteps=a.readings[0].getText().toString().contains(today);
+  for(int j=0;j<stats.length;j++)Main.changed(stats[j],todaySteps?totals[j]:"—");
   Main.changed(sub,k==0?(goal==0?"Set step goal":"/ "+String.format(Locale.getDefault(),"%,d",goal)+" steps"):datesFor(k));
   int steps=0;try{steps=Integer.parseInt(value);}catch(Exception ignored){}
   ring.progress=k==0&&goal>0&&fresh?Math.min(1f,(float)steps/goal):0;ring.invalidate();
@@ -244,10 +289,42 @@ final class Dashboard {
  void reading(int k,String record,String value){
   if(k==0){
    activity=record;
-   java.util.regex.Matcher m=java.util.regex.Pattern.compile("Active time (\\d+) min").matcher(record==null?"":record);
-   if(values[5]!=null){Main.changed(values[5],m.find()?m.group(1)+" min":"—");Main.changed(dates[5],datesFor(0));}
+   for(int j=0;j<3;j++){
+    java.util.regex.Matcher m=METRICS[j].matcher(record==null?"":record);
+    totals[j]=m.find()?m.group(1):"—";
+    if(j<2&&values[j+5]!=null){
+     Main.changed(values[j+5],totals[j]+(j==0&&!"—".equals(totals[j])?" min":""));
+     Main.changed(dates[j+5],datesFor(0));
+    }
+   }
   }
   if(values[k]!=null){Main.changed(values[k],value+("—".equals(value)?"":k==1?" bpm":""));Main.changed(dates[k],datesFor(k));}
+ }
+ static final java.util.regex.Pattern[] METRICS={
+  java.util.regex.Pattern.compile("Active time ([0-9]+) min"),java.util.regex.Pattern.compile("Calories ([0-9]+)"),java.util.regex.Pattern.compile("Distance ([0-9]+)")};
+ class Symbol extends View {
+  final Paint p=new Paint(3);final Path path=new Path();final int tone;
+  Symbol(int kind,int col){
+   super(Dashboard.this.a);tone=col;
+   if(kind==0){
+    path.addCircle(56,31,5,Path.Direction.CW);path.moveTo(29,48);path.lineTo(38,39);path.lineTo(50,41);
+    path.lineTo(42,54);path.lineTo(57,59);path.lineTo(53,74);path.moveTo(50,41);path.lineTo(59,51);path.lineTo(72,49);
+    path.moveTo(43,53);path.lineTo(34,64);path.lineTo(23,62);
+   }else if(kind==1){
+    path.moveTo(50,24);path.cubicTo(55,42,24,43,34,65);path.cubicTo(45,85,79,68,65,45);
+    path.lineTo(58,51);path.quadTo(60,31,50,24);path.close();
+   }else{
+    path.moveTo(62,31);path.lineTo(42,31);path.cubicTo(28,31,28,50,42,50);path.lineTo(58,50);
+    path.cubicTo(72,50,72,69,58,69);path.lineTo(38,69);path.addCircle(67,31,4,Path.Direction.CW);path.addCircle(33,69,4,Path.Direction.CW);
+   }
+   p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
+  }
+  protected void onDraw(Canvas c){
+   float scale=getWidth()/100f;c.scale(scale,scale);
+   p.setColor(tone&0xffffff|0x40000000);p.setStyle(Paint.Style.FILL);c.drawCircle(50,50,50,p);
+   p.setStrokeWidth(5);p.setStyle(Paint.Style.STROKE);p.setColor(tone&0xffffff|0xb0000000);c.drawCircle(50,50,41,p);
+   p.setColor(0xffffebe0);p.setStrokeWidth(3.6f);c.drawPath(path,p);
+  }
  }
  class Ring extends View{
   float progress;

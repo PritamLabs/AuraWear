@@ -1,7 +1,7 @@
 name: Verify
 on:
   push:
-    branches: [main, integrate-0.1.25, fix/selected-face-59, fix/repeat-motion-60, feature/photo-watchface-61]
+    branches: [main, integrate-0.1.25, fix/selected-face-59, fix/repeat-motion-60, feature/photo-watchface-61, fix/motion-gallery-62]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -53,11 +53,11 @@ jobs:
           set -eu
           if AURA_KEYSTORE=out/test.p12 AURA_STORE_PASS=android bash build.sh update > out/rejection.log 2>&1; then exit 1; fi
           grep -F 'Signer mismatch' out/rejection.log
-          test ! -e out/AuraWear-0.1.61.apk
-      - name: Check out 0.1.60 for the isolated upgrade test
+          test ! -e out/AuraWear-0.1.62.apk
+      - name: Check out 0.1.61 for the isolated upgrade test
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 541e071d9d574b0d08e0f3f356245e3457198b0a
+          ref: e67d2371bd4f30a8a293c9660bbd1015b69ce535
           path: baseline
           persist-credentials: false
       - name: Build both versions with the same disposable identity
@@ -103,7 +103,7 @@ jobs:
           adb shell am force-stop in.aurawear.lab
           adb install -r out/emulator-only.apk
           test "$before" = "$(adb shell pm list packages -U in.aurawear.lab)"
-          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=66 '
+          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=67 '
           adb shell am start -W -n in.aurawear.lab/.Main
           sleep 3
           mkdir -p out/screens
@@ -147,17 +147,10 @@ jobs:
               adb shell uiautomator dump /sdcard/live.xml
               adb exec-out cat /sdcard/live.xml > "$RUNNER_TEMP/live.xml"
               grep -q "Live analog hands" "$RUNNER_TEMP/live.xml"
-              grep -q "Save analog video" "$RUNNER_TEMP/live.xml"
+              grep -q "no live hands" "$RUNNER_TEMP/live.xml"
+              python3 -c 'import sys,xml.etree.ElementTree as ET; assert [n.get("enabled") for n in ET.parse(sys.argv[1]).iter() if n.get("text")=="Install animation"]==["false"]' "$RUNNER_TEMP/live.xml"
+              if grep -Ei 'choose digital|digital still|digital animation|save analog video' "$RUNNER_TEMP/live.xml"; then exit 1; fi
               adb exec-out screencap -p > out/screens/Crown.png
-              python3 tests/tap.py "$RUNNER_TEMP/live.xml" "Choose digital watch layout"
-              sleep 1
-              adb shell uiautomator dump /sdcard/choice.xml
-              adb exec-out cat /sdcard/choice.xml > "$RUNNER_TEMP/choice.xml"
-              grep -qi 'Keep analog' "$RUNNER_TEMP/choice.xml"
-              adb shell input keyevent 4
-              sleep 1
-              adb shell uiautomator dump /sdcard/live.xml
-              adb shell cat /sdcard/live.xml | grep -q "Live analog hands"
               adb shell input keyevent 4
               sleep 1
             fi
@@ -249,37 +242,18 @@ jobs:
           python3 tests/tap.py "$RUNNER_TEMP/view.xml" "Voyager"
           sleep 1
           adb shell uiautomator dump /sdcard/preview.xml
-          adb shell cat /sdcard/preview.xml | grep -q "Export motion background"
-          adb exec-out screencap -p > out/screens/Live.png
           adb exec-out cat /sdcard/preview.xml > "$RUNNER_TEMP/preview.xml"
+          grep -q "Live digital time" "$RUNNER_TEMP/preview.xml"
+          grep -q "10 animated frames" "$RUNNER_TEMP/preview.xml"
+          if grep -Ei 'choose still|send still image|apply still|use digital' "$RUNNER_TEMP/preview.xml"; then exit 1; fi
+          adb exec-out screencap -p > out/screens/Live.png
           python3 tests/tap.py "$RUNNER_TEMP/preview.xml" "Install animation"
           sleep 1
           adb shell uiautomator dump /sdcard/preview.xml
           adb exec-out cat /sdcard/preview.xml > "$RUNNER_TEMP/preview.xml"
-          grep -q "Position Stacked" "$RUNNER_TEMP/preview.xml"
-          python3 -c 'import sys,xml.etree.ElementTree as ET; assert any(n.get("content-desc")=="Clock colour Peach" and n.get("selected")=="true" for n in ET.parse(sys.argv[1]).iter())' "$RUNNER_TEMP/preview.xml"
-          grep -q "10 frames" "$RUNNER_TEMP/preview.xml"
-          grep -q "Digital time" "$RUNNER_TEMP/preview.xml"
-          grep -q "Send animation" "$RUNNER_TEMP/preview.xml"
+          grep -q "Connect your paired Optimus 2 Pro first" "$RUNNER_TEMP/preview.xml"
           adb exec-out screencap -p > out/screens/Apply.png
-          adb shell input keyevent 4
-          sleep 1
-          adb shell uiautomator dump /sdcard/still.xml
-          adb exec-out cat /sdcard/still.xml > "$RUNNER_TEMP/still.xml"
-          python3 tests/tap.py "$RUNNER_TEMP/still.xml" "Choose still image"
-          sleep 1
-          adb shell uiautomator dump /sdcard/still.xml
-          adb exec-out cat /sdcard/still.xml > "$RUNNER_TEMP/still.xml"
-          grep -q "Position Stacked" "$RUNNER_TEMP/still.xml"
-          grep -q "Choose frame" "$RUNNER_TEMP/still.xml"
-          grep -q "Send still image" "$RUNNER_TEMP/still.xml"
-          adb exec-out screencap -p > out/screens/Still.png
-          adb shell input keyevent 4
-          sleep 1
-          adb shell input keyevent 4
-          sleep 1
-          adb shell input keyevent 4
-          sleep 1
+          for i in 1 2 3; do adb shell input keyevent 4; sleep 1; done
       - name: Exercise the photo editor without touching a real watch
         run: |
           set -eu
@@ -293,6 +267,18 @@ jobs:
             read_ui
             python3 tests/tap.py "$RUNNER_TEMP/photo.xml" "$1"
           }
+          tap_label 'Home'
+          read_ui
+          tap_label 'Your device'
+          read_ui
+          grep -q 'Open device' "$RUNNER_TEMP/photo.xml"
+          adb exec-out screencap -p > out/screens/WatchPanel.png
+          adb shell input keyevent 4
+          sleep 1
+          adb shell input swipe 366 1130 366 260 480
+          sleep 1
+          adb exec-out screencap -p > out/screens/Dashboard.png
+          tap_label 'Settings'
           tap_label 'Face store'
           tap_label 'My Watch faces'
           tap_label 'Custom'
@@ -406,7 +392,7 @@ jobs:
           mkdir -p out/proof
           cp tests/MotionProof.java.fixture out/MotionProof.java
           jar="$ANDROID_HOME/platforms/android-35/android.jar"
-          javac -source 11 -target 11 -d out/proof -cp "$jar" out/MotionProof.java DialMark.java Signature.java LoopVideo.java A9504.java tests/MotionFixture.java
+          javac -source 11 -target 11 -d out/proof -cp "$jar" out/MotionProof.java DialMark.java Signature.java KineticArt.java DialLettering.java LoopVideo.java A9504.java tests/MotionFixture.java
           "$ANDROID_HOME/build-tools/35.0.0/d8" --lib "$jar" --min-api 31 --output out/proof.zip out/proof/in/aurawear/lab/*.class
           bt="$ANDROID_HOME/build-tools/35.0.0"
           echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="in.aurawear.motionproof"><uses-sdk android:minSdkVersion="31" android:targetSdkVersion="34"/><application android:debuggable="true"><activity android:name="in.aurawear.lab.MotionProof" android:exported="true"/></application></manifest>' > out/AndroidManifest.xml
@@ -425,6 +411,7 @@ jobs:
           test "$(find out/motion -name '*.png' | wc -l)" -eq 100
           test -s out/motion/demo.mp4
           test -s out/motion/analog.mp4
+          test -s out/motion/voyager.mp4
           grep -F "100 motion packages" out/motion/voyager.txt
           cat out/motion/voyager.txt
       - name: Store motion review

@@ -141,6 +141,7 @@ class Simulate {
   byte[] first=A9504.motion((p==null?MotionFixture.still(true):p.faces[6]),RepeatInstallTest::pixels);
   byte[] next=A9504.motion((p==null?MotionFixture.still(false):p.faces[2]),k->RepeatInstallTest.pixels(9-k));
   u.start((p==null?MotionFixture.still(false):p.faces[2]),52);assert !w.busy&&w.tg.ops==0;
+  u.start(first,2);assert !w.busy&&!u.active()&&w.tg.ops==0;
   byte[] photo=MotionFixture.still(false);
   u.start(photo,-1,"tiny");u.negotiated(185,0);reply(profile);reply(clean);
   DialFlow session=u.flow;

@@ -78,7 +78,7 @@ final class DialUpload {
  void start(byte[] data,int expectedAnimation){start(data,expectedAnimation,null);}
  void start(byte[] data,int expectedAnimation,String preview){
   if(active())return;
-  if(expectedAnimation< -1||expectedAnimation>=Signature.names.length||
+  if(expectedAnimation< -1||expectedAnimation>=Signature.names.length||expectedAnimation>=0&&expectedAnimation<50||
      (expectedAnimation>=0)!=(data!=null&&A9504.isMotion(data))){
    status="Wrong face type • nothing sent";return;
   }
@@ -134,6 +134,13 @@ final class DialUpload {
   }
   pump();
  }
+ void convertSlot(DialFlow expected,int revision,int key,boolean erase){
+  if(!choosing(expected)||!expected.motion||expected.revision!=revision)return;
+  if(!link.compatible()||link.tg.level<30||link.tg.level>100||!expected.chooseOther(key,erase)){
+   stop("No longer writable • watch unchanged");return;
+  }
+  pump();
+ }
  void selectMotion(DialFlow expected,int revision,int key,boolean refresh,boolean direct){
   if(!choosing(expected)||!flow.motion||expected.revision!=revision)return;
   if(!link.compatible()||link.tg.level<30||link.tg.level>100){
@@ -180,6 +187,9 @@ final class DialUpload {
     return;
    }
    if(flow.error==null&&flow.deleteOnly){stop("ID "+flow.target+" removed • checked on watch • no upload");return;}
+   if(flow.error==null&&flow.motion&&(flow.confirmed!=flow.file.length||flow.verifyCode!=0||flow.finishCode!=1)){
+    stop("Incomplete animation • installation not confirmed");return;
+   }
    if(flow.error==null){checkInstall();return;}
    if(flow.checking33){stop(flow.error);return;}
    if(flow.error.startsWith("LIST •")&&!flow.removeSent){stop(flow.error+"\nNo changes made");return;}
@@ -218,7 +228,7 @@ final class DialUpload {
    link.h.postDelayed(settle,900);
    return;
   }
-  if(flow.stage==DialFlow.Stage.REMOVE||flow.stage==DialFlow.Stage.OPEN&&flow.motion&&flow.inPlace){
+  if(flow.stage==DialFlow.Stage.REMOVE||flow.stage==DialFlow.Stage.OPEN&&flow.motion){
    if(link.tg.level<30||link.tg.level>100){stop("Check battery • replacement cancelled");return;}
    android.media.AudioManager audio=link.getSystemService(android.media.AudioManager.class);
    if(audio!=null&&audio.getMode()!=android.media.AudioManager.MODE_NORMAL){

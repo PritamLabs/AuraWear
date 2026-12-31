@@ -26,17 +26,22 @@ final class Signature {
  final Path path=new Path(),mask=new Path();
  final RectF box=new RectF();
  final int id,f,v,a,b;
- final Shader base,beam;
+ final KineticArt art;
+ final DialLettering lettering;
+ static final int[] LAYOUT={0,6,3,4,1,5,2,0,6,3,4,1,6,5,2,3,4,0,5,6,6,2,4,1,3,0,5,6,2,1,4,3,0,6,5,2,6,1,3,4,5,0,2,3,6,1,4,6,5,2};
+ int layout(){return LAYOUT[id%50];}
+ int[] glyph(int digit,int w,int h){return lettering.glyphPixels(digit,w,h);}
+ final Shader beam;
  final Typeface type;
  final String[] number=new String[60];
  static final String[] roman={"XII","I","II","III","IV","V","VI","VII","VIII","IX","X","XI"};
  static final float TAU=(float)(2*PI);
  Signature(int index){
   id=index;f=id%50/5;v=id%5;a=light[hue(id)];b=dark[hue(id)];
-  base=new RadialGradient(-92,-182,385,new int[]{alpha(b,255),0xff161325,0xff05060c},new float[]{0,.52f,1},Shader.TileMode.CLAMP);
   beam=new SweepGradient(0,0,new int[]{b,a,Color.WHITE,b,0xff281c40,b},null);
   type=Typeface.create(new String[]{"sans-serif-medium","sans-serif-condensed","serif","sans-serif-black","monospace"}[v],v==1||v==3?1:0);
   for(int i=0;i<60;i++)number[i]=(i<10?"0":"")+i;
+  art=new KineticArt(this);lettering=new DialLettering(this);
   mask.addCircle(0,0,239,Path.Direction.CW);
   p.setStrokeCap(Paint.Cap.ROUND);p.setTextAlign(Paint.Align.CENTER);
  }
@@ -52,17 +57,20 @@ final class Signature {
  void draw(Canvas c,int w,int h,float phase,Calendar now,boolean format24){
   c.save();c.translate(w*.5f,h*.5f);float k=min(w,h)/480f;c.scale(k,k);c.clipPath(mask);
   float t=phase*TAU;
-  pen(-1,0);p.setShader(base);c.drawCircle(0,0,240,p);
-  c.save();if(id>=50&&f!=1&&f!=6)c.scale(-1,1);
-  scene(c,t);
-  c.restore();
-  if(now!=null){
-   pen(0x50040710,0);c.drawCircle(0,0,240,p);
-   float sec=now.get(13)+now.get(14)/1000f;
-   int min=now.get(12),hr=now.get(11);
-   if(id<50)crown(c,hr,min,sec,now.get(5));
-   else digital(c,format24?hr:(hr+11)%12+1,min,sec,now.get(5));
+  art.draw(c,t);
+  float kinematics=t+id*.347f+.16f*s(t);
+  art.jewel(c,202*s(kinematics),-202*q(kinematics),4+v*.8f,art.glint);
+  if(now!=null&&id<50){
+   pen(0x44040710,0);c.drawCircle(0,0,240,p);
+   crown(c,now.get(11),now.get(12),now.get(13)+now.get(14)/1000f,now.get(5));
   }
+  c.restore();
+  if(now!=null&&id>=50)overlay(c,w,h,layout(),a,false,now,format24);
+ }
+ void overlay(Canvas c,int w,int h,int layout,int tone,boolean ticks,Calendar now,boolean format24){
+  c.save();c.translate(w*.5f,h*.5f);float unit=min(w,h)/466f;c.scale(unit,unit);
+  lettering.furniture(c,layout,tone,ticks);
+  if(now!=null)lettering.clock(c,layout,tone,now,format24);
   c.restore();
  }
  void scene(Canvas c,float t){
@@ -145,41 +153,42 @@ final class Signature {
   }
  }
  void crown(Canvas c,int hr,int min,float sec,int day){
+  int mode=(f+v)%5;
+  c.save();
   for(int i=0;i<60;i++){
-   pen(i%5==0?a:0x9affffff,i%5==0?4+v:2);
-   c.drawLine(0,-224,0,i%5==0?-205:-219,p);c.rotate(6);
+   boolean large=i%5==0;
+   pen(large?(i%15==0?art.glint:a):0x94ffffff,large?4+v:1.6f);
+   if(mode==1&&large){pen(a,0);c.drawCircle(0,-214,5,p);}
+   else if(mode!=3||large)c.drawLine(0,-224,0,large?-203:-219,p);
+   c.rotate(6);
   }
-  pen(0x76070911,0);c.drawCircle(0,0,156,p);
+  c.restore();
+  if(mode==0||mode==2)art.arc(c,193,-90,360,alpha(a,155),1.4f);
+  if(f==4||f==9)art.arc(c,230,-90,6*sec,art.glint,4);
+  pen(mode==4?0x7608121e:0x53040814,0);c.drawCircle(0,0,151,p);
   for(int i=0;i<12;i++){
-   float t=i*TAU/12;
-   if(v==2||i%3==0||v==1)text(c,v==2?roman[i]:v==1?number[i*5]:Integer.toString(i==0?12:i),174*s(t),10-174*q(t),v==2?21:28,-1);
+   float t=i*TAU/12,x=174*s(t),y=-174*q(t);
+   if(mode==1&&i%3!=0||mode==4&&i%2!=0)continue;
+   String str=mode==2?roman[i]:mode==3?number[i*5]:i==0?"12":number[i].substring(1-(i/10));
+   pen(0xb40a0815,0);c.drawCircle(x,y,mode==1?26:18,p);
+   pen(i%3==0?a:-1,0);p.setTypeface(lettering.dial);p.setTextSize(mode==2?20:mode==1?34:24);
+   c.drawText(str,x,y+8,p);
   }
-  brand.draw(c,-78,true,a,DialMark.AURA,108);
-  text(c,number[day],0,100,26,-1);
+  brand.draw(c,-75,false,a,DialMark.AURA,108);lettering.badge(c,0,-103,a);
+  text(c,number[day],0,100,25,-1);
+  if(f%2==0){
+   pen(alpha(art.glint,212),2);c.drawRoundRect(-26,74,26,108,10,10,p);
+  }
   for(int i=0;i<3;i++){
-   c.save();c.rotate(i==0?hr*30+min*.5f:i==1?min*6+sec*.1f:sec*6);
-   float end=i==0?111:i==1?165:194,width=i==2?3:i==0?12+v*2:7+v;
-   pen(0xc0090716,width+4);c.drawLine(0,22,0,-end,p);
-   pen(i==2?a:-1,width);c.drawLine(0,22,0,-end,p);
-   if(i<2&&v>=2){pen(b,width*.42f);c.drawLine(0,-34,0,12-end,p);}
-   if(i==2){pen(a,0);c.drawCircle(0,31,7,p);}c.restore();
+   c.save();c.rotate(i==0?hr*30+min*.5f+sec/120:i==1?min*6+sec*.1f:sec*6);
+   float end=i==0?107+v*3:i==1?162+v:197,width=i==2?2.8f:i==0?10+mode*2:6+mode;
+   pen(0xd3090716,width+5);c.drawLine(0,22,0,-end,p);
+   pen(i==2?art.glint:i==0&&mode==3?a:-1,width);c.drawLine(0,22,0,-end,p);
+   if(i<2&&mode>=2){pen(b,width*.42f);c.drawLine(0,-34,0,12-end,p);}
+   if(i<2&&mode==1){pen(a,0);c.drawCircle(0,-end+16,12,p);pen(b,0);c.drawCircle(0,-end+16,6,p);}
+   if(i<2&&mode==0){path.rewind();path.moveTo(-11,-end+17);path.lineTo(0,-end-10);path.lineTo(11,-end+17);path.close();pen(-1,0);c.drawPath(path,p);}
+   if(i==2){pen(art.glint,0);c.drawCircle(0,31,6,p);}c.restore();
   }
   pen(a,0);c.drawCircle(0,0,12,p);pen(0xff141220,0);c.drawCircle(0,0,6,p);
- }
- void digital(Canvas c,int hour,int minute,float sec,int day){
-  pen(alpha(b,180),5);c.drawCircle(0,0,219,p);
-  pen(a,5);box.set(-219,-219,219,219);c.drawArc(box,-90,sec*6,false,p);
-  pen(0x98060610,0);
-  if(v==1||v==3){
-   c.drawRoundRect(-102,-165,102,165,65,65,p);
-   text(c,number[hour],0,-12,135,-1);text(c,number[minute],0,104,135,a);
-   brand.draw(c,-179,false,a,DialMark.AURA,104);text(c,"DAY "+number[day],0,140,17,-1);
-  }else{
-   c.drawRoundRect(-186,-89,186,89,55,55,p);
-   brand.draw(c,-131,false,a,DialMark.AURA,150);
-   text(c,number[hour],-73,31,98,-1);text(c,number[minute],73,31,98,a);
-   pen(-1,0);c.drawCircle(0,-14,5,p);c.drawCircle(0,14,5,p);
-   text(c,"DAY "+number[day]+"    /    "+number[(int)sec]+" SEC",0,68,18,-1);
-  }
  }
 }

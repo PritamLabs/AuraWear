@@ -120,6 +120,10 @@ final class A9504 {
   b.putInt(4,sum(data));checkMotion(data,base);
   return data;
  }
+ static boolean samePixels(byte[] data,int start,int end,int gap){
+  for(int i=start;i<end;i++)if(data[i]!=data[i-gap])return false;
+  return true;
+ }
  static void checkMotion(byte[] data,int base){
   if(base<112||base!=data.length-TRAILER||data.length>1200000)
    throw new IllegalArgumentException("Motion bounds");
@@ -129,16 +133,20 @@ final class A9504 {
    ||b.getInt(base+12)!=(FRAMES-1)*INTERVAL||b.getLong(base+16)!=0
    ||b.getInt(base)!=TRAILER||b.getInt(base+4)!=0x2468)
    throw new IllegalArgumentException("Motion header");
-  int changed=0;
+  // Check encoded pixels rather than a moving preview clock or packet metadata.
+  int[] seen=new int[FRAMES];
   for(int i=0;i<FRAMES;i++){
    int off=base+b.getInt(base+24+4*i);
    if(off!=base+8+TABLE+i*FRAME_SIZE)throw new IllegalArgumentException("Frame pointer");
    if(b.getShort(off+10)!=STRIDE)throw new IllegalArgumentException("Frame stride");
    checkImage(data,b,off,off+FRAME_SIZE,466);
-   // Ignore per-frame headers and row pointers. Check actual encoded pixels.
-   if(i>0)for(int j=18+466*2;j<FRAME_SIZE;j++)if(data[off+j]!=data[off-FRAME_SIZE+j]){changed++;break;}
+   int start=off+18+466*2;
+   int hash=1;
+   for(int j=start;j<off+FRAME_SIZE;j++)hash=hash*31+data[j];
+   for(int j=0;j<i;j++)if(seen[j]==hash&&samePixels(data,start,off+FRAME_SIZE,(i-j)*FRAME_SIZE))
+     throw new IllegalArgumentException("Duplicate animation frames");
+   seen[i]=hash;
   }
-  if(changed<2)throw new IllegalArgumentException("Too few moving frames");
  }
  byte[] custom(int index,int[] full,int[] thumbnail){
   byte[] out=faces[index].clone();

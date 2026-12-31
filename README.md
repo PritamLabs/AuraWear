@@ -1,12 +1,20 @@
 # Aura Wear
 
-[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.61
+[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.62
 
 Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and send a fixed test alert. PritamLabs develops Aura Wear independently of the manufacturer.
 
 **[Archived 0.1.24 test APK](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk)** · [Checksums](docs/APK-SHA256SUMS) · [Verify the signature](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
 
 > This build uses a test certificate. Saved stress readings still need confirmation on a physical watch. Use it for testing and keep any important records separately.
+
+## 0.1.62 • Animated gallery and Home
+
+Open **Home → Faces → Explore → Digital** and tap a design. Use **Clock & markers** to adjust its position, colour and ticks. **Install animation** builds ten distinct frames, checks the moving package and waits for a busy sync to finish. It never retries as a photo. Use **Custom** for photos. The watch draws live digits. Animations and custom digits require a wrist check.
+
+**Replace current** remembers the selected ID. If asked, change to another face on the watch while the app checks the slot again. Confirm the same ID before sending. Active and locked slots cannot be overwritten. Only use a separate removal option if you accept losing the old face even if transfer fails. The app checks the inventory again before writing. Check the watch display for playback.
+
+The supplied Optimus layout format has seven digital positions. Crown previews real-time hands on the phone and disables installation until a compatible native hands format is available. It never converts the preview to digital. Home shows the saved watch metrics with device controls, a goal and editable tiles.
 
 ## 0.1.61 • Photo Watchface
 

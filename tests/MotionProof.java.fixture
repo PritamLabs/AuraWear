@@ -53,20 +53,28 @@ public class MotionProof extends android.app.Activity {
   Bitmap frame=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
   int[] rgb=new int[466*466];
   Canvas canvas=new Canvas(frame);
-  byte[] regular=MotionFixture.still(),stacked=MotionFixture.still(true);
+  byte[] regular=MotionFixture.withDigits(false),stacked=MotionFixture.withDigits(true);
   try(PrintWriter report=new PrintWriter(new File(dir,"voyager.txt"))){
    report.println("700 on-panel signature placements • 100 presets x 7 layouts passed");
    for(int id=0;id<Signature.names.length;id++){
     Signature art=new Signature(id);
-    int layout=id>=50&&(art.v==1||art.v==3)?6:2;
+    int layout=art.layout();
     // Test background motion by itself. A ticking phone clock must not
     // make the animation look valid when the underlying frames are static.
-    byte[] wf=A9504.motion(layout==6?stacked:regular,k->{
+    byte[] seed=layout==6?stacked:regular;
+    if(id>=50){
+     seed=A9504.clock(seed,art.a,art::glyph);
+     Set<Integer> digits=new HashSet<>();
+     for(int d=0;d<10;d++){
+      int r=A9504.record(seed,d),n=(seed[r+2]&255)*(seed[r+3]&255)/2;
+      byte[] pixels=Arrays.copyOfRange(seed,r+6,r+6+n);
+      if(Arrays.equals(pixels,new byte[n])||!digits.add(Arrays.hashCode(pixels)))throw new AssertionError("Missing or repeated glyph "+id+" / "+d);
+     }
+    }
+    byte[] wf=A9504.motion(seed,k->{
      frame.eraseColor(Color.BLACK);
      art.draw(canvas,466,466,k/(float)A9504.FRAMES,null,true);
-     canvas.save();canvas.translate(233,233);
-     art.brand.watch(canvas,layout,art.id<50,Color.WHITE,DialMark.AURA);
-     canvas.restore();
+     if(art.id>=50)art.overlay(canvas,466,466,layout,art.a,false,null,true);
      frame.getPixels(rgb,0,466,0,0,466,466);
      return rgb;
     });
@@ -76,6 +84,7 @@ public class MotionProof extends android.app.Activity {
    }
    report.println("100 motion packages • 10 samples each • no phone clock in the frame data");
   }
+  LoopVideo.encode(51,new File(dir,"voyager.mp4"),true,n->{});
   LoopVideo.encode(0,new File(dir,"demo.mp4"),n->{});
   LoopVideo.encode(0,new File(dir,"analog.mp4"),true,n->{});
  }

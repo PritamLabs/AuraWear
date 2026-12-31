@@ -69,6 +69,17 @@ final class FaceStore {
   });
   ScrollView scroll=new ScrollView(a);
   grid=new LinearLayout(a);grid.setOrientation(1);scroll.addView(grid);
+  scroll.setOnScrollChangeListener((view,x,y,ox,oy)->{
+   for(int i=0;i<grid.getChildCount();i++){
+    View v=grid.getChildAt(i);
+    if(!(v instanceof LinearLayout))continue;
+    LinearLayout r=(LinearLayout)v;
+    for(int j=0;j<r.getChildCount();j++)if(r.getChildAt(j) instanceof LinearLayout){
+     View live=((LinearLayout)r.getChildAt(j)).getChildAt(0);
+     if(live instanceof Live)live.invalidate();
+    }
+   }
+  });
   catalogue.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout controls=a.horizontal(catalogue);
   previous=a.button(controls,"Previous",()->{if(page>0){page--;refresh();}});
@@ -141,7 +152,7 @@ final class FaceStore {
  }
  final class Live extends View {
   final Signature face;final Calendar clock=Calendar.getInstance();
-  final boolean big,format24;
+  final boolean big,format24;final Rect visible=new Rect();
   final DialStudio digital;
   Live(int id,boolean large){
    super(a);face=new Signature(id);big=large;
@@ -155,7 +166,7 @@ final class FaceStore {
    float phase=animate?(ms%6000)/6000f:0;
    if(digital!=null)digital.liveDigital(c,getWidth(),getHeight(),phase);
    else face.draw(c,getWidth(),getHeight(),phase,clock,format24);
-   if(isShown()&&hasWindowFocus())postInvalidateDelayed(animate?(big?32:83):1000);
+   if(isShown()&&hasWindowFocus()&&getLocalVisibleRect(visible))postInvalidateDelayed(animate?(big?40:100):1000);
   }
   public void onVisibilityAggregated(boolean visible){super.onVisibilityAggregated(visible);if(visible)invalidate();}
   public void onWindowFocusChanged(boolean focus){
@@ -172,32 +183,29 @@ final class FaceStore {
   Live face=new Live(id,true);
   face.setContentDescription(crown?"Live analog hands":"Live digital time");
   body.addView(face,-1,a.dp(Math.min(268,a.getResources().getConfiguration().screenHeightDp/3)));
-  TextView mode=a.txt(body,crown?"Analog  ·  Phone preview":"Digital  ·  Watch compatible",16,a.accent);
+  TextView mode=a.txt(body,crown?"Analog   ·   Live preview":"Digital   ·   10 animated frames",15,a.accent);
   mode.setGravity(Gravity.CENTER);
-  if(crown){
-   TextView hint=a.txt(body,"The Optimus photo pack only supports digital time. Keep the hands in this preview or choose a digital layout for the watch.",14,a.gray);
-   hint.setGravity(Gravity.CENTER);
-   a.button(body,"Save analog video",()->studio.video(id,true));
-   a.button(body,"Choose digital watch layout",()->{
-    LinearLayout choices=new LinearLayout(a);choices.setOrientation(1);choices.setPadding(pad,pad,pad,0);
-    a.txt(choices,"Only the background and markers can be transferred. The watch adds digital time. Your analog design stays here.",15,a.gray);
-    AlertDialog choose=new AlertDialog.Builder(a).setTitle("Use digital time on the watch?")
-     .setView(choices).setNegativeButton("Keep analog",null).create();
-    a.button(choices,"Digital animation",()->{choose.dismiss();studio.applyFrame(id,true,true);});
-    a.button(choices,"Digital still",()->{choose.dismiss();studio.applyFrame(id,false,true);});
-    choose.show();
+  if(crown)a.txt(body,"This Optimus template has no live hands. Analog stays in preview. No digital replacement will be sent.",14,a.gray);
+  else{
+   DialStudio design=face.digital;
+   String configKey="face."+id+".";
+   LinearLayout options=a.disclosure(body,"Clock & markers");
+   design.option(options,"Position",DialStudio.layouts,design.layoutIndex,n->{
+    design.layoutIndex=n;design.prefs.edit().putInt(configKey+"layout",n).apply();face.invalidate();
    });
-  }else{
-   a.button(body,"Install animation",()->studio.applyFrame(id,true,false));
-   a.button(body,"Choose still image",()->studio.applyFrame(id,false,false));
+   a.txt(options,"Clock colour",15,a.gray);
+   design.swatches(options,design.inks,design.clockTone,n->{
+    design.clockTone=n;design.prefs.edit().putInt(configKey+"ink",n).apply();face.invalidate();
+   });
+   Switch marks=a.toggle();marks.setText("Minute markers");marks.setChecked(design.ticks);
+   marks.setOnCheckedChangeListener((v,on)->{design.ticks=on;design.prefs.edit().putBoolean(configKey+"ticks",on).apply();face.invalidate();});
+   options.addView(marks,-1,a.dp(48));
   }
-  a.button(body,"Export motion background · MP4",()->studio.video(id,false));
-  a.button(body,"Last install report",studio::lastReport);
+  Button install=a.button(body,"Install animation",()->a.motionInstall.open(face.digital));
+  install.setEnabled(!crown);
   ScrollView scroll=new ScrollView(a);scroll.addView(body);
   new AlertDialog.Builder(a).setTitle(Signature.names[id]).setView(scroll).setPositiveButton("Done",null)
-   .setNeutralButton(saved.contains(key)?"Unsave":"Save face",(d,i)->{
-    if(!saved.add(key))saved.remove(key);prefs.edit().putStringSet("saved",new HashSet<>(saved)).apply();if(grid!=null)refresh();
-   }).setOnDismissListener(d->{if(library)refresh();}).show();
+   .setOnDismissListener(d->{if(library)refresh();}).show();
  }
  void choose(long id){
   String key=""+id,name=names[(int)(id&15)];

@@ -24,6 +24,22 @@ final class MotionFixture {
   b.putInt(4,A9504.sum(b.array()));
   return b.array();
  }
+ static byte[] withDigits(boolean stacked){
+  byte[] raw=still(stacked);
+  ByteBuffer b=A9504.buffer(raw);
+  b.putInt(15,-1);
+  int bank=b.getInt(92),off=320;
+  b.putShort(bank+64,(short)46);
+  int w=stacked?56:38,h=stacked?100:76;
+  for(int d=0;d<10;d++){
+   int tab=bank+86+d*3;
+   for(int k=0;k<3;k++)b.put(tab+k,(byte)(off>>>(8*k)));
+   b.put(bank+off+2,(byte)w).put(bank+off+3,(byte)h);
+   off+=6+w*h/2;
+  }
+  b.putInt(4,A9504.sum(raw));
+  return raw;
+ }
  // Follow just the on-disk fields, without knowing the original file length
  // or calling the production reader. Check each frame begins at its own PA.
  static void read(byte[] data){
@@ -45,6 +61,6 @@ final class MotionFixture {
    if(p+start>data.length)throw new AssertionError("Frame truncated");
    hashes.add(Arrays.hashCode(Arrays.copyOfRange(data,p+off,p+start)));
   }
-  if(p+start!=data.length||hashes.size()<2)throw new AssertionError("Static or trailing bytes");
+  if(p+start!=data.length||hashes.size()!=10)throw new AssertionError("Static or trailing bytes");
  }
 }

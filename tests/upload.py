@@ -88,6 +88,15 @@ class Simulate {
    assert u.choosing(f);u.selectMotion(f,f.revision,5,false,true);reply(parked);
   }else{u.replace(f,-1);reply(clean);}
   assert f.stage==DialFlow.Stage.OPEN&&w.tg.last[7]==1&&f.target==5&&!f.removeSent;
+  int sent=stream(f,b,stall);
+  if(stall){assert sent==-1;return;}
+  ok(1);w.fire(u.settle);reply(profile);reply(second?parked:active);w.fire(u.settle);reply(second?parked:active);
+  assert !u.active()&&u.completed==null&&!w.busy&&w.timers.isEmpty()&&u.check()==null;
+  String report=w.syncPrefs.getString("dialMotionReport","");
+  assert report.contains(Signature.names[id])&&report.contains("FINISH 1")&&report.contains(second?"inactive":"active");
+  System.out.println("Saved result for "+Signature.names[id]+" • "+sent+" B • clean session");
+ }
+ static int stream(DialFlow f,byte[] b,boolean stall){
   ok(1);w.fire(u.settle);assert f.stage==DialFlow.Stage.FILE;
   assert A9504.buffer(w.tg.last).getInt(3)==b.length;
   ok(0);ok(10);int sent=0,sum=0;
@@ -95,22 +104,37 @@ class Simulate {
    byte[] packet=w.tg.last;assert w.tg.tx==0x27f6&&packet.length<=182;
    for(int i=3;i<packet.length;i++){assert packet[i]==b[sent++];sum+=packet[i]&255;}
    if(f.waitReply){
-    assert f.inWindow==10;
+    assert f.inWindow==10||(!f.motion&&sent==b.length);
     if(sent==b.length&&stall){
      u.written(new BluetoothGattCharacteristic(w.tg.tx),0);w.fire(u.timeout);
      assert u.reconnectRequired&&u.status.contains("unconfirmed")&&!u.active()&&f.verifyCode<0&&!w.busy;
-     return;
+     return -1;
     }
     reply(DialFlow.frame(11,209,2).put((byte)0).putInt(sum).putInt(sent).array());
    }else u.written(new BluetoothGattCharacteristic(w.tg.tx),0);
   }
   assert sent==b.length&&f.confirmed==sent&&f.stage==DialFlow.Stage.VERIFY;
-  ok(0);assert f.stage==DialFlow.Stage.FINISH&&w.tg.last[7]==1;
-  ok(1);w.fire(u.settle);reply(profile);reply(second?parked:active);w.fire(u.settle);reply(second?parked:active);
-  assert !u.active()&&u.completed==null&&!w.busy&&w.timers.isEmpty()&&u.check()==null;
-  String report=w.syncPrefs.getString("dialMotionReport","");
-  assert report.contains(Signature.names[id])&&report.contains("FINISH 1")&&report.contains(second?"inactive":"active");
-  System.out.println("Saved result for "+Signature.names[id]+" • "+sent+" B • clean session");
+  ok(0);assert f.stage==DialFlow.Stage.FINISH&&w.tg.last[7]==f.requestType();
+  return sent;
+ }
+ static void testPhoto(boolean replacing,boolean stacked,boolean missing,int color)throws Exception{
+  byte[] vacant=ActiveSlotTest.list(1,3,2,1,3,1);
+  byte[] b=MotionFixture.still(stacked);
+  // Give the synthetic fixture an opaque white clock, like the original layout.
+  A9504.buffer(b).putInt(15,-1).putInt(4,A9504.sum(b));
+  if(color!=-1)b=A9504.clock(b,color,null);
+  u.start(b,-1,"our-thumbnail");
+  if(u.mtu==0)u.negotiated(185,0);
+  reply(profile);reply(replacing?clean:vacant);
+  DialFlow f=u.flow;
+  assert u.choosing(f)&&f.photoTarget(4);
+  u.selectPhoto(f,f.revision,4,false);reply(replacing?clean:vacant);
+  if(replacing){assert f.stage==DialFlow.Stage.REMOVE;ok(1);reply(vacant);}
+  assert f.stage==DialFlow.Stage.OPEN&&f.target==4&&w.tg.last[7]==3;
+  int sent=stream(f,b,false);assert sent==b.length;
+  ok(1);w.fire(u.settle);reply(profile);reply(missing?vacant:clean);
+  assert !u.active()&&!w.busy&&u.flow==null&&u.completed==null&&w.timers.isEmpty();
+  assert (missing?"":"4.our-thumbnail").equals(w.syncPrefs.getString("lastPhoto",""));
  }
  public static void main(String[] args)throws Exception{
   A9504 p=args.length==0?null:new A9504(Files.readAllBytes(Paths.get(args[0])));
@@ -130,6 +154,12 @@ class Simulate {
   u.start(photo,-1,"tiny");reply(profile);reply(clean);
   u.leavePanel(photo.clone());assert u.active();u.leavePanel(photo);
   assert !w.busy&&!u.active()&&w.timers.isEmpty();
+  int tests=0;
+  for(boolean replace:new boolean[]{false,true})for(boolean stacked:new boolean[]{true,false})
+   for(boolean missing:new boolean[]{false,true})for(int tint:new int[]{-1,0xffd5baff,0xffa7f3d0,0xffffbe96,0xff99dcff,0xffffb3cd}){
+    testPhoto(replace,stacked,missing,tint);tests++;
+   }
+  System.out.println("Full simulated photo transfers passed "+tests+" scenarios, including a missing listing after FINISH");
   run(first,false,false);run(next,true,false);run(next,true,true);
   assert !w.busy&&w.timers.isEmpty()&&u.check()!=null;
   u.disconnected();assert u.check()==null&&u.mtu==0;

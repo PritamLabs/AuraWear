@@ -52,7 +52,8 @@ final class PhotoFaces extends PhotoUi {
   LinearLayout art=row();body.addView(art,-1,-2);
   for(int i:new int[]{3,1,2}){
    LinearLayout tile=column();tile.setGravity(Gravity.CENTER);art.addView(tile,weight());
-   ImageView sample=new ImageView(a);long id=(i<<9)|i;sample.setImageBitmap(FaceStore.draw(id,180,true));
+   ImageView sample=new ImageView(a);long id=(i<<9)|i;sample.setImageBitmap(FaceStore.draw(id,180,false));
+   sample.setBackground(a.shape(BG,48));sample.setClipToOutline(true);
    tile.addView(sample,d(78),d(78));tile.addView(text(FaceStore.names[i],13,MUTED),-1,d(38));
    tile.setContentDescription("Edit "+FaceStore.names[i]);
    action(tile,()->{if(!loading&&showing.getAsBoolean()){store=panel;edit(FaceStore.draw(id,932,false));}});
@@ -64,7 +65,7 @@ final class PhotoFaces extends PhotoUi {
  void option(LinearLayout body,String title,Runnable run){
   LinearLayout r=row();body.addView(r,-1,d(57));
   TextView name=text(title,16,WHITE);name.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);r.addView(name,weight());
-  r.addView(icon("chevron",null,WHITE,null),d(27),d(27));action(r,run);rule(body);
+  r.setContentDescription(title);r.addView(icon("chevron",null,WHITE,null),d(27),d(27));action(r,run);rule(body);
  }
  void leaveStore(ScrollView view){if(view==store)close();}
  void close(){
@@ -184,7 +185,7 @@ final class PhotoFaces extends PhotoUi {
   Clock photo=new Clock();int size=diameter(.535f);body.addView(photo,size,size);
   LinearLayout edit=row();edit.setGravity(Gravity.CENTER);body.addView(edit,-1,d(55));
   edit.addView(icon("edit",null,WHITE,null),d(31),d(31));
-  edit.addView(text(" Edit Frames",16,WHITE));action(edit,this::crop);
+  edit.addView(text("Edit Frames",16,WHITE));edit.setContentDescription("Edit Frames");action(edit,this::crop);
   body.addView(new Space(a),-1,d(20));
   option(body,"Font Colour",()->pick(photo,true));option(body,"Display Position",()->pick(photo,false));
   LinearLayout footer=column();footer.setPadding(d(19),d(10),d(19),d(18));root.addView(footer,-1,-2);

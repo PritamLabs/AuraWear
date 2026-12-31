@@ -283,6 +283,7 @@ jobs:
       - name: Exercise the photo editor without touching a real watch
         run: |
           set -eu
+          trap 'adb exec-out screencap -p > out/screens/PhotoFailure.png; adb logcat -d -s AndroidRuntime | tail -35' ERR
           read_ui(){
             sleep 0.7
             adb shell uiautomator dump /sdcard/photo.xml
@@ -305,6 +306,8 @@ jobs:
           read_ui
           adb exec-out screencap -p > out/screens/Frame.png
           tap_label 'Preview crop'
+          sleep 1
+          adb exec-out screencap -p > out/screens/PhotoOriginal.png
           tap_label 'Edit Frames'
           tap_label 'Preview crop'
           tap_label 'Font Colour'

@@ -2,7 +2,9 @@
 
 # Aura Wear
 
-**An independent, open-source Android companion for Fastrack Optimus 2 Pro.**
+### Your watch. Your data. Your experience.
+
+An independent, open-source Android companion for **Fastrack Optimus 2 Pro**, built by **PritamLabs**.
 
 [![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml)
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-8B5CF6)](LICENSE)
@@ -13,7 +15,10 @@
 
 </div>
 
-Aura Wear is developed by **PritamLabs** to explore local-first smartwatch interoperability over Bluetooth Low Energy (BLE). It is independent of the manufacturer and does not include the manufacturer's APK.
+Aura Wear explores local-first smartwatch interoperability over Bluetooth Low Energy (BLE), combining personal health history, device tools and expressive watch-face design in one Android app. It is independent of the manufacturer and does not include the manufacturer's APK.
+
+> [!IMPORTANT]
+> Aura Wear is experimental. Recent source changes require physical watch validation. The archived APK is not the latest source build.
 
 ## Features
 
@@ -53,11 +58,15 @@ Recent updates introduced native-clock gallery stills, ARGB clock colour handlin
 
 [Detailed development history (0.1.25–0.1.56)](https://github.com/PritamLabs/AuraWear/blob/abd2e8e73e14db442570c58d11d9ab3d38c8c8b0/README.md#development-status) · [Commit history](https://github.com/PritamLabs/AuraWear/commits/main/)
 
-## Compare saved records
+## Health history
 
 Open Fitness → History → View saved readings. Choose a metric and use Older readings to browse the full local list. Each entry compares with the previous save for the same watch and metric, including across pages. Step counts from different dates are separate totals. A failed sync retains the last valid saved reading with its date; it does not establish a fresh measurement. Reconnecting cannot import another installation’s private database. Keep older apps and their data until migration is available.
 
-## Explore the app
+## Interface archive
+
+<details>
+<summary>View historical screenshots and navigation reference</summary>
+
 
 <p>
   <img src="docs/screens/Watch.png" width="31%" alt="My watch on a fresh installation">
@@ -76,9 +85,11 @@ Historical 0.1.24 screenshots, captured on an Android 14 emulator without a pair
 | Settings | Adjust supported watch controls after pairing. |
 | Lab | Find your watch, confirm its identity and diagnose the Bluetooth connection. |
 
-The supported device family is FT_A9504 / FT_38153. The app checks model 564 and protocol 801 before sending control requests. See [device notes](docs/earlier-notes.md) for pairing behavior and known limitations.
+</details>
 
-## Connect your watch
+See [device notes](docs/earlier-notes.md) for pairing behavior and known limitations.
+
+## Getting started
 
 - Only install a matching signed update over the existing app. The application ID is `in.aurawear.lab`. Do not uninstall or clear storage to solve an update error.
 - On first use, open Lab and select your own watch. Android Bluetooth calling is separate from the BLE data link.
@@ -96,7 +107,6 @@ python3 tests/archive.py
 
 ### Android build
 
-
 Use Linux with Bash, zip, Python 3, JDK 17 including keytool, Android SDK platform 35 and Build Tools 35.0.0. Set ANDROID_HOME to the SDK directory. Alternatively set BUILD_TOOLS to the build tools directory and ANDROID_JAR to the platform jar. The workspace fallback uses sibling android-15 and android-35 folders.
 
 ```sh
@@ -107,21 +117,35 @@ This runs the local tests, compiles Java and resources, packages the APK and ver
 
 **Signing matters.** Fresh builds generate a new local test key. A different signing certificate cannot update the installed test app. Run `bash build.sh update` to produce the versioned update APK in `out/` and its checksum. A certificate mismatch stops the build. Use a protected copy of the 0.1.25 release PKCS12 with AURA_KEYSTORE and AURA_STORE_PASS in your local environment for compatible updates. Do not commit the key or password. Check the installed-build signer fingerprint against docs/continuity.md before distributing. The old test certificate is archived for reference.
 
-## Project map
+## Architecture
 
 - Main, Face, GlassPager and Swipe implement the interface. AudioPanel monitors Android call profiles.
 - WatchLink owns the foreground connection, retries and notification delivery. TgSession serializes requests. Health and Metric parse and format readings. HealthLog stores successful snapshots.
 - WatchSettings contains the user-confirmed controls. Relay and AlertStore are historical sources excluded from the current APK.
 - tests contains Java fixtures, simulated GATT tests and a SQLite reopen test. See [continuity notes](docs/continuity.md) and [historical notes](docs/earlier-notes.md).
 
-## Known limits
+## Validation and limitations
 
-Status, stored SpO₂, heart rate, activity and calling worked in earlier device tests. Stress in 0.1.24 is experimental. Check a fresh result on the watch, sync twice and confirm changed records after reopening. If the watch has no saved stress value, the app does not fabricate a score. This app does not perform firmware updates, resets, or full watch backups.
+Status, stored SpO₂, heart rate, activity and calling worked in earlier device tests. Saved stress readings remain experimental. Check a fresh result on the watch, sync twice and confirm changed records after reopening. If the watch has no saved stress value, the app does not fabricate a score. This app does not perform firmware updates, resets, or full watch backups.
 
-## Privacy and contributions
+## Privacy and security
 
-The app stores history on the phone. Treat copied Bluetooth reports as private. Read [security and privacy](SECURITY.md) before sharing diagnostic information. See [the contributor guide](CONTRIBUTING.md) for test expectations and [release checklist](docs/release.md) for signing and device verification.
+The app stores history on the phone. Treat copied Bluetooth reports as private. Read [security and privacy](SECURITY.md) before sharing diagnostic information.
+
+## Contributing
+
+Device compatibility reports, reproducible bug reports, documentation improvements and tested patches are welcome. Include the app version, watch model, firmware version if known, expected behavior and actual behavior. Remove personal readings and identifiers from diagnostics.
+
+[Contributor guide](CONTRIBUTING.md) · [Open an issue](https://github.com/PritamLabs/AuraWear/issues/new/choose) · [Release checklist](docs/release.md)
 
 ## License and credits
 
 Copyright 2026 PritamLabs. Aura Wear is free software distributed under the [GNU General Public License, version 3 only](LICENSE) (SPDX `GPL-3.0-only`), without warranty. Product names belong to their respective owners. The [interoperability notes](docs/earlier-notes.md) describe how device behavior was investigated. The manufacturer’s app is excluded from this repository.
+
+<div align="center">
+
+**Aura Wear · PritamLabs**
+
+Independent development. Open source. Built for interoperability.
+
+</div>

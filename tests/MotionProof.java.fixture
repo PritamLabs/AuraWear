@@ -66,6 +66,7 @@ public class MotionProof extends android.app.Activity {
    report.println("700 on-panel signature placements • 100 presets x 7 layouts passed");
    for(int id=0;id<Signature.names.length;id++){
     Signature art=new Signature(id);
+    android.util.Log.i("MotionProof","Encoding "+id+" • "+Signature.names[id]);
     int layout=art.layout();
     // Test background motion by itself. A ticking phone clock must not
     // make the animation look valid when the underlying frames are static.

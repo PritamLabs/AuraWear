@@ -10,7 +10,7 @@ final class KineticArt {
  final boolean analog;
  final Paint p;
  final Path path=new Path();
- final Shader sky,foil;
+ final Shader sky,lightPool;
  float offset;
  static final int[] accents={0xffff9c6b,0xff8b92ff,0xffff69ac,0xff4effbf,0xff63eaff,0xffff7d50,0xffffcf59,0xffdd68ff,0xff56e6fc,0xffff4a88};
  KineticArt(Signature face){
@@ -18,7 +18,8 @@ final class KineticArt {
   glint=accents[(n*7+n/5+(analog?1:4))%10];
   offset=analog?0:(face.layout()==6?0:face.layout()%2==0?93:-93);
   sky=new LinearGradient(-206,-190,144,238,new int[]{cool,0xff111328,0xff050710,alpha(glint,186)},new float[]{0,.34f,.68f,1},Shader.TileMode.CLAMP);
-  foil=new LinearGradient(-190,-180,185,174,new int[]{hot,cool,glint,hot},null,Shader.TileMode.MIRROR);
+  lightPool=new RadialGradient(0,0,113+8*face.v,new int[]{alpha(glint,126),alpha(glint,53),alpha(cool,0)},
+    new float[]{0,.48f,1},Shader.TileMode.CLAMP);
  }
  void pen(int color,float width){art.pen(color,width);}
  void jewel(Canvas c,float x,float y,float r,int col){
@@ -65,6 +66,11 @@ final class KineticArt {
    default:audio(c,u);
   }
   c.restore();
+  // Move the reflected light with the scene. A half-turn of a symmetric
+  // wheel or ring should not repeat exactly at the ten on-watch samples.
+  c.save();float radius=138+28*s(u*(1+n%3)+n);
+  c.translate(radius*q(u),radius*s(u));
+  pen(-1,0);p.setShader(lightPool);c.drawCircle(0,0,155,p);p.setShader(null);c.restore();
  }
  void space(Canvas c,float t){
   stars(c,t,52);
@@ -207,7 +213,11 @@ final class KineticArt {
   jewel(c,0,0,23+7*q(t),glint);
  }
  void machine(Canvas c,float t){
-  if(n==20){art.scene(c,t);return;}
+  if(n==20){
+   art.scene(c,t);
+   arc(c,101,t*57.29578f-65,65,glint,9);
+   jewel(c,101*q(t),101*s(t),12,hot);return;
+  }
   if(n==21){
    for(int i=0;i<12;i++){
     c.rotate(30);path.rewind();path.moveTo(0,-42);path.quadTo(166,-111,63,-207);path.lineTo(-15,-191);path.close();
@@ -330,6 +340,7 @@ final class KineticArt {
    sun(c,0,0,165);pen(0xff0b0b1e,0);c.drawCircle(36*q(t),26*s(t),161,p);jewel(c,-160*q(t),-160*s(t),10,hot);return;
   }
   if(n==42){
+   c.translate(23*q(t),16*s(t));
    for(int j=0;j<14;j++){
     float r=66+j*13;
     pen(alpha(j%3==0?glint:hot,180),4);c.drawOval(-r,-30-108*abs(s(t+j*.12f)),r,35+105*abs(s(t+j*.12f)),p);c.rotate(12);

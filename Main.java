@@ -13,6 +13,7 @@ import static android.Manifest.permission.*;
 public class Main extends Activity {
  final QrSetup qr=new QrSetup(this);
  DialStudio studio;
+ PhotoFaces photos;
  Dashboard dashboard;
  TextView goalText;ProgressBar goalBar;
  final WatchExplorer explorer=new WatchExplorer(this);
@@ -587,6 +588,7 @@ public class Main extends Activity {
  }
  protected void onActivityResult(int request,int result,android.content.Intent data){
   super.onActivityResult(request,result,data);
+  if(photos.result(request,result,data))return;
   if(request==QrSetup.CAMERA||request==QrSetup.IMAGE){
    if(result==RESULT_OK&&data!=null)qr.result(request,data);
    return;
@@ -678,7 +680,7 @@ public class Main extends Activity {
   hero.addView(face,dp(side),dp(side));
   hero.setOnClickListener(v->{
    TgSession active=session();
-   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.60")
+   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.61")
     .setMessage(active==null?tgText.getText():active.summary()).setPositiveButton("Close",null).show();
   });
   tgText=txt(box,"Tap Scan to connect your watch.",14,gray);
@@ -851,7 +853,7 @@ public class Main extends Activity {
    heading.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
    ImageView mark=new ImageView(this);mark.setImageResource(R.drawable.emblem);
    mark.setBackground(shape(0xff463560,20));mark.setContentDescription("About Aura Wear");
-   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.60\nFastrack Optimus 2 Pro + standard BLE explorer").setPositiveButton("Close",null).show());
+   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.61\nFastrack Optimus 2 Pro + standard BLE explorer").setPositiveButton("Close",null).show());
    brand.addView(mark,dp(48),dp(48));brand.setPadding(dp(3),0,dp(3),dp(14));sheet.addView(brand,-1,-2);
    if(i==0)heading.setOnClickListener(v->dashboard.device(false));
    ImageView item=nav[i]=new ImageView(this);
@@ -1006,7 +1008,7 @@ public class Main extends Activity {
   b.setOnClickListener(v->action.run());box.addView(b,layout);return b;
  }
  public void onCreate(Bundle b){
-  super.onCreate(b);reduceMotion=getSharedPreferences("ui",0).getBoolean("reduceMotion",false);studio=new DialStudio(this);
+  super.onCreate(b);reduceMotion=getSharedPreferences("ui",0).getBoolean("reduceMotion",false);studio=new DialStudio(this);photos=new PhotoFaces(this);
   if(getSharedPreferences("ui",0).getBoolean("amoled",false)){ink=0xff000000;dusk=iris=grape=0xff101014;}
   getWindow().setStatusBarColor(ink);getWindow().setNavigationBarColor(ink);
   navigation();
@@ -1031,7 +1033,7 @@ public class Main extends Activity {
   listen=button(card,"Start 40 s comparison",this::subscribe);
   listen.setVisibility(View.GONE);
   copy=button(card,"Copy BLE report",()->{
-   String text="Aura Wear 0.1.60\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
+   String text="Aura Wear 0.1.61\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("BLE report",text));
    Toast.makeText(this,"Report copied",Toast.LENGTH_SHORT).show();
   });
@@ -1073,6 +1075,7 @@ public class Main extends Activity {
  boolean allowed(){return checkSelfPermission(BLUETOOTH_SCAN)==0 && checkSelfPermission(BLUETOOTH_CONNECT)==0;}
  public void onRequestPermissionsResult(int id,String[] p,int[] r){
   super.onRequestPermissionsResult(id,p,r);
+  if(id==PhotoFaces.CAMERA){photos.permission();return;}
   if(id==QrSetup.CAMERA){
    if(checkSelfPermission(CAMERA)==0)qr.camera();else qr.note("Camera denied • use QR image");
    return;
@@ -1243,7 +1246,7 @@ public class Main extends Activity {
   if(link!=null&&WatchLink.current!=null){holdLink();WatchLink.current.setup(link);return;}
   status.setText("Pairing check ended • check BLE status");
  }
- protected void onDestroy(){ui.removeCallbacks(poll);checking=null;super.onDestroy();}
+ protected void onDestroy(){if(photos!=null)photos.close();ui.removeCallbacks(poll);checking=null;super.onDestroy();}
  Trial trial;
  Button listen;
  String profile;

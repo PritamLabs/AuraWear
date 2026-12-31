@@ -21,9 +21,9 @@ final class FaceStore {
  int page;
  boolean library;
  LinearLayout grid;
- AlertDialog dialog;
- Button previous,next,filter;
- TextView title;
+ Dialog dialog;
+ Button previous,next;
+
  FaceStore(Main host){
   a=host;studio=a.studio;prefs=a.getSharedPreferences("faces",0);
   for(String key:prefs.getString("recent","").split(","))if(!key.isEmpty())recent.add(key);
@@ -32,24 +32,36 @@ final class FaceStore {
  String query="";
  TextView explore,mine;
  ArrayList<String> recent=new ArrayList<>();
+ TextView[] tabs=new TextView[3];
+ View[] bars=new View[3];
+ LinearLayout catalogue,kinds;
+ ScrollView custom;
  void open(){
-  LinearLayout root=new LinearLayout(a);root.setOrientation(1);root.setBackgroundColor(a.ink);
-  root.setPadding(a.dp(16),a.dp(14),a.dp(16),a.dp(14));
-  LinearLayout heading=a.horizontal(root);
-  title=a.txt(heading,"Watch faces",24,a.paper);title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-  TextView done=a.txt(heading,"Done",16,a.accent);done.setOnClickListener(v->dialog.dismiss());done.setMinHeight(a.dp(44));done.setGravity(Gravity.CENTER);
-  LinearLayout tabs=a.horizontal(root);
-  for(String t:new String[]{"Crown","Digital","My faces","Custom"}){
-   TextView label=a.txt(tabs,t,15,a.paper);label.setGravity(Gravity.CENTER);
-   label.setLayoutParams(new LinearLayout.LayoutParams(0,a.dp(46),1));
-   if(t.equals("Crown"))explore=label;else if(t.equals("Digital"))dig=label;else if(t.equals("My faces"))mine=label;
-   label.setOnClickListener(v->{
-    if(t.equals("Custom")){dialog.dismiss();studio.open();return;}
-    library=v==mine;digital=v==dig;page=0;searchReset();
-   });
+  PhotoFaces ui=a.photos;
+  LinearLayout root=ui.column();root.setBackgroundColor(PhotoUi.BG);
+  ui.header(root,"Watch faces",()->dialog.dismiss());
+  LinearLayout nav=ui.row();root.addView(nav,-1,-2);
+  String[] labels={"Explore","My Watch faces","Custom"};
+  for(int i=0;i<3;i++){
+   final int k=i;
+   LinearLayout tab=ui.column();nav.addView(tab,new LinearLayout.LayoutParams(0,-2,i==1?1.4f:1f));
+   tabs[i]=ui.text(labels[i],14,a.gray);tab.addView(tabs[i],-1,a.dp(45));
+   bars[i]=new View(a);tab.addView(bars[i],-1,a.dp(2));
+   ui.action(tabs[i],()->select(k));
   }
+  catalogue=ui.column();catalogue.setPadding(a.dp(16),a.dp(10),a.dp(16),a.dp(12));
+  root.addView(catalogue,ui.fill());
+  custom=ui.customPage(()->dialog.isShowing());root.addView(custom,ui.fill());
+  kinds=ui.row();catalogue.addView(kinds,-1,-2);
+  for(String t:new String[]{"Crown","Digital"}){
+   TextView label=ui.text(t,15,a.paper);
+   kinds.addView(label,new LinearLayout.LayoutParams(0,a.dp(44),1));
+   if(t.equals("Crown"))explore=label;else dig=label;
+   ui.action(label,()->{digital=label==dig;page=0;searchReset();});
+  }
+  mine=tabs[1];
   search=new EditText(a);search.setSingleLine();search.setHint("Search by name or colour");search.setTextSize(15);
-  search.setBackground(a.shape(0xff202022,16));search.setPadding(a.dp(15),0,a.dp(10),0);root.addView(search,-1,a.dp(48));
+  search.setBackground(a.shape(0xff202022,16));search.setPadding(a.dp(15),0,a.dp(10),0);catalogue.addView(search,-1,a.dp(48));
   search.addTextChangedListener(new android.text.TextWatcher(){
    public void beforeTextChanged(CharSequence t,int s,int c,int n){}
    public void onTextChanged(CharSequence t,int s,int b,int c){page=0;query=t.toString().toLowerCase(Locale.ROOT).trim();refresh();}
@@ -57,19 +69,28 @@ final class FaceStore {
   });
   ScrollView scroll=new ScrollView(a);
   grid=new LinearLayout(a);grid.setOrientation(1);scroll.addView(grid);
-  root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-  LinearLayout controls=a.horizontal(root);
+  catalogue.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  LinearLayout controls=a.horizontal(catalogue);
   previous=a.button(controls,"Previous",()->{if(page>0){page--;refresh();}});
   next=a.button(controls,"Next",()->{page++;refresh();});a.split(controls);
-  dialog=new AlertDialog.Builder(a).setView(root).create();dialog.setOnShowListener(d->{
-   dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(a.ink));
-   dialog.getWindow().setLayout(-1,-1);
-  });dialog.show();refresh();
+  select(0);dialog=ui.page(root,PhotoUi.BG);
+  dialog.setOnDismissListener(x->ui.leaveStore(custom));
+ }
+ void select(int chosen){
+  for(int i=0;i<3;i++){
+   tabs[i].setSelected(i==chosen);tabs[i].setTextColor(i==chosen?PhotoUi.WHITE:PhotoUi.MUTED);
+   bars[i].setBackgroundColor(i==chosen?PhotoUi.ORANGE:PhotoUi.LINE);
+  }
+  custom.setVisibility(chosen==2?View.VISIBLE:View.GONE);
+  catalogue.setVisibility(chosen==2?View.GONE:View.VISIBLE);
+  kinds.setVisibility(chosen==0?View.VISIBLE:View.GONE);
+  if(chosen==2){search.clearFocus();grid.removeAllViews();return;}
+  library=chosen==1;page=0;searchReset();
  }
  EditText search;
  void searchReset(){search.setText("");refresh();}
  void refresh(){
-  for(TextView tab:new TextView[]{mine,explore,dig}){
+  for(TextView tab:new TextView[]{explore,dig}){
    boolean chosen=tab==(library?mine:digital?dig:explore);
    tab.setTextColor(chosen?a.accent:a.gray);tab.setSelected(chosen);
    tab.setBackground(chosen?a.shape(0xff362949,24):null);

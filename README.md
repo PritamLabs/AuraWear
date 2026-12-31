@@ -1,12 +1,22 @@
 # Aura Wear
 
-[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.60
+[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.61
 
 Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and send a fixed test alert. PritamLabs develops Aura Wear independently of the manufacturer.
 
 **[Archived 0.1.24 test APK](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk)** · [Checksums](docs/APK-SHA256SUMS) · [Verify the signature](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
 
 > This build uses a test certificate. Saved stress readings still need confirmation on a physical watch. Use it for testing and keep any important records separately.
+
+## 0.1.61 • Photo Watchface
+
+Open **Home → Faces → Custom**. Choose a camera shot, a single picture from the Android picker or a studio background. Drag, pinch, rotate or reset the round frame. The next screen lets you edit the frame again, select the clock colour and choose one of seven display positions. The phone draws a preview. The watch draws its live time and date. White is the original colour. Other tints are experimental.
+
+Select **Next**. A previously imported, verified Optimus template is reused. If needed, select your original `custom_FT_A9504.zip` once. The watch must be paired, connected and at least 30% charged. In **Replacing with**, the numbers are watch IDs. Only the next available ID or a permitted replacement is selectable for installation. Switch off the current photo on the watch, then refresh slots. A thumbnail marked local is the last image sent by this editor for that photo ID, stored privately per watch. The device supplies IDs and flags, so other slots use placeholders.
+
+**Install on Device** asks for confirmation. Replacing an existing face removes it before sending the new image. A failed upload can leave that slot empty. **Delete** is independent, requires confirmation and ends after checking the remaining IDs. Active, built-in and protected faces are locked. A changed inventory cancels the operation. Verify the result on the watch. Automated tests use simulated watch responses.
+
+**Explore** retains Crown and Digital. **My Watch faces** shows saved and recent designs. The original Watch face studio is still available.
 
 ## 0.1.60 • Repeat animation installs and Home controls
 

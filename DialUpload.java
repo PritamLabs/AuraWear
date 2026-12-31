@@ -73,15 +73,22 @@ final class DialUpload {
   return null;
  }
  void inspect(){start(null,-1);}
- void start(byte[] data,int expectedAnimation){
+ boolean panel,abandoned;
+ String thumbnail;
+ void start(byte[] data,int expectedAnimation){start(data,expectedAnimation,null);}
+ void start(byte[] data,int expectedAnimation,String preview){
   if(active())return;
   if(expectedAnimation< -1||expectedAnimation>=Signature.names.length||
      (expectedAnimation>=0)!=(data!=null&&A9504.isMotion(data))){
    status="Wrong face type • nothing sent";return;
   }
+  if(preview!=null&&(expectedAnimation!=-1||data==null||data.length<8||data[0]!=87||data[1]!=70)){
+   status="Invalid custom photo";return;
+  }
   animation=expectedAnimation;
   String why=check(data==null);
   if(why!=null){if(!active())status=why;return;}
+  thumbnail=preview;panel=preview!=null;abandoned=false;
   secondRead=false;inspecting=data==null;fileReady=false;link.busy=true;prepared=data;started=SystemClock.elapsedRealtime();
   status="Checking Bluetooth packet size…";
   if(mtu>=41){begin();return;}
@@ -97,7 +104,7 @@ final class DialUpload {
  void begin(){
   try{flow=inspecting?new DialFlow():new DialFlow(prepared,mtu);}
   catch(IllegalArgumentException e){stop("Invalid face package • nothing sent");return;}
-  flow.doubleCheck=inspecting;
+  flow.photoPanel=panel;flow.doubleCheck=inspecting;
   flow.freeOnly=inspecting||prepared.length<8||prepared[0]!=87||prepared[1]!=70;
   pump();
  }
@@ -107,7 +114,20 @@ final class DialUpload {
  boolean choosing(DialFlow expected){
   return expected!=null&&flow==expected&&flow.stage==DialFlow.Stage.CHOOSE;
  }
+ void leavePanel(byte[] owner){
+  if(!panel||owner==null||prepared!=owner||completed!=null||flow!=null&&flow.confirmedChoice)return;
+  abandoned=true;
+  if(choosing(flow))stop("Selection cancelled • watch unchanged");
+ }
+ void selectPhoto(DialFlow expected,int revision,int key,boolean erase){
+  if(!panel||abandoned||!choosing(expected)||flow.revision!=revision)return;
+  if(!link.compatible()||link.tg.level<30||link.tg.level>100||!flow.choosePhoto(key,erase)){
+   stop("Slot or battery changed • no transfer");return;
+  }
+  pump();
+ }
  void replace(DialFlow expected,int slot){
+  if(panel)return;
   if(!choosing(expected))return;
   if(!link.compatible()||link.tg.level<30||link.tg.level>100||!(slot==-1?flow.add():flow.choose(slot))){
    stop("Could not verify slot or battery • no transfer");return;
@@ -125,6 +145,7 @@ final class DialUpload {
  }
  void pump(){
   if(flow==null)return;
+  if(abandoned&&!flow.writing&&!flow.waitReply){stop("Selection cancelled • watch unchanged");return;}
   if(choosing(flow)&&flow.waiting()){
    link.h.removeCallbacks(timeout);
    if(settle!=null)return;
@@ -146,6 +167,11 @@ final class DialUpload {
   if(flow.ended()){
    if(completed!=null){
     if(flow==completed)return;
+    // A thumbnail is a local hint only. Associate it only with an observed photo ID.
+    if(panel&&flow.error==null&&flow.validMotionList()&&flow.photoIndex()>=0&&
+       flow.id(flow.photoIndex())==completed.target&&flow.slots==completed.slots&&
+       flow.installed==completed.installed+(completed.replacement==0?1:0)&&link.syncPrefs!=null)
+     link.syncPrefs.edit().putString("lastPhoto",completed.target+"."+thumbnail).apply();
     stop(flow.error==null?flow.compare(completed):"List unavailable • installation unconfirmed");return;
    }
    if(inspecting){
@@ -153,6 +179,7 @@ final class DialUpload {
     stop(flow.error!=null?flow.error:flow.checkResult+"\n"+flow.report()+(previous.isEmpty()?"":"\n\nLast requested replacement · "+previous)+"\n\nRead only • no faces changed");
     return;
    }
+   if(flow.error==null&&flow.deleteOnly){stop("ID "+flow.target+" removed • checked on watch • no upload");return;}
    if(flow.error==null){checkInstall();return;}
    if(flow.checking33){stop(flow.error);return;}
    if(flow.error.startsWith("LIST •")&&!flow.removeSent){stop(flow.error+"\nNo changes made");return;}
@@ -198,6 +225,8 @@ final class DialUpload {
     stop("Call or communication audio active • no removal sent. Wait for the call to end.");return;
    }
   }
+  if(link.syncPrefs!=null&&((flow.stage==DialFlow.Stage.REMOVE&&flow.photoIndex()>=0&&flow.id(flow.photoIndex())==flow.target)||
+     (flow.stage==DialFlow.Stage.OPEN&&!flow.motion)))link.syncPrefs.edit().putString("lastPhoto","").apply();
   tx=flow.fileChannel()?0x27f6:0x27f1;
   byte[] packet=flow.next();
   if(packet==null){stop(flow.error==null?"Transfer stopped":flow.error);return;}
@@ -246,6 +275,7 @@ final class DialUpload {
    status=reason+(inspecting||flow==null?"":" • "+flow.confirmed+" B confirmed");
    if(!inspecting)saveReport(status);
   }
+  thumbnail=null;panel=abandoned=false;
   inspecting=false;prepared=null;flow=null;animation=-1;link.busy=false;
  }
  void disconnected(){stop("Link lost • dial not confirmed");mtu=0;reconnectRequired=false;}

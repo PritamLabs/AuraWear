@@ -1,7 +1,7 @@
 name: Verify
 on:
   push:
-    branches: [main, integrate-0.1.25, fix/selected-face-59, fix/repeat-motion-60]
+    branches: [main, integrate-0.1.25, fix/selected-face-59, fix/repeat-motion-60, feature/photo-watchface-61]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -53,11 +53,11 @@ jobs:
           set -eu
           if AURA_KEYSTORE=out/test.p12 AURA_STORE_PASS=android bash build.sh update > out/rejection.log 2>&1; then exit 1; fi
           grep -F 'Signer mismatch' out/rejection.log
-          test ! -e out/AuraWear-0.1.60.apk
-      - name: Check out 0.1.59 for the isolated upgrade test
+          test ! -e out/AuraWear-0.1.61.apk
+      - name: Check out 0.1.60 for the isolated upgrade test
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 4d2015b5fb3200daac8c6e76c668d5efbc61809a
+          ref: 541e071d9d574b0d08e0f3f356245e3457198b0a
           path: baseline
           persist-credentials: false
       - name: Build both versions with the same disposable identity
@@ -103,7 +103,7 @@ jobs:
           adb shell am force-stop in.aurawear.lab
           adb install -r out/emulator-only.apk
           test "$before" = "$(adb shell pm list packages -U in.aurawear.lab)"
-          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=65 '
+          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=66 '
           adb shell am start -W -n in.aurawear.lab/.Main
           sleep 3
           mkdir -p out/screens
@@ -279,6 +279,50 @@ jobs:
           adb shell input keyevent 4
           sleep 1
           adb shell input keyevent 4
+          sleep 1
+      - name: Exercise the photo editor without touching a real watch
+        run: |
+          set -eu
+          read_ui(){
+            sleep 0.7
+            adb shell uiautomator dump /sdcard/photo.xml
+            adb exec-out cat /sdcard/photo.xml > "$RUNNER_TEMP/photo.xml"
+          }
+          tap_label(){
+            read_ui
+            python3 tests/tap.py "$RUNNER_TEMP/photo.xml" "$1"
+          }
+          tap_label 'Face store'
+          tap_label 'My Watch faces'
+          tap_label 'Custom'
+          read_ui
+          grep -q 'Choose a photo' "$RUNNER_TEMP/photo.xml"
+          grep -q 'Take a photo' "$RUNNER_TEMP/photo.xml"
+          adb exec-out screencap -p > out/screens/Custom.png
+          tap_label 'Edit Highlands'
+          tap_label 'Rotate 90 degrees'
+          tap_label 'Reset crop'
+          read_ui
+          adb exec-out screencap -p > out/screens/Frame.png
+          tap_label 'Preview crop'
+          tap_label 'Edit Frames'
+          tap_label 'Preview crop'
+          tap_label 'Font Colour'
+          tap_label 'Mint'
+          tap_label 'Display Position'
+          tap_label 'Lower right'
+          read_ui
+          adb exec-out screencap -p > out/screens/Photo.png
+          tap_label 'Next'
+          read_ui
+          grep -q 'Replacing with' "$RUNNER_TEMP/photo.xml"
+          grep -q 'Choose template ZIP' "$RUNNER_TEMP/photo.xml"
+          python3 -c 'import sys,xml.etree.ElementTree as ET; assert any(n.get("text")=="Install on Device" and n.get("enabled")=="false" for n in ET.parse(sys.argv[1]).iter())' "$RUNNER_TEMP/photo.xml"
+          adb exec-out screencap -p > out/screens/PhotoSlots.png
+          tap_label 'Back'
+          tap_label 'Edit Frames'
+          tap_label 'Close crop'
+          tap_label 'Back'
           sleep 1
       - name: Verify clock confirmation is unavailable while disconnected
         run: |

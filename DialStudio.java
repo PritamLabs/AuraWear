@@ -310,10 +310,7 @@ final class DialStudio {
  }
  java.io.File packFile(){return new java.io.File(a.getNoBackupFilesDir(),"a9504.zip");}
  int pending;
- void loadPack(Uri uri){
-  final Dialog owner=editor;final int action=pending;pending=0;
-  new Thread(()->{
-   try{
+ synchronized A9504 readPack(Uri uri)throws Exception{
     byte[] bytes;
     try(java.io.InputStream in=uri==null?new java.io.FileInputStream(packFile()):a.getContentResolver().openInputStream(uri)){
      bytes=A9504.read(in,1600000);
@@ -324,6 +321,13 @@ final class DialStudio {
      java.io.FileOutputStream out=dest.startWrite();
      try{out.write(bytes);dest.finishWrite(out);}catch(Exception ex){dest.failWrite(out);throw ex;}
     }
+    return loaded;
+ }
+ void loadPack(Uri uri){
+  final Dialog owner=editor;final int action=pending;pending=0;
+  new Thread(()->{
+   try{
+    A9504 loaded=readPack(uri);
     a.ui.post(()->{if(!a.isDestroyed()&&!a.isFinishing()){pack=loaded;if(editor==owner&&owner.isShowing()&&!analog&&action!=0)confirmPack(pack,layoutIndex,action==1);else note("Template ready");}});
    }catch(Exception ex){note("Import the original custom_FT_A9504.zip without repacking it.");}
   },"Aura-import").start();

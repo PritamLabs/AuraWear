@@ -35,7 +35,8 @@ final class DialStudio {
  boolean analog;
  Dialog editor;
  final String[] fontNames={"Original","Bold","Serif","Mono"};
- final int[] inks={Color.WHITE,0xffd5baff,0xffa7f3d0,0xffffbe96,0xff99dcff,0xffffb3cd};
+ static final int[] STANDARD_INKS={Color.WHITE,0xffd5baff,0xffa7f3d0,0xffffbe96,0xff99dcff,0xffffb3cd};
+ int[] inks=STANDARD_INKS;
  LinearLayout group(LinearLayout parent){
   LinearLayout b=new LinearLayout(a);b.setOrientation(1);b.setBackground(a.shape(a.dusk,22));
   b.setPadding(a.dp(16),a.dp(8),a.dp(16),a.dp(8));
@@ -43,10 +44,10 @@ final class DialStudio {
  }
  void swatches(LinearLayout parent,int[] tones,int initial,java.util.function.IntConsumer apply){
   LinearLayout row=a.horizontal(parent);
-  String[] names={"White","Lilac","Mint","Peach","Sky","Rose"};
+  String[] names={"White","Lilac","Mint","Peach","Sky","Rose","Matched"};
   for(int i=0;i<tones.length;i++){
    int k=i;TextView v=new TextView(a);v.setGravity(Gravity.CENTER);v.setTextSize(19);v.setTextColor(0xff21182b);
-   v.setContentDescription((tones==inks?"Clock colour ":"Dial accent ")+names[i+6-tones.length]);v.setText(initial==k?"✓":"");v.setSelected(initial==k);
+   v.setContentDescription((tones==inks?"Clock colour ":"Dial accent ")+names[tones==inks?i:i+1]);v.setText(initial==k?"✓":"");v.setSelected(initial==k);
    android.graphics.drawable.GradientDrawable circle=a.shape(tones[i],24);
    circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
    int size=a.dp(Math.min(36,(a.getResources().getConfiguration().screenWidthDp-68)/tones.length-4));
@@ -86,8 +87,16 @@ final class DialStudio {
   faceFont=new int[]{1,1,2,1,3}[sig.v];
   clockTone=sig.ember!=null?0:color+1;
   String key="face."+sig.id+".";
+  inks=STANDARD_INKS;
+  if(sig.frames!=null){
+   clockTone=STANDARD_INKS.length;
+   inks=Arrays.copyOf(STANDARD_INKS,clockTone+1);
+   inks[clockTone]=sig.frames.theme.ink;
+   sig.frames.size=MotionTheme.valid(prefs.getInt(key+"size",0),MotionTheme.SIZES);
+   sig.frames.crop=MotionTheme.valid(prefs.getInt(key+"crop",0),MotionTheme.CROPS);
+  }
   int savedLayout=prefs.getInt(key+"layout",layoutIndex);
-  if(savedLayout>=0&&savedLayout<layouts.length&&!(savedLayout==6&&sig.eyes()))layoutIndex=savedLayout;
+  if(savedLayout>=0&&savedLayout<layouts.length&&!(savedLayout==6&&sig.horizontalOnly()))layoutIndex=savedLayout;
   int savedTone=prefs.getInt(key+"ink",clockTone);
   if(savedTone>=0&&savedTone<inks.length)clockTone=savedTone;
   ticks=prefs.getBoolean(key+"ticks",ticks);
@@ -195,7 +204,8 @@ final class DialStudio {
   a.button(tools,"Use a saved layout pack (optional)",()->{pending=0;pickPack();});
   a.button(tools,"Last install report",this::lastReport);
   a.button(tools,"Export a gallery video",()->new AlertDialog.Builder(a).setTitle("Save a preview video")
-    .setItems(Signature.names,(d,i)->video(i,i<50)).setNegativeButton("Back",null).show());
+    .setItems(Arrays.stream(MotionTheme.GALLERY).mapToObj(i->Signature.names[i]).toArray(String[]::new),
+      (d,k)->{int id=MotionTheme.GALLERY[k];video(id,id<50);}).setNegativeButton("Back",null).show());
   LinearLayout exports=a.disclosure(box,"Export artwork");
   a.button(exports,"Save snapshot",this::saveImage);
   a.button(exports,"Save background without clock",()->{
@@ -571,12 +581,18 @@ final class DialStudio {
    java.io.File file=null;
    try{
     file=java.io.File.createTempFile("aura",".mp4",a.getCacheDir());
-    LoopVideo.encode(id,file,hands,n->a.ui.post(()->{if(wait.isShowing())wait.setMessage("Rendering background  ·  "+n+"%");}));
+    Signature art=new Signature(id);
+    if(art.frames!=null){
+     String key="face."+id+".";
+     art.frames.crop=MotionTheme.valid(prefs.getInt(key+"crop",0),MotionTheme.CROPS);
+     art.frames.load(a.getAssets(),1,()->false);
+    }
+    LoopVideo.encode(art,file,hands,n->a.ui.post(()->{if(wait.isShowing())wait.setMessage("Rendering background  ·  "+n+"%");}));
     try(java.io.OutputStream out=a.getContentResolver().openOutputStream(dest,"wt")){
      if(out==null)throw new java.io.IOException();java.nio.file.Files.copy(file.toPath(),out);
     }
     note(hands?"Analog video saved":"Animated background saved");
-   }catch(Exception ex){note("Video export failed. Check storage or try another folder.");}
+   }catch(Exception|OutOfMemoryError ex){note("Video export failed. Check storage or try another folder.");}
    finally{if(file!=null)file.delete();a.ui.post(()->{rendering=false;if(!a.isDestroyed())wait.dismiss();});}
   },"Aura-video").start();
  }

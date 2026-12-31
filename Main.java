@@ -689,7 +689,7 @@ public class Main extends Activity {
   watchState=txt(state,"Disconnected",14,accent);
   face.setOnClickListener(v->{
    TgSession active=session();
-   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.68")
+   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.69")
     .setMessage(active==null?tgText.getText():active.summary()).setPositiveButton("Close",null).show();
   });
   connectNow=button(hero,"Connect now",this::connectDevice);
@@ -875,7 +875,7 @@ public class Main extends Activity {
    heading.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
    ImageView mark=new ImageView(this);mark.setImageResource(R.drawable.emblem);
    mark.setBackground(shape(Violet.RAISED,20));mark.setContentDescription("About Aura Wear");
-   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.68\nFastrack Optimus 2 Pro + standard BLE explorer").setPositiveButton("Close",null).show());
+   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.69\nFastrack Optimus 2 Pro + standard BLE explorer").setPositiveButton("Close",null).show());
    brand.addView(mark,dp(48),dp(48));brand.setPadding(dp(3),0,dp(3),dp(14));sheet.addView(brand,-1,-2);
    if(i==0)heading.setOnClickListener(v->dashboard.device(false));
    ImageView item=nav[i]=new ImageView(this);
@@ -948,7 +948,7 @@ public class Main extends Activity {
   txt(box,"Watch faces",21,paper);
   LinearLayout samples=horizontal(box);
   FaceStore previews=new FaceStore(this);
-  for(int id:new int[]{5,Ember.NIGHT,Ember.BLAZE}){
+  for(int id:new int[]{5,MotionTheme.FIRST,MotionTheme.FIRST+1}){
    View art=previews.new Live(id,false);
    art.setContentDescription("Preview "+Signature.names[id]);
    art.setOnClickListener(v->new FaceStore(this).showLive(id));
@@ -1052,7 +1052,7 @@ public class Main extends Activity {
   listen=button(card,"Start 40 s comparison",this::subscribe);
   listen.setVisibility(View.GONE);
   copy=button(card,"Copy BLE report",()->{
-   String text="Aura Wear 0.1.68\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
+   String text="Aura Wear 0.1.69\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("BLE report",text));
    Toast.makeText(this,"Report copied",Toast.LENGTH_SHORT).show();
   });

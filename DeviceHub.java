@@ -65,12 +65,12 @@ final class DeviceHub {
   box.setClipToOutline(true);box.setPadding(dp(16),0,dp(8),0);
   LinearLayout body=d.column(box);d.weight(body);d.inset(body,0,12);
   TextView title=d.label(body,"Find your watch face",21,a.paper);title.setTypeface(Typeface.DEFAULT_BOLD);
-  d.label(body,Signature.names.length+" Aura designs",14,a.gray);
+  d.label(body,MotionTheme.GALLERY.length+" Aura designs",14,a.gray);
   Button open=a.button(body,"Explore now",()->new FaceStore(a).open());
   open.setBackground(a.shape(Violet.ACCENT,24));open.setTextColor(Violet.INK);open.setMinimumWidth(0);
   FrameLayout stack=new FrameLayout(a);box.addView(stack,dp(106),dp(166));
   FaceStore previews=new FaceStore(a);
-  int[] ids={0,Ember.BLAZE,38};
+  int[] ids={0,MotionTheme.FIRST,38};
   for(int i=0;i<3;i++){
    FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(84),dp(84));
    lp.leftMargin=dp(i==1?2:19);lp.topMargin=dp(-46+87*i);

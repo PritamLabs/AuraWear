@@ -19,7 +19,7 @@ final class DialLettering {
  final RectF[] bounds=new RectF[10];
  final Typeface dial;
  DialLettering(Signature face){
-  sig=face;style=face.id>=Ember.NIGHT?new int[]{0,2,1}[face.id-Ember.NIGHT]:(face.id*7+4)%10;variant=face.id>=Ember.NIGHT?5:face.id%50/10;
+  sig=face;style=face.frames!=null?face.frames.theme.style:face.id>=Ember.NIGHT?new int[]{0,2,1}[face.id-Ember.NIGHT]:(face.id*7+4)%10;variant=face.id>=Ember.NIGHT?5:face.id%50/10;
   dial=Typeface.create(new String[]{"sans-serif-black","serif","sans-serif-condensed","sans-serif-light","monospace",
     "sans-serif-medium","serif","sans-serif","sans-serif-condensed","sans-serif-black"}[style],
     (style==1||style==2||style==9?Typeface.BOLD:0)|(variant==1||style==6?Typeface.ITALIC:0));
@@ -33,6 +33,11 @@ final class DialLettering {
   c.save();c.translate(x,y);
   paint.setColor(colour);paint.setStyle(Paint.Style.FILL);
   float w=width*(.82f+.029f*variant),h=height*(.90f+.006f*sig.v);
+  if(sig.frames!=null){
+   MotionTheme theme=sig.frames.theme;
+   float scale=sig.frames.size==1?.84f:sig.frames.size==2?1.09f:1;
+   w=width*min(.95f,theme.width*scale);h=height*min(.95f,theme.height*scale);
+  }
   if(sig.id==54||sig.id==69||sig.id==72||sig.id==85||sig.id==97){
    c.scale(w/50,h/70);
    for(int i=0;i<7;i++)for(int j=0;j<5;j++)if((DOT[n][i]&(16>>j))!=0){

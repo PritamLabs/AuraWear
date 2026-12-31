@@ -11,9 +11,11 @@ final class LoopVideo {
   encode(id,file,false,progress);
  }
  static void encode(int id,File file,boolean hands,IntConsumer progress)throws Exception{
+  encode(new Signature(id),file,hands,progress);
+ }
+ static void encode(Signature art,File file,boolean hands,IntConsumer progress)throws Exception{
   java.util.Calendar clock=hands?java.util.Calendar.getInstance():null;
   long start=System.currentTimeMillis();
-  Signature art=new Signature(id);
   Bitmap tile=Bitmap.createBitmap(N,N,Bitmap.Config.ARGB_8888);
   Canvas c=new Canvas(tile);int[] pixels=new int[N*N];
   MediaFormat fmt=MediaFormat.createVideoFormat("video/avc",N,N);

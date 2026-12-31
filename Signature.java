@@ -3,9 +3,9 @@ import android.graphics.*;
 import java.util.*;
 import static java.lang.Math.*;
 
-/** A six-second seamless dial, in 480-unit local coordinates. */
+/** Procedural dials and timed, pre-cropped A9504 artwork. */
 final class Signature {
- static final String[] names=(
+ static final String[] names=MotionTheme.names((
  "Perihelion|Luna|Celeste|Equinox|Pulsar|Moonrise|Kashmir|Dawn|Glacier|Sundown|"+
  "Taffeta|Velvet|Satin|Chiffon|Iris|Jubilee|Pearl|Azalea|Lotus|Peony|"+
  "Tourbillon|Brass|Calibre|Escapement|Regent|Prism|Garnet|Fluorite|Sapphire|Quartz|"+
@@ -16,11 +16,11 @@ final class Signature {
  "Reactor|Rotor|Circuit|Dynamo|Engine|Shard|Ruby|Crystal|Opal|Icefall|"+
  "Swell|Drift|Reef|Typhoon|Breakwater|Meteor|Warp|Aurora|Hyperspace|Stardust|"+
  "Halo|Umbra X|Vesper|Neon Sun|Binary|Equalizer|Echo|Signal|Frequency|Synth|Night Eyes|Ember Eyes|Fire Tide"
- ).split("\\|");
+ ).split("\\|"));
  static final String[] hues={"violet lilac","gold amber","mint teal","blue cyan","rose pink","green lime","orange peach","indigo purple","red coral","ice sky"};
  static final int[] light={0xffd7b6ff,0xffffe4a2,0xff99ffdf,0xff8cefff,0xffffadd3,0xffdeff92,0xffffc38e,0xffb5bcff,0xffffac90,0xffc1efff};
  static final int[] dark={0xff7942e8,0xffc16a15,0xff07766f,0xff145edf,0xffc01a74,0xff38914a,0xffe04422,0xff4b31e0,0xffc31a37,0xff5971c3};
- static int hue(int id){if(id>=Ember.NIGHT)return id==Ember.NIGHT?9:6;return (id%5*3+id%50/5*7+id/50*3)%10;}
+ static int hue(int id){if(id>=MotionTheme.FIRST)return MotionTheme.get(id).hue;if(id>=Ember.NIGHT)return id==Ember.NIGHT?9:6;return (id%5*3+id%50/5*7+id/50*3)%10;}
  final Paint p=new Paint(3);
  final DialMark brand=new DialMark();
  final Path path=new Path(),mask=new Path();
@@ -30,9 +30,11 @@ final class Signature {
  final DialLettering lettering;
  static final int[] LAYOUT={0,6,3,4,1,5,2,0,6,3,4,1,6,5,2,3,4,0,5,6,6,2,4,1,3,0,5,6,2,1,4,3,0,6,5,2,6,1,3,4,5,0,2,3,6,1,4,6,5,2};
  final Ember ember;
- int layout(){return id>=Ember.NIGHT?2:LAYOUT[id%50];}
+ final MotionFrames frames;
+ boolean horizontalOnly(){return frames!=null||eyes();}
+ int layout(){return frames!=null?frames.theme.layout:id>=Ember.NIGHT?2:LAYOUT[id%50];}
  boolean eyes(){return id==Ember.NIGHT||id==Ember.BLAZE;}
- int period(){return ember!=null?A9504.INTERVAL*A9504.FRAMES:6000;}
+ int period(){return ember!=null||frames!=null?A9504.INTERVAL*A9504.FRAMES:6000;}
  int[] glyph(int digit,int w,int h){return lettering.glyphPixels(digit,w,h);}
  final Shader beam;
  final Typeface type;
@@ -44,8 +46,9 @@ final class Signature {
   beam=new SweepGradient(0,0,new int[]{b,a,Color.WHITE,b,0xff281c40,b},null);
   type=Typeface.create(new String[]{"sans-serif-medium","sans-serif-condensed","serif","sans-serif-black","monospace"}[v],v==1||v==3?1:0);
   for(int i=0;i<60;i++)number[i]=(i<10?"0":"")+i;
-  ember=id>=Ember.NIGHT?new Ember(id):null;
-  art=new KineticArt(this);lettering=new DialLettering(this);
+  frames=id>=MotionTheme.FIRST?new MotionFrames(MotionTheme.get(id)):null;
+  ember=frames==null&&id>=Ember.NIGHT?new Ember(id):null;
+  art=frames==null?new KineticArt(this):null;lettering=new DialLettering(this);
   mask.addCircle(0,0,239,Path.Direction.CW);
   p.setStrokeCap(Paint.Cap.ROUND);p.setTextAlign(Paint.Align.CENTER);
  }
@@ -59,6 +62,11 @@ final class Signature {
   pen(color,0);p.setTextSize(size);p.setTypeface(type);c.drawText(str,x,y,p);
  }
  void draw(Canvas c,int w,int h,float phase,Calendar now,boolean format24){
+  if(frames!=null){
+   frames.draw(c,w,h,phase,layout());
+   if(now!=null)overlay(c,w,h,layout(),frames.theme.ink,false,now,format24);
+   return;
+  }
   c.save();c.translate(w*.5f,h*.5f);float k=min(w,h)/480f;c.scale(k,k);c.clipPath(mask);
   float t=phase*TAU;
   if(ember!=null)ember.draw(c,phase,art.offset);else art.draw(c,t);
@@ -81,8 +89,11 @@ final class Signature {
  }
  // Shared artwork for the Watch preview and every encoded frame.
  void background(Canvas c,int w,int h,float phase,int layout,int ink,boolean ticks){
-  art.offset=layout==6?0:layout%2==0?93:-93;
-  draw(c,w,h,phase,null,true);
+  if(frames!=null)frames.draw(c,w,h,phase,layout);
+  else{
+   art.offset=layout==6?0:layout%2==0?93:-93;
+   draw(c,w,h,phase,null,true);
+  }
   if(id>=50){if(ticks)overlay(c,w,h,layout,ink,true,null,true);return;}
   c.save();c.translate(w*.5f,h*.5f);float k=min(w,h)/480f;c.scale(k,k);
   c.clipPath(mask);

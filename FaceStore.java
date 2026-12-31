@@ -13,6 +13,7 @@ final class FaceStore {
   {0xff191437,0xff9f58da,0xffffac89},{0xff091640,0xff3076c7,0xff81f8ff},
   {0xff041c21,0xff0b967e,0xffd0ffb4},{0xff1b2446,0xff516eaa,0xfffea9b9},
   {0xff321334,0xffd53964,0xffffd578},{0xff191229,0xff5953cc,0xffefbaff}};
+ private static final java.util.concurrent.ExecutorService DECODER=java.util.concurrent.Executors.newFixedThreadPool(2);
  final Main a;
  final DialStudio studio;
  final SharedPreferences prefs;
@@ -119,9 +120,7 @@ final class FaceStore {
    keys.addAll(saved);for(String key:recent)if(!keys.contains(key))keys.add(key);
    keys.removeIf(k->!matches(k));
   }else{
-   // Keep saved IDs stable. Surface the latest collection without renumbering older designs.
-   if(digital)for(int i=Ember.NIGHT;i<Signature.names.length;i++)if(matches("live"+i))keys.add("live"+i);
-   for(int i=digital?50:0;i<(digital?Ember.NIGHT:50);i++)if(matches("live"+i))keys.add("live"+i);
+   for(int i:MotionTheme.GALLERY)if(digital==(i>=50)&&matches("live"+i))keys.add("live"+i);
   }
   int pages=Math.max(1,(keys.size()+5)/6);page=Math.min(page,pages-1);
   ((View)previous.getParent()).setVisibility(pages<2?View.GONE:View.VISIBLE);
@@ -134,6 +133,7 @@ final class FaceStore {
   if(key.startsWith("live")){
    int i=Integer.parseInt(key.substring(4));
    String tags=i==Ember.NIGHT?" black white blink eyes":i==Ember.BLAZE?" fire flame blink eyes aag":i==Ember.FIRE?" fire flames aag":"";
+   if(i>=MotionTheme.FIRST)tags=" "+MotionTheme.get(i).tags;
    return (Signature.names[i]+" "+Signature.hues[Signature.hue(i)]+tags).toLowerCase(Locale.ROOT).contains(query);
   }
   return names[(int)(Long.parseLong(key)&15)].toLowerCase(Locale.ROOT).contains(query);
@@ -174,15 +174,47 @@ final class FaceStore {
    if(digital!=null)digital.preset(face);format24=android.text.format.DateFormat.is24HourFormat(a);
    setContentDescription(Signature.names[id]+" live "+(id<50?"Crown":"Digital"));
   }
+  volatile int loadId;
+  boolean loading,failed;
+  void prepare(){
+   if(loading||failed||face.frames.ready()||!isAttachedToWindow()||!isShown()||!getLocalVisibleRect(visible))return;
+   loading=true;
+   int job=++loadId;
+   DECODER.execute(()->{
+    if(job!=loadId)return;
+    try{face.frames.load(a.getAssets(),big?1:2,()->job!=loadId);}
+    catch(java.io.IOException|OutOfMemoryError error){
+     android.util.Log.w("AuraFaces","Unable to load "+face.frames.theme.name);
+    }
+    a.ui.post(()->{
+     if(job!=loadId)return;
+     loading=false;failed=!face.frames.ready();invalidate();
+    });
+   });
+  }
+  void stop(){
+   loadId++;loading=failed=false;
+   if(face.frames!=null)face.frames.clear();
+  }
+  protected void onDetachedFromWindow(){stop();super.onDetachedFromWindow();}
   protected void onDraw(Canvas c){
+   if(face.frames!=null&&!face.frames.ready()){
+    prepare();
+    face.pen(0xff1f192e,0);c.drawCircle(getWidth()*.5f,getHeight()*.5f,Math.min(getWidth(),getHeight())*.49f,face.p);
+    face.text(c,failed?"Unavailable":"…",getWidth()*.5f,getHeight()*.52f,a.dp(14),a.gray);
+    return;
+   }
    boolean animate=a.motion();long ms=System.currentTimeMillis();
    clock.setTimeInMillis(animate?ms:ms/1000*1000);
    int period=face.period();float phase=animate?(ms%period)/(float)period:0;
    if(face.id>=50||four)digital.liveDigital(c,getWidth(),getHeight(),phase);
    else face.draw(c,getWidth(),getHeight(),phase,clock,format24);
-   if(isShown()&&hasWindowFocus()&&getLocalVisibleRect(visible))postInvalidateDelayed(animate?(big?40:100):1000);
+   if(isShown()&&hasWindowFocus()&&getLocalVisibleRect(visible)){
+    long delay=face.frames!=null?A9504.INTERVAL-ms%A9504.INTERVAL:(big?40:100);
+    postInvalidateDelayed(animate?delay:1000-ms%1000);
+   }
   }
-  public void onVisibilityAggregated(boolean visible){super.onVisibilityAggregated(visible);if(visible)invalidate();}
+  public void onVisibilityAggregated(boolean visible){super.onVisibilityAggregated(visible);if(visible)invalidate();else stop();}
   public void onWindowFocusChanged(boolean focus){
    super.onWindowFocusChanged(focus);
    if(focus){if(digital!=null)digital.preset(face);invalidate();}
@@ -214,10 +246,28 @@ final class FaceStore {
    });
   }
   else{
+   LinearLayout options=a.disclosure(body,face.face.frames==null?"Clock & markers":"Edit face");
+   controls(options,face,id);
+   Button install=a.button(body,"Install animation",()->a.motionInstall.open(face.digital,false));
+   install.setTextColor(Violet.INK);install.setBackground(a.shape(a.accent,26));
+  }
+  ScrollView scroll=new ScrollView(a);scroll.addView(body);
+  new AlertDialog.Builder(a).setTitle(Signature.names[id]).setView(scroll).setPositiveButton("Done",null)
+   .setOnDismissListener(d->{if(library)refresh();}).show();
+ }
+ void controls(LinearLayout options,Live face,int id){
    DialStudio design=face.digital;
    String configKey="face."+id+".";
-   LinearLayout options=a.disclosure(body,"Clock & markers");
-   design.option(options,"Position",face.face.eyes()?Arrays.copyOf(DialStudio.layouts,6):DialStudio.layouts,design.layoutIndex,n->{
+   MotionFrames art=face.face.frames;
+   if(art!=null){
+    design.option(options,"Framing",MotionTheme.CROPS,art.crop,n->{
+     art.crop=n;design.prefs.edit().putInt(configKey+"crop",n).apply();face.invalidate();
+    });
+    design.option(options,"Clock size",MotionTheme.SIZES,art.size,n->{
+     art.size=n;design.prefs.edit().putInt(configKey+"size",n).apply();face.invalidate();
+    });
+   }
+   design.option(options,"Position",face.face.horizontalOnly()?Arrays.copyOf(DialStudio.layouts,6):DialStudio.layouts,design.layoutIndex,n->{
     design.layoutIndex=n;design.prefs.edit().putInt(configKey+"layout",n).apply();face.invalidate();
    });
    a.txt(options,"Clock colour",15,a.gray);
@@ -227,12 +277,12 @@ final class FaceStore {
    Switch marks=a.toggle();marks.setText("Minute markers");marks.setChecked(design.ticks);
    marks.setOnCheckedChangeListener((v,on)->{design.ticks=on;design.prefs.edit().putBoolean(configKey+"ticks",on).apply();face.invalidate();});
    options.addView(marks,-1,a.dp(48));
-   Button install=a.button(body,"Install animation",()->a.motionInstall.open(face.digital,false));
-   install.setTextColor(Violet.INK);install.setBackground(a.shape(a.accent,26));
-  }
-  ScrollView scroll=new ScrollView(a);scroll.addView(body);
-  new AlertDialog.Builder(a).setTitle(Signature.names[id]).setView(scroll).setPositiveButton("Done",null)
-   .setOnDismissListener(d->{if(library)refresh();}).show();
+   if(art!=null)a.button(options,"Restore matched settings",()->{
+    SharedPreferences.Editor edit=design.prefs.edit();
+    for(String field:new String[]{"layout","size","ink","crop","ticks"})edit.remove(configKey+field);
+    edit.apply();design.preset(face.face);face.invalidate();
+    options.removeAllViews();controls(options,face,id);
+   });
  }
  void choose(long id){
   String key=""+id,name=names[(int)(id&15)];

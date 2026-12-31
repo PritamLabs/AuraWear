@@ -11,7 +11,7 @@ final class MotionInstaller {
  AlertDialog dialog;
  volatile int generation;
  volatile boolean stopped;
- int frame,layout,tint;
+ int frame,layout,tint,designCrop,designSize;
  boolean ticks;
  // Keep a single action in the same dialog while a health read is finishing.
  void retry(int tag,String why,Runnable run){
@@ -41,6 +41,9 @@ final class MotionInstaller {
   if(link!=null&&link.dial.active()){a.studio.note("A watch transfer is already running");return;}
   stopped=false;int tag=++generation;
   frame=design.gallery.id;layout=design.layoutIndex;tint=design.clockTone;ticks=design.ticks;
+  if(design.gallery.frames!=null){
+   designCrop=design.gallery.frames.crop;designSize=design.gallery.frames.size;
+  }
   dialog=new AlertDialog.Builder(a).setTitle(Signature.names[frame]+(four?" · Four dials":" · Animation"))
    .setMessage("Preparing ten animation frames…").setNegativeButton("Cancel",null)
    .setPositiveButton("Try again",null).create();
@@ -66,8 +69,16 @@ final class MotionInstaller {
   final DialStudio worker=new DialStudio(a);
   worker.preset(new Signature(id));worker.backgroundOnly=true;
   worker.layoutIndex=layout;worker.clockTone=tint;worker.ticks=ticks;
+  if(worker.gallery.frames!=null){
+   worker.gallery.frames.crop=designCrop;
+   worker.gallery.frames.size=designSize;
+  }
   new Thread(()->{
    try{
+    if(worker.gallery.frames!=null){
+     worker.gallery.frames.load(a.getAssets(),1,()->stopped||generation!=tag);
+     if(stopped||generation!=tag)return;
+    }
     A9504 pack=cached!=null?cached:a.studio.readPack(null);
     byte[] bytes=worker.animation(pack,()->stopped||generation!=tag);
     a.ui.post(()->{

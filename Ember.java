@@ -3,6 +3,7 @@ package in.aurawear.lab;
 import android.graphics.*;
 import static java.lang.Math.*;
 import static in.aurawear.lab.Signature.*;
+import static in.aurawear.lab.Signature.TAU;
 
 /** One continuous loop, sampled at tenths for the paired watch. */
 final class Ember {

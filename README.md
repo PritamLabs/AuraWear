@@ -2,16 +2,16 @@
 
 # Aura Wear
 
-### Your watch. Your data. Your experience.
+An open-source Android smartwatch companion developed by **PritamLabs**.
 
-An independent, open-source Android companion for **Fastrack Optimus 2 Pro**, built by **PritamLabs**.
+Currently targeting the Fastrack Optimus 2 Pro.
 
 [![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml)
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-8B5CF6)](LICENSE)
 ![Android](https://img.shields.io/badge/Android-12%2B-3DDC84)
 ![Source](https://img.shields.io/badge/source-0.1.56%20experimental-8B5CF6)
 
-[Features](#features) · [Compatibility](#compatibility) · [Download](#download) · [Roadmap](#roadmap) · [Build and test](#build-and-test) · [Contribute](CONTRIBUTING.md)
+[Features](#features) · [Compatibility](#compatibility) · [Download](#download) · [Project direction](#project-direction) · [Build and test](#build-and-test) · [Contribute](CONTRIBUTING.md)
 
 </div>
 
@@ -32,22 +32,20 @@ Aura Wear explores local-first smartwatch interoperability over Bluetooth Low En
 | Interface | Material 3, violet glass navigation, live previews and reduced-motion support |
 | Privacy | Local per-watch records, diagnostic guidance and explicit confirmation for destructive face operations |
 
-## Vision & roadmap
+## Project direction
 
-**One app. Every smartwatch. Endless customization.**
+Aura Wear aims to provide a single Android companion for smartwatches from different manufacturers, with an emphasis on device interoperability, customization and local data management.
 
-Aura Wear's long-term ambition is to become a universal, open-source smartwatch companion for Android, bringing devices from different manufacturers into one unified experience instead of requiring a separate companion app for every brand.
+Development currently focuses on the Fastrack Optimus 2 Pro. Support for additional manufacturers and models will be introduced as their protocols are understood and tested.
 
-- **Universal multi-brand support:** Expand across smartwatch manufacturers and device families through independently validated protocol adapters.
-- **Unified device experience:** Pair, manage and personalize supported watches through one consistent interface.
-- **Advanced customization:** Explore custom digital and analog watch faces, animated artwork, personal photos, fonts, colours, layouts, complications and supported button or crown actions.
-- **Unified health and automation:** Bring supported health records, notifications, reminders and device synchronization together with local-first data handling.
-- **Extensible architecture:** Aim for modular device integrations so contributors can help bring additional models and protocols into the ecosystem.
+Long-term development priorities include:
 
-Fastrack Optimus 2 Pro is the initial development and validation target, not the intended limit of Aura Wear.
+- Multi-brand device support through a modular integration architecture.
+- Custom watch faces, including digital and analog layouts, animated artwork, fonts and colours.
+- Device-specific customization of controls, complications and supported settings.
+- Consistent health data management, notifications and synchronization across supported devices.
 
-> [!NOTE]
-> Universal compatibility is a long-term goal, not a current capability or guarantee. Features depend on each watch's hardware, firmware, available protocols and permissions. New device integrations require individual validation.
+Compatibility and available features will vary by model and firmware. Universal support is the project's objective, not a claim of current compatibility.
 
 ## Health history
 
@@ -136,7 +134,5 @@ Copyright 2026 PritamLabs. Aura Wear is free software distributed under the [GNU
 <div align="center">
 
 **Aura Wear · PritamLabs**
-
-Independent development. Open source. Built for interoperability.
 
 </div>

@@ -2,7 +2,7 @@
 
 ## Release series starting at 0.1.25
 
-The new signing certificate SHA-256 is `0e0626183455f10bc34eddafbdbb48c922022d9fee25c52787535b56a9818a11`. This build keeps in.aurawear.lab and excludes phone notification reading. It cannot update the old test installation in place. Uninstalling erases private data. Keep release credentials outside the repository and CI. The test certificate below applies only to archived builds.
+The new signing certificate SHA-256 is `0e0626183455f10bc34eddafbdbb48c922022d9fee25c52787535b56a9818a11`. The package remains in.aurawear.lab. Starting in 0.1.66, Device offers optional Android notification access. All three features start off. No access is required to connect or install faces. It cannot update the old test installation in place. Uninstalling erases private data. Keep release credentials outside the repository and CI. The test certificate below applies only to archived builds.
 
 Target family FT_A9504 / FT_38153. Tested phone family Realme 9 Pro+, Android 14. The model and protocol gates are 564 and 801. Preserve them. Package in.aurawear.lab, min SDK 31, target 34, version code 30 for 0.1.25 (archived 0.1.24 used 25). Increase version code before each update.
 

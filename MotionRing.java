@@ -45,7 +45,7 @@ final class MotionRing extends View {
   float k=Math.min(getWidth(),getHeight())/36f;
   c.save();c.translate(getWidth()/2f,getHeight()/2f);c.scale(k,k);
   p.setColor(0x33e4deff);c.drawCircle(0,0,13,p);
-  p.setColor(state==PARTIAL?0xffffc38e:state==DONE?0xffabf1cf:host.accent);
+  p.setColor(state==PARTIAL?Violet.BRIGHT:state==DONE?0xffabf1cf:host.accent);
   if(state==ACTIVE){
    float angle=phase*360-90;
    c.drawArc(-13,-13,13,13,angle,100+55*(float)Math.sin(phase*Math.PI*2),false,p);

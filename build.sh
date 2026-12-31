@@ -19,7 +19,7 @@ fi
 echo "8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82  $qr" | sha256sum -c -
 sources=()
 for src in *.java; do
- case "$src" in Relay.java|AlertQueue.java|AlertStore.java) continue;; esac
+ case "$src" in AlertStore.java) continue;; esac
  sources+=("$src")
 done
 java -m jdk.compiler/com.sun.tools.javac.Main -source 11 -target 11 -classpath "$J:$qr" -d out/classes "${sources[@]}" out/gen/in/aurawear/lab/R.java
@@ -27,7 +27,7 @@ java -m jdk.compiler/com.sun.tools.javac.Main -source 11 -target 11 -classpath "
 zip -qj out/raw.apk out/classes.dex
 "$B/zipalign" -f 4 out/raw.apk out/aligned.apk
 # Disposable builds never become update artifacts.
-update=out/AuraWear-0.1.65.apk
+update=out/AuraWear-0.1.66.apk
 if [ "${1:-test}" = update ]; then rm -f "$update" "$update.sha256" "$update.idsig"; fi
 case "${1:-test}" in
  test)
@@ -52,7 +52,7 @@ apk="$tmp/candidate.apk"
 "$B/zipalign" -c 4 "$apk"
 unzip -tq "$apk"
 "$B/aapt2" dump badging "$apk" > "$tmp/package"
-grep -F "package: name='in.aurawear.lab' versionCode='70' versionName='0.1.65'" "$tmp/package"
+grep -F "package: name='in.aurawear.lab' versionCode='71' versionName='0.1.66'" "$tmp/package"
 if [ "${1:-test}" = update ]; then
  expected=0e0626183455f10bc34eddafbdbb48c922022d9fee25c52787535b56a9818a11
  if ! grep -Fxq "Signer #1 certificate SHA-256 digest: $expected" "$tmp/cert" || ! grep -Fxq 'Number of signers: 1' "$tmp/cert"; then
@@ -60,7 +60,7 @@ if [ "${1:-test}" = update ]; then
   exit 1
  fi
  mv "$apk" "$update"
- (cd out && sha256sum AuraWear-0.1.65.apk > AuraWear-0.1.65.apk.sha256)
+ (cd out && sha256sum AuraWear-0.1.66.apk > AuraWear-0.1.66.apk.sha256)
 else
  mv "$apk" out/emulator-only.apk
  echo "Local test only. Do not distribute or install over the original."

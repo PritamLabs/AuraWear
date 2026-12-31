@@ -476,7 +476,7 @@ final class DialStudio {
     }).show();
   });
   if(f.motionPin==id){
-   replace.setBackground(a.shape(0xffffb36f,26));replace.setTextColor(0xff241309);
+   replace.setBackground(a.shape(a.accent,26));replace.setTextColor(Violet.INK);
   }
  }
  void saveForFastrack(Bitmap base){

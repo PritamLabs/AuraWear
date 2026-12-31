@@ -8,7 +8,7 @@ import android.widget.*;
 /** Views shared by the gallery and the full-screen photo editor. */
 class PhotoUi {
  final Main a;
- static final int BG=0xff1a1e1f,WHITE=Color.WHITE,MUTED=0xffb2b7b9,LINE=0xff383c3d,ORANGE=0xffed974e;
+ static final int BG=Violet.NIGHT,WHITE=Color.WHITE,MUTED=Violet.MUTED,LINE=Violet.RAISED,ACCENT=Violet.ACCENT;
  PhotoUi(Main main){a=main;}
  int d(int n){return a.dp(n);}
  LinearLayout column(){LinearLayout l=new LinearLayout(a);l.setOrientation(LinearLayout.VERTICAL);return l;}
@@ -17,7 +17,7 @@ class PhotoUi {
  LinearLayout.LayoutParams fill(){return new LinearLayout.LayoutParams(-1,0,1);}
  void action(View v,Runnable run){
   v.setOnClickListener(b->run.run());v.setFocusable(true);
-  v.setForeground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x337f7f7f),null,new ColorDrawable(WHITE)));
+  v.setForeground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x38d2baff),null,new ColorDrawable(WHITE)));
  }
  TextView text(String s,int size,int color){
   TextView t=new TextView(a);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setGravity(Gravity.CENTER);
@@ -25,7 +25,7 @@ class PhotoUi {
  }
  TextView pill(String label,Runnable run){
   TextView v=text(label,16,BG);v.setLetterSpacing(.045f);v.setMinHeight(d(48));v.setPadding(d(10),d(8),d(10),d(8));
-  v.setBackground(a.shape(WHITE,32));action(v,run);return v;
+  v.setBackground(a.shape(ACCENT,32));action(v,run);return v;
  }
  void rule(LinearLayout parent){View v=new View(a);v.setBackgroundColor(LINE);parent.addView(v,-1,Math.max(1,d(1)));}
  void header(LinearLayout parent,String label,Runnable back){

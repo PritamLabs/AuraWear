@@ -59,6 +59,7 @@ public final class WatchLink extends Service {
  void endAlert(String text){frame=null;alertTx=null;if(tg!=null)tg.dispatchChange();alertNote(text);}
  boolean compatible(){return tg!=null&&WatchProfiles.controls(tg.model,tg.protocol,tg.pair)&&!tg.blocked&&tg.ready&&gatt!=null;}
  final Wrist wrist=new Wrist(this);
+ final WristSchedule alarms=new WristSchedule(this);
  Alerts.Ack fileAck,controlAck;
  Alerts.Pending pendingReminder;
  boolean canRemind(){
@@ -84,7 +85,8 @@ public final class WatchLink extends Service {
   sendMessage(task.body);
  }
  boolean sendTestAlert(){return sendMessage("Test alert");}
- boolean sendMessage(String body){
+ boolean sendMessage(String body){return sendMessage("Aura Wear",body);}
+ boolean sendMessage(String title,String body){
   if(!compatible()||!tg.available()||tg.locating||token!=generation||current!=this)return false;
   try{
    if(watch.getBondState()!=BluetoothDevice.BOND_BONDED)return false;
@@ -93,7 +95,7 @@ public final class WatchLink extends Service {
   }catch(RuntimeException e){alertNote("Check Bluetooth access");return false;}
   seq=seq%65534+1;offset=0;
   fileAck=new Alerts.Ack();controlAck=new Alerts.Ack();
-  byte[] currentFrame=frame=Alerts.message(seq,"Aura Wear",body);
+  byte[] currentFrame=frame=Alerts.message(seq,Alerts.clean(title),body);
   alertNote("Sending alert…");
   h.postDelayed(()->{if(frame==currentFrame)endAlert(offset==frame.length?"Bluetooth accepted the alert • watch did not confirm. Check display":"Transfer timed out");},5000);
   part();return frame!=null;
@@ -171,7 +173,7 @@ public final class WatchLink extends Service {
  void setupResult(TgSession s){
   if(s!=tg||gatt!=s.g)return;
   if(compatible()){
-   if(wrist.reminder==0)wrist.reset();setupFailures=0;remembered=true;requireBond=true;
+   alarms.arm();if(wrist.reminder==0)wrist.reset();setupFailures=0;remembered=true;requireBond=true;
    getSharedPreferences("link",0).edit().putString("device",watch.getAddress()).apply();
    trackVisible(screen!=null&&screen.foreground);
    return;
@@ -207,6 +209,7 @@ public final class WatchLink extends Service {
   }catch(RuntimeException e){finishLink("Check Nearby devices and Bluetooth");}
  }
  void release(){
+  if(Relay.instance!=null&&Relay.instance.owner==this)Relay.instance.reset();
   pendingReminder=null;
   dial.disconnected();
   probe=null;

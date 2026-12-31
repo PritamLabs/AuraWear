@@ -1,7 +1,7 @@
 name: Verify
 on:
   push:
-    branches: [main, integrate-0.1.25, fix/selected-face-59, fix/repeat-motion-60, feature/photo-watchface-61, fix/motion-gallery-62, fix/optimus-motion-63, fix/optimus-slots-64, fix/animation-lock-65]
+    branches: [main, integrate-0.1.25, fix/selected-face-59, fix/repeat-motion-60, feature/photo-watchface-61, fix/motion-gallery-62, fix/optimus-motion-63, fix/optimus-slots-64, fix/animation-lock-65, ui/aura-violet-66]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -32,9 +32,12 @@ jobs:
         run: |
           set -eu
           "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump xmltree --file AndroidManifest.xml out/aligned.apk > out/tree.txt
-          if grep -Ei 'NotificationListenerService|BIND_NOTIFICATION_LISTENER_SERVICE|READ_SMS|RECEIVE_SMS|android.permission.INTERNET' out/tree.txt; then exit 1; fi
+          if grep -Ei 'READ_SMS|SEND_SMS|RECEIVE_SMS|READ_CONTACTS|ACCESS_(FINE|COARSE)_LOCATION|android.permission.INTERNET' out/tree.txt; then exit 1; fi
+          grep -q 'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE' out/tree.txt
+          python3 tests/permissions.py
           unzip -p out/aligned.apk classes.dex > out/compiled.dex
-          if grep -aE 'Landroid/service/notification/|Lin/aurawear/lab/(Relay|AlertQueue|AlertStore);' out/compiled.dex; then exit 1; fi
+          grep -aq 'Lin/aurawear/lab/Relay;' out/compiled.dex
+          if grep -aE 'Landroid/telephony/SmsManager;|Lin/aurawear/lab/AlertStore;' out/compiled.dex; then exit 1; fi
           sha256sum out/aligned.apk
       - name: Stage unsigned package for offline signing
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
@@ -53,11 +56,11 @@ jobs:
           set -eu
           if AURA_KEYSTORE=out/test.p12 AURA_STORE_PASS=android bash build.sh update > out/rejection.log 2>&1; then exit 1; fi
           grep -F 'Signer mismatch' out/rejection.log
-          test ! -e out/AuraWear-0.1.65.apk
-      - name: Check out 0.1.64 for the isolated upgrade test
+          test ! -e out/AuraWear-0.1.66.apk
+      - name: Check out 0.1.65 for the isolated upgrade test
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 2b1e5c4c7dec5535d94e4a28c93e568ef424e23f
+          ref: 77e2a6ee98894145eb0697b0e7d8979032da30bc
           path: baseline
           persist-credentials: false
       - name: Build both versions with the same disposable identity
@@ -155,7 +158,7 @@ jobs:
           adb shell am force-stop in.aurawear.lab
           adb install -r out/emulator-only.apk
           test "$before" = "$(adb shell pm list packages -U in.aurawear.lab)"
-          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=70 '
+          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=71 '
           adb shell am start -W -n in.aurawear.lab/.Main
           sleep 3
           mkdir -p out/screens
@@ -171,11 +174,25 @@ jobs:
               grep -q "Your dashboard" "$RUNNER_TEMP/view.xml"
               grep -q "Sync now" "$RUNNER_TEMP/view.xml"
               grep -q "Faces" "$RUNNER_TEMP/view.xml"
+              grep -q "Vitality Index" "$RUNNER_TEMP/view.xml"
+              grep -q "Train" "$RUNNER_TEMP/view.xml"
+              grep -q "Bytes" "$RUNNER_TEMP/view.xml"
+              adb shell input swipe 555 335 120 335 360
+              sleep 1
+              adb shell uiautomator dump /sdcard/sleep.xml
+              adb exec-out cat /sdcard/sleep.xml > "$RUNNER_TEMP/sleep.xml"
+              grep -q "Sleep to goal" "$RUNNER_TEMP/sleep.xml"
+              adb exec-out screencap -p > out/screens/Sleep.png
+              adb shell input swipe 120 335 555 335 360
+              sleep 1
               python3 tests/tap.py "$RUNNER_TEMP/view.xml" "Device"
               sleep 1
               adb shell uiautomator dump /sdcard/view.xml
               adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
               grep -q "Optimus 2 Pro" "$RUNNER_TEMP/view.xml"
+              grep -q "Connect now" "$RUNNER_TEMP/view.xml"
+              grep -q "Explore now" "$RUNNER_TEMP/view.xml"
+              grep -q "Device notifications" "$RUNNER_TEMP/view.xml"
               adb exec-out screencap -p > out/screens/Device.png
               grep -q "Faces" "$RUNNER_TEMP/view.xml"
               if grep -q "Overview" "$RUNNER_TEMP/view.xml"; then exit 1; fi
@@ -186,6 +203,21 @@ jobs:
               grep -q 'Daily sync' "$RUNNER_TEMP/sync.xml"
               grep -q 'Open device' "$RUNNER_TEMP/sync.xml"
               adb exec-out screencap -p > out/screens/SyncOptions.png
+              adb shell input keyevent 4
+              sleep 1
+              adb shell input swipe 320 1000 320 680 950
+              sleep 1
+              adb shell uiautomator dump /sdcard/device.xml
+              adb exec-out cat /sdcard/device.xml > "$RUNNER_TEMP/device.xml"
+              grep -q "Event reminders" "$RUNNER_TEMP/device.xml"
+              grep -q "Weather sync" "$RUNNER_TEMP/device.xml"
+              grep -q "My alarms" "$RUNNER_TEMP/device.xml"
+              adb exec-out screencap -p > out/screens/Features.png
+              python3 tests/tap.py "$RUNNER_TEMP/device.xml" "Quick replies settings"
+              sleep 1
+              adb shell uiautomator dump /sdcard/replies.xml
+              adb exec-out cat /sdcard/replies.xml > "$RUNNER_TEMP/replies.xml"
+              grep -q "Edit saved replies" "$RUNNER_TEMP/replies.xml"
               adb shell input keyevent 4
               sleep 1
               python3 tests/tap.py "$RUNNER_TEMP/view.xml" "Home"
@@ -220,7 +252,7 @@ jobs:
             fi
             adb exec-out screencap -p > "out/screens/$tab.png"
           done
-          screens=(Home Device SyncOptions Fitness Alerts Settings Crown Lab)
+          screens=(Home Device SyncOptions Fitness Alerts Settings Crown Lab Sleep Features)
           for screen in "${screens[@]}"; do test -s "out/screens/$screen.png"; done
           test "$(sha256sum out/screens/*.png | cut -d' ' -f1 | sort -u | wc -l)" -eq "${#screens[@]}"
       - name: Verify disconnected lower button test

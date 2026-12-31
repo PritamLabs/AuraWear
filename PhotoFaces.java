@@ -35,7 +35,7 @@ final class PhotoFaces extends PhotoUi {
   LinearLayout choices=row();body.addView(choices,-1,-2);choices.setPadding(0,d(12),0,d(17));
   for(int i=0;i<2;i++){
    boolean camera=i==0;
-   LinearLayout card=column();card.setGravity(Gravity.CENTER);card.setBackground(a.shape(0xff44301e,10));
+   LinearLayout card=column();card.setGravity(Gravity.CENTER);card.setBackground(a.shape(Violet.RAISED,19));
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,d(114),1);if(!camera)lp.leftMargin=d(10);
    choices.addView(card,lp);
    card.addView(icon(camera?"camera":"gallery",null,WHITE,null),d(48),d(48));
@@ -165,11 +165,11 @@ final class PhotoFaces extends PhotoUi {
   View turn=icon("rotate","Rotate 90 degrees",BG,()->{transform.rotate();crop.invalidate();});
   View reset=icon("reset","Reset crop",BG,()->{transform.reset();crop.invalidate();});
   for(View b:new View[]{turn,reset}){
-   b.setBackground(a.shape(WHITE,26));tools.addView(b,d(48),d(48));tools.addView(new Space(a),d(12),1);
+   b.setBackground(a.shape(ACCENT,26));tools.addView(b,d(48),d(48));tools.addView(new Space(a),d(12),1);
   }
   tools.addView(new Space(a),weight());
   View next=icon("next","Preview crop",BG,()->{frame=crop.render();preview();});
-  next.setBackground(a.shape(WHITE,12));tools.addView(next,d(64),d(48));
+  next.setBackground(a.shape(ACCENT,12));tools.addView(next,d(64),d(48));
   display(body,Color.BLACK,exit);
  }
  int diameter(float ratio){

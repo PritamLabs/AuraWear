@@ -16,7 +16,7 @@ final class DashboardArt extends Drawable {
   if(w<1||h<1)return;
   float r=Math.min(Math.min(w,h)/3,(kind==-1?32:26)*density);
   rim.reset();rim.addRoundRect(new RectF(1,1,w-1,h-1),r,r,Path.Direction.CW);
-  sky=new LinearGradient(0,0,0,h,kind==-1?new int[]{0xff21140f,0xff180f0b,0xff0c0b0c}:new int[]{0xff0c0c0e,0xff070709,0xff09090c},null,Shader.TileMode.CLAMP);
+  sky=new LinearGradient(0,0,0,h,kind==-1?new int[]{0xff352256,0xff201834,0xff130f20}:new int[]{0xff1b1626,0xff110e1a,0xff130e1e},null,Shader.TileMode.CLAMP);
   edge=new RadialGradient(w*.5f,kind==-1?-h*.26f:h*1.29f,kind==-1?w*.89f:h*.8f,new int[]{tint(210),tint(62),tint(10),tint(0)},new float[]{0,.43f,.7f,1},Shader.TileMode.CLAMP);
   wave.reset();wave.moveTo(-w*.07f,h*.45f);wave.cubicTo(w*.44f,h*.18f,w*.57f,h*1.06f,w*1.1f,h*.7f);
  }
@@ -33,7 +33,7 @@ final class DashboardArt extends Drawable {
     c.drawCircle(.86f*w,h*1.04f,radius,p);
    }
   }else if(kind==0||kind==6||kind==5){
-   for(int i=0;i<4;i++){p.setColor(tint(54-i*11));c.drawPath(wave,p);c.translate(0,h*.05f);}
+   for(int i=0;i<4;i++){p.setColor(tint(75-i*15));c.drawPath(wave,p);c.translate(0,h*.05f);}
   }else if(kind==4){
    c.translate(w*.5f,h*.94f);
    for(int i=0;i<5;i++){c.save();c.rotate((i-2)*29);p.setColor(tint(44));c.drawOval(-w*.115f,-h*.50f,w*.115f,0,p);c.restore();}
@@ -42,7 +42,7 @@ final class DashboardArt extends Drawable {
   }else{
    for(int i=0;i<4;i++){p.setColor(tint(56-i*12));c.drawCircle(w*.50f,h*.65f,(.26f+i*.075f)*Math.min(w,h),p);}
   }
-  c.restore();p.setStrokeWidth(density);p.setColor(kind==-1?0x59ffb27e:0x21ffffff);c.drawPath(rim,p);c.restore();
+  c.restore();p.setStrokeWidth(density);p.setColor(kind==-1?0x64dabcff:0x32d2baff);c.drawPath(rim,p);c.restore();
  }
  public void setAlpha(int alpha){}
  public void setColorFilter(ColorFilter filter){}

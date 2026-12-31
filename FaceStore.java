@@ -68,7 +68,7 @@ final class FaceStore {
   }
   mine=tabs[1];
   search=new EditText(a);search.setSingleLine();search.setHint("Search by name or colour");search.setTextSize(15);
-  search.setBackground(a.shape(0xff202022,16));search.setPadding(a.dp(15),0,a.dp(10),0);catalogue.addView(search,-1,a.dp(48));
+  search.setBackground(a.shape(Violet.SURFACE,16));search.setPadding(a.dp(15),0,a.dp(10),0);catalogue.addView(search,-1,a.dp(48));
   search.addTextChangedListener(new android.text.TextWatcher(){
    public void beforeTextChanged(CharSequence t,int s,int c,int n){}
    public void onTextChanged(CharSequence t,int s,int b,int c){page=0;query=t.toString().toLowerCase(Locale.ROOT).trim();refresh();}
@@ -97,7 +97,7 @@ final class FaceStore {
  void select(int chosen){
   for(int i=0;i<3;i++){
    tabs[i].setSelected(i==chosen);tabs[i].setTextColor(i==chosen?PhotoUi.WHITE:PhotoUi.MUTED);
-   bars[i].setBackgroundColor(i==chosen?PhotoUi.ORANGE:PhotoUi.LINE);
+   bars[i].setBackgroundColor(i==chosen?PhotoUi.ACCENT:PhotoUi.LINE);
   }
   custom.setVisibility(chosen==2?View.VISIBLE:View.GONE);
   catalogue.setVisibility(chosen==2?View.GONE:View.VISIBLE);
@@ -110,8 +110,8 @@ final class FaceStore {
  void refresh(){
   for(TextView tab:new TextView[]{explore,dig}){
    boolean chosen=tab==(library?mine:digital?dig:explore);
-   tab.setTextColor(chosen?0xffffbc85:a.gray);tab.setSelected(chosen);
-   tab.setBackground(chosen?a.shape(0xff473020,24):null);
+   tab.setTextColor(chosen?Violet.BRIGHT:a.gray);tab.setSelected(chosen);
+   tab.setBackground(chosen?a.shape(Violet.RAISED,24):null);
   }
   grid.removeAllViews();
   ArrayList<String> keys=new ArrayList<>();
@@ -143,12 +143,12 @@ final class FaceStore {
    if(count++%2==0)row=a.horizontal(grid);
    LinearLayout item=new LinearLayout(a);item.setOrientation(1);item.setGravity(Gravity.CENTER);
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(6,6,6,10);row.addView(item,lp);
-   item.setBackground(a.panel(0xff18181d,0xff0c0b10,0x28ffffff,24));item.setPadding(a.dp(7),a.dp(10),a.dp(7),0);
+   item.setBackground(a.panel(Violet.SURFACE,0xff120e1c,Violet.LINE,24));item.setPadding(a.dp(7),a.dp(10),a.dp(7),0);
    if(live)item.addView(new Live((int)id,false),-1,a.dp(132));
    else{ImageView sample=new ImageView(a);sample.setImageBitmap(draw(id,260,true));item.addView(sample,-1,a.dp(122));}
    LinearLayout line=a.horizontal(item);
    TextView name=a.txt(line,caption,14,a.paper);name.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-   TextView star=a.txt(line,saved.contains(key)?"★":"☆",22,0xffffbc7c);star.setGravity(Gravity.CENTER);
+   TextView star=a.txt(line,saved.contains(key)?"★":"☆",22,a.accent);star.setGravity(Gravity.CENTER);
    star.setLayoutParams(new LinearLayout.LayoutParams(a.dp(41),a.dp(44)));star.setContentDescription("Bookmark "+caption);
    star.setOnClickListener(v->{if(!saved.add(key))saved.remove(key);prefs.edit().putStringSet("saved",new HashSet<>(saved)).apply();
     if(library)refresh();else star.setText(saved.contains(key)?"★":"☆");});
@@ -190,7 +190,7 @@ final class FaceStore {
   Live face=new Live(id,true);
   face.setContentDescription(crown?"Live analog hands":"Live digital time");
   body.addView(face,-1,a.dp(Math.min(268,a.getResources().getConfiguration().screenHeightDp/3)));
-  TextView mode=a.txt(body,crown?"Analog   ·   Live preview":"Digital   ·   10 animated frames",15,0xffffbc7c);
+  TextView mode=a.txt(body,crown?"Analog   ·   Live preview":"Digital   ·   10 animated frames",15,a.accent);
   mode.setGravity(Gravity.CENTER);
   if(crown)a.txt(body,"The FT_A9504 pack has no live hands. This design stays on your phone until a compatible hands template is available.",14,a.gray).setGravity(Gravity.CENTER);
   else{
@@ -211,7 +211,7 @@ final class FaceStore {
   Button install=a.button(body,"Install animation",()->a.motionInstall.open(face.digital));
   install.setEnabled(!crown);
   if(!crown){
-   install.setTextColor(0xff241309);install.setBackground(a.shape(0xffffb36f,26));
+   install.setTextColor(Violet.INK);install.setBackground(a.shape(a.accent,26));
   }
   ScrollView scroll=new ScrollView(a);scroll.addView(body);
   new AlertDialog.Builder(a).setTitle(Signature.names[id]).setView(scroll).setPositiveButton("Done",null)

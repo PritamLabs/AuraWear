@@ -1,12 +1,30 @@
 # Aura Wear
 
-[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.65
+[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.66
 
-Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and send a fixed test alert. PritamLabs develops Aura Wear independently of the manufacturer.
+Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and manage optional alerts. PritamLabs develops Aura Wear independently of the manufacturer.
 
 **[Archived 0.1.24 test APK](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk)** · [Checksums](docs/APK-SHA256SUMS) · [Verify the signature](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
 
 > This build uses a test certificate. Saved stress readings still need confirmation on a physical watch. Use it for testing and keep any important records separately.
+
+## 0.1.66 • Aura Violet and Device
+
+The interface uses Aura violet (#D2BAFF) on Home, Device, the navigation bar, the watch-face library, editor and installer. Individual dial designs keep their own colour palettes. No change to the animation format or ID checks from 0.1.65.
+
+- Swipe the Home summary between Steps and Sleep. Edit each goal on its card. **Vitality Index** shows the average percentage of recorded goals reached today, capped at 100% per goal. Steps, active time and sleep count only when a target and a record are available. Tap to see the breakdown and change targets. This local score is independent of any manufacturer score.
+- **Train** times workouts on the phone. **Edit multisport** controls those shortcuts. The watch walk tracker is separate. **Bytes** compares the day's readings with goals. **Faces** opens the original gallery.
+- **Device** includes connection status, battery, watch previews and alert settings. **My alarms** and **Event reminders** schedule daily and one-time wrist alerts for the paired watch. They require the phone service and an active connection. They may be late or missed and do not write the watch's native alarm list. Use the phone Clock for essential alarms.
+
+### Optional Android notification access
+
+Off by default per watch. Android asks for notification access separately. The app has no Internet, location, SMS or contacts permission. The bridge operates on the current user profile and does not store notification text. Use Android notification access settings to revoke access.
+
+- **Device notifications** forwards the app name and a generic alert for chosen apps or all apps. Ongoing, grouped summary, foreground service and Aura alerts are skipped. Pending alerts expire after 30 seconds and clear on disconnect.
+- **Quick replies** stores editable phrases locally. Select an active message with a compatible Android reply action on the unlocked phone and confirm the recipient and text before sending. No automatic replies or watch-side input.
+- **Weather sync** finds temperature notifications on demand. Select a source to send temperature changes to your watch as alerts. The native forecast widget is separate. Temperature alerts require a phone notification showing °C or °F.
+
+Use the Android emulator for UI and upgrade checks. Test delivery on the paired watch before relying on it. The gallery still needs a compatible native template for live analog hands.
 
 ## 0.1.65 • Replace an animation in its own slot
 

@@ -153,7 +153,7 @@ final class PhotoSlots extends PhotoUi {
    LinearLayout card=column();card.setGravity(Gravity.CENTER_HORIZONTAL);
    rail.addView(card,d(104),-2);
    FrameLayout circle=new FrameLayout(a);card.addView(circle,d(90),d(90));
-   circle.setBackground(a.shape(0xffedf0f2,52));circle.setClipToOutline(true);
+   circle.setBackground(a.shape(Violet.BRIGHT,52));circle.setClipToOutline(true);
    Bitmap local=i>=0&&i==list.photoIndex()?cachedPhoto(id):null;
    if(local!=null){
     ImageView v=new ImageView(a);v.setImageBitmap(local);circle.addView(v,-1,-1);kind+=" · local";
@@ -163,7 +163,7 @@ final class PhotoSlots extends PhotoUi {
    circle.setContentDescription("ID "+id+", "+kind);
    action(circle,()->{if(list!=null){selected=key;highlight();}});
    card.addView(text(kind,12,MUTED),-1,d(24));
-   TextView del=text("Delete",15,ORANGE);card.addView(del,-1,d(45));
+   TextView del=text("Delete",15,ACCENT);card.addView(del,-1,d(45));
    boolean allowed=list.disposable(key);del.setContentDescription("Delete ID "+key);
    if(allowed)action(del,()->confirm(key,true));
    else{del.setEnabled(false);del.setAlpha(.38f);}
@@ -177,7 +177,7 @@ final class PhotoSlots extends PhotoUi {
    ViewGroup card=(ViewGroup)rail.getChildAt(n);
    View circle=card.getChildAt(0);
    android.graphics.drawable.GradientDrawable ring=a.shape(Color.TRANSPARENT,52);
-   if(n+1==selected)ring.setStroke(d(3),ORANGE);
+   if(n+1==selected)ring.setStroke(d(3),ACCENT);
    circle.setSelected(n+1==selected);circle.setForeground(ring);
   }
   boolean ok=list.photoTarget(selected);enable(ok);

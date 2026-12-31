@@ -43,14 +43,14 @@ final class GlassPager extends FrameLayout {
   };
   dock.setPadding(a.dp(6),a.dp(3),a.dp(6),a.dp(3));
   android.graphics.drawable.GradientDrawable shell=new android.graphics.drawable.GradientDrawable(
-   android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xe926252a,0xea1e1e21,0xed19191f,0xf01d1c20});
-  shell.setCornerRadius(a.dp(27));shell.setStroke(a.dp(1),0x24ffffff);
+   android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xf22d243e,0xed211a31,0xf0181324,0xf21b1529});
+  shell.setCornerRadius(a.dp(27));shell.setStroke(a.dp(1),Violet.LINE);
   dock.setBackground(shell);dock.setClickable(true);
   LayoutParams lp=new LayoutParams(-1,a.dp(54),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
   lp.bottomMargin=a.dp(16);addView(dock,lp);
-  lens.setShader(new LinearGradient(0,0,0,a.dp(54),new int[]{0x3fffffff,0x21ffffff,0x1affffff,0x26ffffff},null,Shader.TileMode.CLAMP));
+  lens.setShader(new LinearGradient(0,0,0,a.dp(54),new int[]{0x808d62d7,0x678d61d6,0x568564bd,0x558557bf},null,Shader.TileMode.CLAMP));
   rim.setStyle(Paint.Style.STROKE);rim.setStrokeWidth(a.dp(1));
-  rim.setShader(new LinearGradient(0,0,0,a.dp(54),0x55ffffff,0x1bffffff,Shader.TileMode.CLAMP));
+  rim.setShader(new LinearGradient(0,0,0,a.dp(54),0x75dcc4ff,0x24dcc4ff,Shader.TileMode.CLAMP));
  }
  @Override protected void onMeasure(int w,int h){
   int width=MeasureSpec.getSize(w);

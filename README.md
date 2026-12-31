@@ -1,12 +1,25 @@
 # Aura Wear
 
-[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.62
+[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.63
 
 Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and send a fixed test alert. PritamLabs develops Aura Wear independently of the manufacturer.
 
 **[Archived 0.1.24 test APK](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk)** · [Checksums](docs/APK-SHA256SUMS) · [Verify the signature](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
 
 > This build uses a test certificate. Saved stress readings still need confirmation on a physical watch. Use it for testing and keep any important records separately.
+
+## 0.1.63 • Selected face updates
+
+1. Select the face you want to replace on the watch. Open **Home → Faces → Digital**, choose a design and tap **Install animation**. A pending sync will finish first. Keep Bluetooth on and the watch charged.
+2. Review the ID shown by the watch. **Replace current** requests an animation directly in that ID after confirmation and a second ID check. This is available only for ordinary or dynamic faces flagged as replaceable. Aura never removes the active face.
+3. If the watch declines an update, choose **Switch first** on the next attempt, then select a different face on your wrist. Aura checks your original ID and waits for confirmation. A protected slot stays protected. Reusing an inactive custom photo requires explicit deletion and can leave that slot empty on failure.
+4. A successful transfer does not prove motion playback. If the new ID is listed as inactive, select it on the watch. Under **Settings → Watch face studio → Watch & template settings → Last install report** you can copy the watch's ID flags, byte counts and reply codes. The animation path never sends a still image.
+
+The gallery uses independent wordmarks, multiple numeral families and animated scenes. The encoder retains the WF field sizes and ten-frame motion table. The physical watch supplies the live time. **Crown** is a phone preview until an FT_A9504 layout with native analog hands is available. Neither a still snapshot nor a digital clock is substituted for hands.
+
+Home shows watch status, the step goal, activity tiles and shortcuts. Tap the watch name for device options. Sync controls follow the current connection. Health data remains local.
+
+Run `bash tests/local.sh` for the offline suite. You may pass your own verified pack to `python3 tests/upload.py /path/to/custom_FT_A9504.zip`. Android CI exercises the upgrades and UI on an emulator, renders the face catalogue and independently decodes compressed animation frames. No firmware is changed.
 
 ## 0.1.62 • Animated gallery and Home
 

@@ -85,7 +85,7 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           adb start-server
-          "$ANDROID_HOME/emulator/emulator" @demo -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -cores 2 -memory 2048 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" @demo -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 -memory 2304 > "$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
           export pid
           timeout 110 bash -c 'until adb -s emulator-5554 shell getprop sys.boot_completed | grep -q 1; do kill -0 "$pid" || exit 1; sleep 3; done' || { tail -40 "$RUNNER_TEMP/emulator.log"; exit 1; }
@@ -96,6 +96,49 @@ jobs:
           adb shell settings put global transition_animation_scale 0.5
           adb shell settings put system screen_off_timeout 900000
           adb shell svc power stayon true
+          # Bound each adb call, including diagnostics, if a runner drops its emulator.
+          mkdir -p "$RUNNER_TEMP/bin"
+          printf '%s\n' '#!/bin/bash' 'exec timeout 40s "$ANDROID_HOME/platform-tools/adb" "$@"' > "$RUNNER_TEMP/bin/adb"
+          chmod +x "$RUNNER_TEMP/bin/adb"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Verify motion on all one hundred faces
+        run: |
+          set -eu
+          mkdir -p out/proof out/screens
+          cp tests/MotionProof.java.fixture out/MotionProof.java
+          jar="$ANDROID_HOME/platforms/android-35/android.jar"
+          javac -source 11 -target 11 -d out/proof -cp "$jar" out/MotionProof.java DialMark.java Signature.java KineticArt.java DialLettering.java LoopVideo.java A9504.java tests/MotionFixture.java
+          "$ANDROID_HOME/build-tools/35.0.0/d8" --lib "$jar" --min-api 31 --output out/proof.zip out/proof/in/aurawear/lab/*.class
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="in.aurawear.motionproof"><uses-sdk android:minSdkVersion="31" android:targetSdkVersion="34"/><application android:debuggable="true"><activity android:name="in.aurawear.lab.MotionProof" android:exported="true"/></application></manifest>' > out/AndroidManifest.xml
+          "$bt/aapt2" link -I "$jar" --manifest out/AndroidManifest.xml -o out/motion.apk
+          (cd out && unzip -o proof.zip classes.dex && zip -q motion.apk classes.dex)
+          "$bt/apksigner" sign --ks out/test.p12 --ks-pass pass:android out/motion.apk
+          adb install out/motion.apk
+          adb shell am start -W -n in.aurawear.motionproof/in.aurawear.lab.MotionProof
+          for i in $(seq 1 150); do
+            if adb shell run-as in.aurawear.motionproof test -f files/motion/done; then break; fi
+            if adb shell run-as in.aurawear.motionproof test -f files/motion/failed; then break; fi
+            sleep 1
+          done
+          adb logcat -d -s MotionProof AndroidRuntime | tail -40
+          adb exec-out run-as in.aurawear.motionproof tar -C files -cf - motion | tar -C out -xf -
+          adb shell am force-stop in.aurawear.motionproof
+          test -f out/motion/done
+          test "$(find out/motion -name 'face*.png' | wc -l)" -eq 100
+          test -s out/motion/DigitalGallery.png
+          test -s out/motion/demo.mp4
+          test -s out/motion/analog.mp4
+          test -s out/motion/voyager.mp4
+          grep -F "100 motion packages" out/motion/voyager.txt
+          cat out/motion/voyager.txt
+      - name: Store motion review
+        if: always() && hashFiles('out/motion/*') != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: motion-proof
+          path: out/motion/
+          retention-days: 1
       - name: Test in-place update with disposable keys and check screens
         run: |
           set -eux
@@ -260,8 +303,13 @@ jobs:
           for i in 1 2 3; do adb shell input keyevent 4; sleep 1; done
       - name: Exercise the photo editor without touching a real watch
         run: |
-          set -eu
-          trap 'adb exec-out screencap -p > out/screens/PhotoFailure.png; adb logcat -d -s AndroidRuntime | tail -35' ERR
+          set -eux
+          photo_failure(){
+            timeout 8s adb exec-out screencap -p > out/screens/PhotoFailure.png || true
+            timeout 5s adb logcat -d -s AndroidRuntime | tail -35 || true
+            grep -oE '(text|content-desc)="[^"]+"' "$RUNNER_TEMP/photo.xml" | head -40 || true
+          }
+          trap photo_failure ERR
           read_ui(){
             sleep 0.7
             adb shell uiautomator dump /sdcard/photo.xml
@@ -384,9 +432,9 @@ jobs:
         if: failure()
         run: |
           tail -40 "$RUNNER_TEMP/emulator.log" || true
-          adb devices
-          adb logcat -d -s AndroidRuntime | tail -50 || true
-          adb exec-out screencap -p > out/screens/Failure.png || true
+          timeout 5s adb devices || true
+          timeout 7s adb logcat -d -s AndroidRuntime | tail -50 || true
+          timeout 6s adb exec-out screencap -p > out/screens/Failure.png || true
           if test -s "$RUNNER_TEMP/view.xml"; then
             grep -o 'text="[^"]*"' "$RUNNER_TEMP/view.xml" | tail -32 || true
           fi
@@ -398,40 +446,3 @@ jobs:
           path: out/screens/*.png
           retention-days: 1
           if-no-files-found: error
-
-      - name: Verify motion on all one hundred faces
-        if: always()
-        run: |
-          set -eu
-          mkdir -p out/proof
-          cp tests/MotionProof.java.fixture out/MotionProof.java
-          jar="$ANDROID_HOME/platforms/android-35/android.jar"
-          javac -source 11 -target 11 -d out/proof -cp "$jar" out/MotionProof.java DialMark.java Signature.java KineticArt.java DialLettering.java LoopVideo.java A9504.java tests/MotionFixture.java
-          "$ANDROID_HOME/build-tools/35.0.0/d8" --lib "$jar" --min-api 31 --output out/proof.zip out/proof/in/aurawear/lab/*.class
-          bt="$ANDROID_HOME/build-tools/35.0.0"
-          echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="in.aurawear.motionproof"><uses-sdk android:minSdkVersion="31" android:targetSdkVersion="34"/><application android:debuggable="true"><activity android:name="in.aurawear.lab.MotionProof" android:exported="true"/></application></manifest>' > out/AndroidManifest.xml
-          "$bt/aapt2" link -I "$jar" --manifest out/AndroidManifest.xml -o out/motion.apk
-          (cd out && unzip -o proof.zip classes.dex && zip -q motion.apk classes.dex)
-          "$bt/apksigner" sign --ks out/test.p12 --ks-pass pass:android out/motion.apk
-          adb install out/motion.apk
-          adb shell am start -W -n in.aurawear.motionproof/in.aurawear.lab.MotionProof
-          for i in $(seq 1 210); do
-            if adb shell run-as in.aurawear.motionproof test -f files/motion/done; then break; fi
-            sleep 1
-          done
-          adb logcat -d -s MotionProof AndroidRuntime | tail -40
-          adb exec-out run-as in.aurawear.motionproof tar -C files -cf - motion | tar -C out -xf -
-          test -f out/motion/done
-          test "$(find out/motion -name '*.png' | wc -l)" -eq 100
-          test -s out/motion/demo.mp4
-          test -s out/motion/analog.mp4
-          test -s out/motion/voyager.mp4
-          grep -F "100 motion packages" out/motion/voyager.txt
-          cat out/motion/voyager.txt
-      - name: Store motion review
-        if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: motion-proof
-          path: out/motion/
-          retention-days: 1

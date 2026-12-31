@@ -58,8 +58,10 @@ final class Signature {
   c.save();c.translate(w*.5f,h*.5f);float k=min(w,h)/480f;c.scale(k,k);c.clipPath(mask);
   float t=phase*TAU;
   art.draw(c,t);
-  float kinematics=t+id*.347f+.16f*s(t);
-  art.jewel(c,202*s(kinematics),-202*q(kinematics),4+v*.8f,art.glint);
+  if(f==0||f==7){
+   float kinematics=t+id*.347f+.16f*s(t);
+   art.jewel(c,202*s(kinematics),-202*q(kinematics),4+v*.8f,art.glint);
+  }
   if(now!=null&&id<50){
    pen(0x44040710,0);c.drawCircle(0,0,240,p);
    crown(c,now.get(11),now.get(12),now.get(13)+now.get(14)/1000f,now.get(5));
@@ -174,7 +176,7 @@ final class Signature {
    pen(i%3==0?a:-1,0);p.setTypeface(lettering.dial);p.setTextSize(mode==2?20:mode==1?34:24);
    c.drawText(str,x,y+8,p);
   }
-  brand.draw(c,-75,false,a,DialMark.AURA,108);lettering.badge(c,0,-103,a);
+  lettering.signature(c,-81,a);
   text(c,number[day],0,100,25,-1);
   if(f%2==0){
    pen(alpha(art.glint,212),2);c.drawRoundRect(-26,74,26,108,10,10,p);

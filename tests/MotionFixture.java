@@ -30,12 +30,15 @@ final class MotionFixture {
   b.putInt(15,-1);
   int bank=b.getInt(92),off=320;
   b.putShort(bank+64,(short)46);
-  int w=stacked?56:38,h=stacked?100:76;
+  // Native A9504 glyph dimensions, without any of the source pixels.
+  int[] widths=stacked?new int[]{73,36,66,69,77,69,71,70,72,71}:new int[]{50,25,44,47,51,47,47,47,49,47};
+  int[] heights=stacked?new int[]{111,107,109,109,107,109,109,108,111,109}:new int[]{72,69,71,70,69,70,70,70,72,71};
   for(int d=0;d<10;d++){
+   int w=widths[d],h=heights[d];
    int tab=bank+86+d*3;
    for(int k=0;k<3;k++)b.put(tab+k,(byte)(off>>>(8*k)));
    b.put(bank+off+2,(byte)w).put(bank+off+3,(byte)h);
-   off+=6+w*h/2;
+   off+=6+(w*h+1)/2;
   }
   b.putInt(4,A9504.sum(raw));
   return raw;
@@ -62,5 +65,28 @@ final class MotionFixture {
    hashes.add(Arrays.hashCode(Arrays.copyOfRange(data,p+off,p+start)));
   }
   if(p+start!=data.length||hashes.size()!=10)throw new AssertionError("Static or trailing bytes");
+ }
+ // Independently decode the RGB565 rows produced by the motion writer.
+ static void decode(byte[] wf,int frame,int[] into){
+  ByteBuffer b=ByteBuffer.wrap(wf).order(ByteOrder.LITTLE_ENDIAN);
+  int base=b.getInt(48),image=base+b.getInt(base+24+4*frame);
+  int w=b.getShort(image+4),rows=image+18+2*w,stride=b.getShort(image+10);
+  for(int y=0;y<w;y++){
+   int p=rows+y*stride+b.getShort(image+16+y*2),limit=rows+(y+1)*stride+b.getShort(image+18+y*2);
+   int x=0;
+   while(p<limit){
+    int t=wf[p++]&255,run=t&63;
+    if(t<128||run<1||x+run>w)throw new AssertionError("RGB565 row");
+    int color=0;
+    for(int i=0;i<run;i++){
+     if(i==0||t>=192){
+      int v=b.getShort(p)&65535;p+=2;
+      color=0xff000000|((v&0xf800)<<8)|((v&0x07e0)<<5)|((v&31)<<3);
+     }
+     into[y*w+x++]=color;
+    }
+   }
+   if(x!=w||p!=limit)throw new AssertionError("Incomplete frame "+frame);
+  }
  }
 }

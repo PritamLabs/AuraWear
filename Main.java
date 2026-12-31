@@ -39,7 +39,7 @@ public class Main extends Activity {
  GradientDrawable shape(int color,int radius){
   GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;
  }
- final int[] glyphs={R.drawable.watch,R.drawable.fitness,R.drawable.alerts,R.drawable.settings,R.drawable.lab};
+ final int[] glyphs={R.drawable.home,R.drawable.fitness,R.drawable.alerts,R.drawable.settings,R.drawable.lab};
  GradientDrawable panel(int start,int end,int border,int radius){
   GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{start,end});
   d.setCornerRadius(dp(radius));d.setStroke(dp(1),border);return d;
@@ -810,6 +810,7 @@ public class Main extends Activity {
  final String[] tabs={"Home","Fitness","Alerts","Settings","Lab"};
  final String[] titles={"‹  Device","Fitness","Wrist tools","Settings","Connection lab"};
  final ImageView[] nav=new ImageView[5];
+ final TextView[] navLabels=new TextView[5];
  final LinearLayout[] sheets=new LinearLayout[5];
  GlassPager pager;
  TextView settingText;
@@ -826,8 +827,9 @@ public class Main extends Activity {
   tab=index;if(index==2&&alertText!=null)wristPanel.render();if(index==1)refreshSchedule();
   for(int i=0;i<nav.length;i++){
    boolean active=i==index;
-   nav[i].setColorFilter(active?0xffffffff:0xfff4f3f6);
-   nav[i].setSelected(active);
+   nav[i].setColorFilter(active?0xffffb067:0xffb9b6bf);
+   navLabels[i].setTextColor(active?0xffffd6af:0xffc5c1cd);
+   nav[i].setSelected(active);pager.dock.getChildAt(i).setSelected(active);
   }
   pager.settle(index);ui.removeCallbacks(pulse);pulse.run();
   if(motion()){
@@ -858,12 +860,20 @@ public class Main extends Activity {
    brand.addView(mark,dp(48),dp(48));brand.setPadding(dp(3),0,dp(3),dp(14));sheet.addView(brand,-1,-2);
    if(i==0)heading.setOnClickListener(v->dashboard.device(false));
    ImageView item=nav[i]=new ImageView(this);
-   item.setContentDescription(tabs[i]);item.setTooltipText(tabs[i]);
+
    item.setImageDrawable(getDrawable(glyphs[i]).mutate());
    item.setScaleType(ImageView.ScaleType.FIT_CENTER);
-   item.setPadding(dp(6),dp(11),dp(6),dp(11));
-   item.setOnClickListener(v->{if(index==0&&dashboard!=null)dashboard.device(false);if(tab==index)pager.screens[index].smoothScrollTo(0,0);select(index);});
-   pager.dock.addView(item,new LinearLayout.LayoutParams(0,dp(48),1));
+   item.setPadding(dp(6),dp(2),dp(6),0);
+   View.OnClickListener selectTab=v->{if(index==0&&dashboard!=null)dashboard.device(false);if(tab==index)pager.screens[index].smoothScrollTo(0,0);select(index);};
+   LinearLayout tabButton=new LinearLayout(this);tabButton.setOrientation(1);tabButton.setGravity(Gravity.CENTER);
+   tabButton.setOnClickListener(selectTab);tabButton.setContentDescription(tabs[i]);tabButton.setTooltipText(tabs[i]);
+   tabButton.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+   item.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);item.setClickable(false);
+   tabButton.addView(item,-1,dp(25));
+   TextView label=navLabels[i]=new TextView(this);label.setText(tabs[i]);label.setGravity(Gravity.CENTER);
+   label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+   label.setSingleLine();label.setIncludeFontPadding(false);label.setAutoSizeTextTypeUniformWithConfiguration(8,11,1,2);
+   tabButton.addView(label,-1,dp(17));pager.dock.addView(tabButton,new LinearLayout.LayoutParams(0,dp(48),1));
   }
   setContentView(pager);
  }

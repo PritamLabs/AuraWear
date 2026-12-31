@@ -7,14 +7,20 @@ public class MotionProof extends android.app.Activity {
   super.onCreate(state);
   new Thread(()->{
    try{File dir=new File(getFilesDir(),"motion");render(dir);new File(dir,"done").createNewFile();}
-   catch(Throwable e){android.util.Log.e("MotionProof","Failure",e);}
+   catch(Throwable e){
+    android.util.Log.e("MotionProof","Failure",e);
+    try{new File(getFilesDir(),"motion/failed").createNewFile();}catch(IOException ignored){}
+   }
   }).start();
  }
  public static void render(File dir)throws Exception{
   dir.mkdirs();
   Calendar cal=Calendar.getInstance();cal.set(2026,6,18,10,8,25);
   Bitmap a=Bitmap.createBitmap(256,256,Bitmap.Config.ARGB_8888),b=a.copy(Bitmap.Config.ARGB_8888,true);
-  Set<Integer> hashes=new HashSet<>();
+  Set<Integer> hashes=new HashSet<>(),marks=new HashSet<>(),fonts=new HashSet<>();
+  Bitmap review=Bitmap.createBitmap(1152,1152,Bitmap.Config.ARGB_8888);
+  Canvas sheet=new Canvas(review);sheet.drawColor(0xff0c0d11);
+  int[] feature={50,51,52,57,67,70,80,87,97};
   int[] px=new int[256*256];
   if(Signature.names.length!=100||new HashSet<>(Arrays.asList(Signature.names)).size()!=100)throw new AssertionError();
   Bitmap stamp=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
@@ -28,8 +34,9 @@ public class MotionProof extends android.app.Activity {
    // white pixels and check the complete mark stays clear of the clock zone.
    for(int layout=0;layout<7;layout++){
     stamp.eraseColor(Color.TRANSPARENT);
-    sig.brand.watch(stampCanvas,layout,i<50,Color.WHITE,DialMark.AURA);
+    sig.lettering.signature(stampCanvas,DialMark.centre(layout),Color.WHITE);
     stamp.getPixels(coverage,0,466,0,0,466,466);
+    if(layout==0&&!marks.add(Arrays.hashCode(coverage)))throw new AssertionError("Duplicate signature "+i);
     int left=466,right=-1,bright=0,centre=layout==6?57:layout%2==0?389:83;
     for(int j=0;j<coverage.length;j++){
      int v=coverage[j];if((v>>>24)<128)continue;
@@ -37,9 +44,8 @@ public class MotionProof extends android.app.Activity {
      if((x-233)*(x-233)+(y-233)*(y-233)>=200*200||
         (layout==6?y>72:layout%2==0?y<345:y>103))
       throw new AssertionError("Mark overlaps clock or ring "+i+" / "+layout);
-     if(Math.abs(y-centre)<=10&&(v&255)>180){
-      left=Math.min(left,x);right=Math.max(right,x);bright++;
-     }
+     left=Math.min(left,x);right=Math.max(right,x);
+     if(Math.abs(y-centre)<=10&&(v&255)>180)bright++;
     }
     if(bright<100||Math.abs(left+right-465)>4)throw new AssertionError("Off-centre mark "+i+" / "+layout);
    }
@@ -55,6 +61,8 @@ public class MotionProof extends android.app.Activity {
   Canvas canvas=new Canvas(frame);
   byte[] regular=MotionFixture.withDigits(false),stacked=MotionFixture.withDigits(true);
   try(PrintWriter report=new PrintWriter(new File(dir,"voyager.txt"))){
+   int[] reference=new int[rgb.length],next=new int[rgb.length];
+   int minPixels=rgb.length;
    report.println("700 on-panel signature placements • 100 presets x 7 layouts passed");
    for(int id=0;id<Signature.names.length;id++){
     Signature art=new Signature(id);
@@ -64,12 +72,14 @@ public class MotionProof extends android.app.Activity {
     byte[] seed=layout==6?stacked:regular;
     if(id>=50){
      seed=A9504.clock(seed,art.a,art::glyph);
-     Set<Integer> digits=new HashSet<>();
+     Set<Integer> digits=new HashSet<>();int shape=1;
      for(int d=0;d<10;d++){
       int r=A9504.record(seed,d),n=(seed[r+2]&255)*(seed[r+3]&255)/2;
       byte[] pixels=Arrays.copyOfRange(seed,r+6,r+6+n);
+      shape=31*shape+Arrays.hashCode(pixels);
       if(Arrays.equals(pixels,new byte[n])||!digits.add(Arrays.hashCode(pixels)))throw new AssertionError("Missing or repeated glyph "+id+" / "+d);
      }
+     if(!fonts.add(shape))throw new AssertionError("Duplicate numeral set "+id);
     }
     byte[] wf=A9504.motion(seed,k->{
      frame.eraseColor(Color.BLACK);
@@ -79,9 +89,33 @@ public class MotionProof extends android.app.Activity {
      return rgb;
     });
     MotionFixture.read(wf);
+    MotionFixture.decode(wf,0,reference);
+    Set<Integer> encoded=new HashSet<>();encoded.add(Arrays.hashCode(reference));
+    int most=0;
+    for(int k=1;k<A9504.FRAMES;k++){
+     MotionFixture.decode(wf,k,next);
+     if(!encoded.add(Arrays.hashCode(next)))throw new AssertionError("Duplicate decoded image "+id);
+     int changed=0;
+     for(int i=0;i<next.length;i++){
+      int l=reference[i],r=next[i];
+      if(Math.abs((l&255)-(r&255))+Math.abs((l>>8&255)-(r>>8&255))+Math.abs((l>>16&255)-(r>>16&255))>=55)changed++;
+     }
+     most=Math.max(most,changed);
+    }
+    minPixels=Math.min(minPixels,most);
+    if(most<900)throw new AssertionError("Too little physical movement "+id+" "+most);
+    for(int j=0;j<feature.length;j++)if(feature[j]==id){
+     frame.setPixels(reference,0,466,0,0,466,466);
+     canvas.save();canvas.translate(233,233);art.lettering.clock(canvas,layout,art.a,cal,true);canvas.restore();
+     int x=j%3*384+12,y=j/3*384+12;
+     sheet.save();Path cut=new Path();cut.addCircle(x+180,y+180,180,Path.Direction.CW);
+     sheet.clipPath(cut);sheet.drawBitmap(frame,null,new Rect(x,y,x+360,y+360),new Paint(3));sheet.restore();
+    }
     if(Signature.names[id].equals("Voyager"))
      report.println("Voyager • synthetic WF • "+A9504.FRAMES+" frames • animation starts at "+A9504.buffer(wf).getInt(48)+" of "+wf.length+" bytes");
    }
+   report.println("Digit banks "+fonts.size()+" • signatures "+marks.size()+" • least peak pixel change "+minPixels);
+   try(FileOutputStream out=new FileOutputStream(new File(dir,"DigitalGallery.png"))){review.compress(Bitmap.CompressFormat.PNG,100,out);}
    report.println("100 motion packages • 10 samples each • no phone clock in the frame data");
   }
   LoopVideo.encode(51,new File(dir,"voyager.mp4"),true,n->{});

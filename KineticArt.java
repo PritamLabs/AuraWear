@@ -11,7 +11,7 @@ final class KineticArt {
  final Paint p;
  final Path path=new Path();
  final Shader sky,foil;
- final float offset;
+ float offset;
  static final int[] accents={0xffff9c6b,0xff8b92ff,0xffff69ac,0xff4effbf,0xff63eaff,0xffff7d50,0xffffcf59,0xffdd68ff,0xff56e6fc,0xffff4a88};
  KineticArt(Signature face){
   art=face;id=face.id;analog=id<50;n=id%50;hot=art.a;cool=art.b;p=art.p;
@@ -68,6 +68,16 @@ final class KineticArt {
  }
  void space(Canvas c,float t){
   stars(c,t,52);
+  if(n==0&&!analog){
+   // The arms rotate around the luminous core at different speeds.
+   c.translate(-12,offset*.74f);c.rotate(-23);c.scale(1.16f,.72f);
+   for(int arm=0;arm<4;arm++)for(int j=0;j<43;j++){
+    float r=24+4.7f*j,a=arm*TAU/4+4.5f*q(.035f*j)+t+.19f*s(t+arm+j);
+    float x=r*q(a),y=r*s(a);
+    pen(alpha(arm%2==0?hot:glint,245-4*j),0);c.drawCircle(x,y,10-j*.18f,p);
+   }
+   sun(c,0,0,18);return;
+  }
   if(n==0){
    c.rotate(analog?35:-20);sun(c,0,0,analog?80:53);
    for(int i=0;i<4;i++){
@@ -79,7 +89,17 @@ final class KineticArt {
    if(analog){
     sun(c,14,14,147);pen(0xff090e23,0);c.drawCircle(57+21*s(t),-15+14*q(t),142,p);
     arc(c,185,180+30*s(t),68,glint,3);
-   }else{art.scene(c,t);jewel(c,142*s(t),61*q(t),10,glint);}
+   }else{
+    // Two ships follow separate tracks. Hulls follow the tangent to each orbit.
+    c.rotate(-18);c.scale(1,.97f);
+    for(int k=0;k<3;k++){
+     float r=162+k*27,a=t*(k==1?-1:1)+k*2.1f;
+     arc(c,r,0,360,alpha(hot,65),2);arc(c,r,57.29578f*a-46,44,k==1?hot:glint,4);
+     c.save();c.rotate(a*57.29578f);c.translate(r,0);if(k==1)c.scale(1,-1);
+     path.rewind();path.moveTo(0,17);path.lineTo(-11,-10);path.lineTo(0,-5);path.lineTo(11,-10);path.close();
+     pen(k==1?hot:Color.WHITE,0);c.drawPath(path,p);pen(glint,4);c.drawLine(0,-9,0,-18-6*q(t*3+k),p);c.restore();
+    }
+   }
   }else if(n==2){
    c.rotate(analog?25:-27);c.translate(0,offset*.65f);
    sun(c,0,0,86);pen(0xff16132b,0);c.drawCircle(15,-9,81,p);
@@ -230,7 +250,20 @@ final class KineticArt {
   }
  }
  void tide(Canvas c,float t){
-  if(n==30){art.scene(c,t);return;}
+  if(n==30){
+   c.translate(0,offset*.58f);sun(c,-75,-36+8*s(t),34);
+   c.save();c.translate(60+39*s(t),-3+11*q(2*t));c.rotate(8*q(t));
+   path.rewind();path.moveTo(-35,-9);path.lineTo(-6,-71);path.lineTo(-6,-9);path.close();
+   path.moveTo(2,-8);path.lineTo(2,-56);path.lineTo(35,-8);path.close();
+   pen(0xfff3f7ff,0);c.drawPath(path,p);pen(glint,9);c.drawLine(-36,1,36,1,p);c.restore();
+   for(int j=0;j<9;j++){
+    path.rewind();path.moveTo(-250,260);
+    for(int x=-250;x<=250;x+=8)path.lineTo(x,14+j*22+12*q(t*2+x*.041f+j*.26f)+5*s(x*.021f-t*3));
+    path.lineTo(250,260);path.close();pen(0xff0d1535,0);c.drawPath(path,p);
+    pen(alpha(cool,160-13*j),0);c.drawPath(path,p);pen(j%3==0?hot:glint,2.3f);c.drawPath(path,p);
+   }
+   return;
+  }
   if(n==31){
    c.rotate(analog?-24:28);
    for(int i=0;i<120;i++){
@@ -268,14 +301,22 @@ final class KineticArt {
   }
   stars(c,t,33);
   if(n==37){
-   for(int i=0;i<98;i++){
-    float x=5*i-242,y=offset+48*q(t+x*.022f)+18*s(x*.063f-t);
-    pen(alpha(i%3==0?glint:hot,92),4);c.drawLine(x,y,x+13,y-91+48*s(t+x*.019f),p);
+   for(int j=0;j<3;j++)for(int i=0;i<98;i++){
+    float x=5*i-242,y=offset*.7f+60*q(t+x*.021f+j*.68f)+18*s(x*.055f-2*t)+28*j;
+    pen(alpha(j==0?0xff57ffd1:j==1?0xff78b6ff:0xffdc7aff,116),5);
+    c.drawLine(x,y,x+13,y-91+48*s(t+x*.019f+j*.7f),p);
+   }
+   for(int i=0;i<18;i++){
+    float x=30*i-245,y=130+31*s(i*73);
+    path.rewind();path.moveTo(x,y);path.lineTo(x+48,250);path.lineTo(x-52,250);path.close();
+    pen(i%2==0?0xff0e1430:0xff050a20,0);c.drawPath(path,p);
    }return;
   }
   if(n==38){
    for(int i=1;i<12;i++){
-    float r=((i+t/TAU+12)%11)*23;polygon(c,4,r,t*.5f+i*.2f,i%2==0?glint:hot,1+r*.023f);
+    // A complete cycle maps every layer to itself, including the loop seam.
+    float r=((i+11*t/TAU+22)%11)*23;
+    polygon(c,4,r,t*.5f+i*.2f,alpha(i%2==0?glint:hot,(int)min(255,5*min(r,253-r))),1+r*.023f);
    }return;
   }
   for(int i=0;i<140;i++){

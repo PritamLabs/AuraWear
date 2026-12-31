@@ -202,7 +202,11 @@ final class A9504 {
   if(pixels.length!=w*w||extra==1)throw new IllegalArgumentException();
   b.position(base);
   boolean[] cut=new boolean[w+1];
-  long[] rank=new long[w-1];
+  // The photo banks retain the established encoder. Motion uses a counting
+  // histogram with fixed 32-pixel anchors to reserve more cuts for thin lines.
+  boolean moving=stride==STRIDE&&end-p==FRAME_SIZE;
+  int[] histogram=moving?new int[256]:null,score=moving?new int[w]:null;
+  long[] rank=moving?null:new long[w-1];
   for(int y=0;y<=w;y++){
    int delta=b.position()-base-y*stride;
    if((short)delta!=delta)throw new IllegalArgumentException();
@@ -214,15 +218,37 @@ final class A9504 {
     count--;start=2;
    }
    Arrays.fill(cut,false);cut[w]=true;
-   int length=w-start-1;
-   for(int x=start+1;x<w;x++){
-    int l=pixels[row+x-1],r=pixels[row+x];
-    int diff=Math.abs((l&255)-(r&255))+Math.abs((l>>8&255)-(r>>8&255))+Math.abs((l>>16&255)-(r>>16&255));
-    int score=(x%16==0?10000:diff*4+Integer.numberOfTrailingZeros(x));
-    rank[x-start-1]=((long)score<<32)|x;
+   if(moving){
+    Arrays.fill(histogram,0);
+    int want=count-1;
+    for(int x=1;x<w;x++){
+     if(x%32==0){cut[x]=true;want--;continue;}
+     int l=pixels[row+x-1],r=pixels[row+x];
+     int diff=Math.abs((l&255)-(r&255))+Math.abs((l>>8&255)-(r>>8&255))+Math.abs((l>>16&255)-(r>>16&255));
+     int bin=Math.min(255,(diff>>1)+Integer.numberOfTrailingZeros(x));
+     histogram[bin]++;score[x]=bin;
+    }
+    int level=255;
+    while(level>0&&histogram[level]<want)want-=histogram[level--];
+    // Spread exact ties across the row, including the right edge.
+    for(int x=1,acc=0;x<w;x++){
+     if(cut[x])continue;
+     if(score[x]>level)cut[x]=true;
+     else if(score[x]==level&&(acc+=want)>=histogram[level]){
+      cut[x]=true;acc-=histogram[level];
+     }
+    }
+   }else{
+    int length=w-start-1;
+    for(int x=start+1;x<w;x++){
+     int l=pixels[row+x-1],r=pixels[row+x];
+     int diff=Math.abs((l&255)-(r&255))+Math.abs((l>>8&255)-(r>>8&255))+Math.abs((l>>16&255)-(r>>16&255));
+     int priority=(x%16==0?10000:diff*4+Integer.numberOfTrailingZeros(x));
+     rank[x-start-1]=((long)priority<<32)|x;
+    }
+    Arrays.sort(rank,0,length);
+    for(int j=1;j<count;j++)cut[(int)rank[length-j]]=true;
    }
-   Arrays.sort(rank,0,length);
-   for(int j=1;j<count;j++)cut[(int)rank[length-j]]=true;
    for(int x=start;x<w;){
     int left=x,r=0,g=0,blue=0;
     do{int c=pixels[row+x++];r+=c>>16&255;g+=c>>8&255;blue+=c&255;}while(!cut[x]);

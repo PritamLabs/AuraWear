@@ -45,7 +45,7 @@ final class Dashboard {
   home=new LinearLayout(a);home.setOrientation(1);sheet.addView(home,0,new LinearLayout.LayoutParams(-1,-2));
   LinearLayout bar=a.horizontal(home);bar.setGravity(Gravity.CENTER_VERTICAL);inset(bar,2,8);
   LinearLayout head=column(bar);weight(head);
-  name=label(head,"",22,a.paper);
+  name=label(head,"",22,a.paper);name.setSingleLine();name.setEllipsize(android.text.TextUtils.TruncateAt.END);
   status=label(head,"",13,a.accent);
   head.setContentDescription("Your device");head.setMinimumHeight(dp(52));
   head.setOnClickListener(v->deviceSheet());
@@ -58,6 +58,7 @@ final class Dashboard {
   inset(top,6,0);caption=label(top,"",12,honey);weight(caption);caption.setLetterSpacing(.12f);
   action(top,"Edit goal",a::chooseGoal);
   LinearLayout line=a.horizontal(hero);line.setGravity(Gravity.CENTER_VERTICAL);
+  line.setContentDescription("Open activity details");
   ring=new Ring();line.addView(ring,dp(72),dp(72));
   LinearLayout nums=column(line);weight(nums);nums.setPadding(dp(16),0,0,0);
   main=label(nums,"—",36,a.paper);main.setSingleLine();main.setAutoSizeTextTypeUniformWithConfiguration(16,36,1,2);
@@ -81,6 +82,7 @@ final class Dashboard {
    cell.setOnClickListener(x->details(0));
   }
   dots=action(home,"",this::flip);dots.setContentDescription("Switch between steps and sleep");
+  dots.setMinHeight(dp(44));dots.setTextSize(13);
   line.setOnTouchListener(new View.OnTouchListener(){
    float x,y;boolean vertical;
    public boolean onTouch(View v,MotionEvent e){
@@ -126,6 +128,7 @@ final class Dashboard {
    inset(item,3,6);
    ImageView mark=icon(item,icons[i],33,4);mark.setColorFilter(i==1?0xffffb067:0xffffc089);
    TextView t=label(item,titles[i],14,a.paper);t.setGravity(Gravity.CENTER);
+   t.setSingleLine();t.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,2);t.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(26)));
    if(i==0){syncButton=item;syncIcon=mark;syncTitle=t;}
    item.setOnClickListener(v->{if(k==0)runSync(syncChoice());else if(k==1)new FaceStore(a).open();else device(true);});
   }
@@ -142,8 +145,12 @@ final class Dashboard {
   LinearLayout card=new LinearLayout(a);card.setOrientation(1);inset(card,22,18);
   card.setBackground(a.panel(0xff201d1c,0xff111113,0x33ffffff,26));
   LinearLayout row=a.horizontal(card);weight(label(row,"Your device",23,a.paper));action(row,"Close",d::dismiss);
-  label(card,enable?"Bluetooth is off":name.getText().toString(),18,honey);
-  label(card,enable?"Turn on Bluetooth to connect your watch.":status.getText().toString(),15,a.gray);
+  LinearLayout deviceRow=a.horizontal(card);deviceRow.setGravity(Gravity.CENTER_VERTICAL);inset(deviceRow,6,10);
+  deviceRow.setBackground(a.shape(enable?0x42c94e3a:0x222ecdae,20));
+  ImageView badge=icon(deviceRow,R.drawable.watch,55,9);badge.setColorFilter(enable?0xffff9179:0xff8ef3cb);
+  LinearLayout lines=column(deviceRow);weight(lines);
+  label(lines,enable?"Bluetooth is off":link==null?"Optimus 2 Pro":name.getText().toString().replace("  ⌄",""),18,a.paper);
+  label(lines,enable?"Turn on Bluetooth to connect.":link==null?"Connect your watch":status.getText().toString(),14,enable?0xffffaf92:0xff8ef3cb);
   a.button(card,enable?"Turn on Bluetooth":"Open device",()->{d.dismiss();device(true);if(enable)a.requestPower(false);});
   if(link!=null&&!enable)a.button(card,"Disconnect device",()->{
    if(link!=WatchLink.current||link.dial.active()){a.studio.note("Device changed or transfer in progress");return;}
@@ -170,10 +177,10 @@ final class Dashboard {
   int missing=connected&&!s.syncing&&!s.single?s.missing:0;
   Dialog dialog=new Dialog(a,android.R.style.Theme_Material_Dialog_NoActionBar);
   LinearLayout panel=new LinearLayout(a);panel.setOrientation(1);inset(panel,22,14);
-  panel.setBackground(a.panel(0xff252132,0xff131219,0x28dfccff,28));
+  panel.setBackground(a.panel(0xff271d18,0xff121113,0x37ffab65,28));
   LinearLayout title=a.horizontal(panel);title.setGravity(Gravity.CENTER_VERTICAL);
   weight(label(title,"Sync options",23,a.paper));action(title,"Done",dialog::dismiss);
-  label(panel,connected?s.syncStatus:"Connect your watch to read saved data.",14,a.gray);
+  TextView progress=label(panel,connected?s.syncStatus:"Connect your watch to read saved data.",14,a.gray);
   if(missing!=0){
    label(panel,"Missing  ·  "+s.missingNames(),14,0xffffcb98);
    a.button(panel,"Retry missing",()->{
@@ -181,12 +188,12 @@ final class Dashboard {
     dialog.dismiss();s.editing();s.sync(false,missing);a.refreshHealth();
    });
   }
-  label(panel,"Choose what the Home shortcut reads",14,a.accent);
+  label(panel,"Choose what the Home shortcut reads",14,honey);
   int[] pick={syncChoice()};TextView[] choices=new TextView[syncOptions.length];
   Runnable refresh=()->{
    for(int k=0;k<choices.length;k++){
     TextView item=choices[k];boolean on=k==pick[0];item.setSelected(on);
-    item.setBackground(a.shape(on?0xff493761:0x0bffffff,15));item.setTextColor(on?a.paper:a.gray);
+    item.setBackground(a.shape(on?0xff67391f:0x0bffffff,15));item.setTextColor(on?a.paper:a.gray);
     item.setText((on?"✓  ":"")+syncOptions[k]);
    }
   };
@@ -199,10 +206,23 @@ final class Dashboard {
   }
   refresh.run();label(panel,"Daily sync includes activity, heart rate, SpO₂ and stress. Sleep is a separate reading.",13,a.gray);
   Button start=a.button(panel,connected?"Sync now":"Open device",()->{dialog.dismiss();runSync(pick[0]);});
-  if(connected&&s.syncing){start.setText("Sync in progress");start.setEnabled(false);}
+  start.setTextColor(0xff251107);start.setBackground(a.shape(0xffffad67,24));
   ScrollView scroll=new ScrollView(a);scroll.addView(panel);dialog.setContentView(scroll);
   Window window=dialog.getWindow();window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));window.setGravity(Gravity.BOTTOM);
   dialog.show();window.setLayout(-1,-2);
+  // A previous sheet captured busy=true forever. Reflect the active session.
+  new Runnable(){
+   public void run(){
+    if(!dialog.isShowing()||a.isDestroyed())return;
+    TgSession live=a.session();
+    boolean online=live!=null&&live.owner.compatible();
+    boolean ready=!online||live.available()&&!live.locating;
+    Main.changed(progress,online?live.syncStatus:"Connect your watch to read saved data.");
+    Main.changed(start,!online?"Open device":ready?"Sync now":live.syncing?"Sync in progress":"Watch busy");
+    start.setEnabled(ready);start.setAlpha(ready?1f:.65f);
+    a.ui.postDelayed(this,650);
+   }
+  }.run();
  }
  void rename(){
   String who=prefs.getString("nickname","").trim();
@@ -254,7 +274,7 @@ final class Dashboard {
   boolean connected=s!=null&&s.owner.compatible(),busy=connected&&s.syncing;
   String line=connected?(s.level>=0?s.level+"% battery":"Connected"):"Set up watch";
   String watch=connected&&s.owner.label!=null&&!s.owner.label.trim().isEmpty()?s.owner.label:"Aura Wear";
-  Main.changed(name,watch+"  ⌄");name.setMaxLines(1);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+  Main.changed(name,watch+"  ⌄");
   Main.changed(status,busy?"Sync in progress…":connected?line:"Optimus 2 Pro   ·   Set up watch");
   status.setTextColor(connected?0xff76eabe:honey);
   int choice=syncChoice();
@@ -273,17 +293,18 @@ final class Dashboard {
   Main.changed(dots,k==0?"━━  •     Sleep  ›":"‹  Steps     •  ━━");
   int goal=prefs.getInt("goal",0);
   String today=java.time.LocalDate.now().toString();
-  boolean fresh=a.readings[k].getText().toString().contains(today);
+  boolean fresh=today.equals(datesFor(k));
   String value=a.figures[k].getText().toString();
   Main.changed(main,k==0&&!fresh?"—":value);
-  boolean todaySteps=a.readings[0].getText().toString().contains(today);
+  boolean todaySteps=today.equals(datesFor(0));
   for(int j=0;j<stats.length;j++)Main.changed(stats[j],todaySteps?totals[j]:"—");
   Main.changed(sub,k==0?(goal==0?"Set step goal":"/ "+String.format(Locale.getDefault(),"%,d",goal)+" steps"):datesFor(k));
   int steps=0;try{steps=Integer.parseInt(value);}catch(Exception ignored){}
-  ring.progress=k==0&&goal>0&&fresh?Math.min(1f,(float)steps/goal):0;ring.invalidate();
+  ring.show(k,k==0&&goal>0&&fresh?Math.min(1f,(float)steps/goal):0);
  }
+ static final java.util.regex.Pattern DAY=java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
  String datesFor(int k){
-  java.util.regex.Matcher m=java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}").matcher(a.readings[k].getText());
+  java.util.regex.Matcher m=DAY.matcher(a.readings[k].getText());
   return m.find()?m.group():"No record";
  }
  void reading(int k,String record,String value){
@@ -327,11 +348,16 @@ final class Dashboard {
   }
  }
  class Ring extends View{
-  float progress;
-  Ring(){super(Dashboard.this.a);}
+  float progress;int displayed=-1;
+  final Paint p=new Paint(3);
+  Ring(){super(Dashboard.this.a);p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);}
+  void show(int page,float value){
+   if(page==displayed&&value==progress)return;
+   displayed=page;progress=value;invalidate();
+  }
   protected void onDraw(Canvas c){
    float u=getWidth()/100f;c.scale(u,u);
-   Paint p=new Paint(3);p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+
    int color=tones[slide==0?0:3];p.setStrokeWidth(10);p.setColor(color&0xffffff|0x40000000);c.drawCircle(50,50,43,p);
    p.setColor(color);if(progress>0)c.drawArc(7,7,93,93,-90,progress*360,false,p);
    p.setStrokeWidth(3);

@@ -43,26 +43,26 @@ final class GlassPager extends FrameLayout {
   };
   dock.setPadding(a.dp(6),a.dp(3),a.dp(6),a.dp(3));
   android.graphics.drawable.GradientDrawable shell=new android.graphics.drawable.GradientDrawable(
-   android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x40ffffff,0x49141118,0x65040407,0x42242228});
-  shell.setCornerRadius(a.dp(27));shell.setStroke(a.dp(1),0x52ffffff);
+   android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xe926252a,0xea1e1e21,0xed19191f,0xf01d1c20});
+  shell.setCornerRadius(a.dp(27));shell.setStroke(a.dp(1),0x24ffffff);
   dock.setBackground(shell);dock.setClickable(true);
   LayoutParams lp=new LayoutParams(-1,a.dp(54),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
   lp.bottomMargin=a.dp(16);addView(dock,lp);
-  lens.setShader(new LinearGradient(0,0,0,a.dp(54),new int[]{0x95ffffff,0x55ffffff,0x42ffffff,0x68ffffff},null,Shader.TileMode.CLAMP));
+  lens.setShader(new LinearGradient(0,0,0,a.dp(54),new int[]{0x3fffffff,0x21ffffff,0x1affffff,0x26ffffff},null,Shader.TileMode.CLAMP));
   rim.setStyle(Paint.Style.STROKE);rim.setStrokeWidth(a.dp(1));
-  rim.setShader(new LinearGradient(0,0,0,a.dp(54),0xbaffffff,0x50ffffff,Shader.TileMode.CLAMP));
+  rim.setShader(new LinearGradient(0,0,0,a.dp(54),0x55ffffff,0x1bffffff,Shader.TileMode.CLAMP));
  }
  @Override protected void onMeasure(int w,int h){
   int width=MeasureSpec.getSize(w);
   LayoutParams lp=(LayoutParams)dock.getLayoutParams();
-  lp.width=Math.min(width,Math.min(host.dp(440),Math.max(host.dp(252),Math.round(width*.835f))));
+  lp.width=Math.min(width,Math.min(host.dp(440),Math.max(host.dp(252),Math.round(width*.91f))));
   super.onMeasure(w,h);
  }
  // Record the page once. Blur only a narrow strip beneath the dock.
  final RenderNode page=new RenderNode("Aura page"),glass=new RenderNode("Aura dock");
  final Path pill=new Path();
  @Override protected boolean drawChild(Canvas c,View child,long time){
-  if(child!=deck||!c.isHardwareAccelerated()||!isHardwareAccelerated()||dock==null||
+  if(child!=deck||!host.motion()||!c.isHardwareAccelerated()||!isHardwareAccelerated()||dock==null||
      dock.getWidth()==0||getWidth()==0||getHeight()==0 )return super.drawChild(c,child,time);
   page.setPosition(0,0,getWidth(),getHeight());
   RecordingCanvas frame=page.beginRecording();

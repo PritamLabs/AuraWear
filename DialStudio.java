@@ -95,6 +95,7 @@ final class DialStudio {
  void liveDigital(Canvas c,int w,int h,float phase){
   if(w<=0||h<=0)return;
   galleryTime.setTimeInMillis(System.currentTimeMillis());
+  gallery.art.offset=layoutIndex==6?0:layoutIndex%2==0?93:-93;
   gallery.draw(c,w,h,phase,null,true);
   gallery.overlay(c,w,h,layoutIndex,inks[clockTone],ticks,galleryTime,android.text.format.DateFormat.is24HourFormat(a));
  }
@@ -107,6 +108,7 @@ final class DialStudio {
    frameCanvas=new Canvas(frameOut);framePixels=new int[466*466];
   }
   frameOut.eraseColor(Color.BLACK);
+  sig.art.offset=layoutIndex==6?0:layoutIndex%2==0?93:-93;
   sig.draw(frameCanvas,466,466,k/(float)A9504.FRAMES,null,true);
   sig.overlay(frameCanvas,466,466,layoutIndex,inks[clockTone],ticks,null,true);
   frameOut.getPixels(framePixels,0,466,0,0,466,466);

@@ -1,7 +1,7 @@
 name: Verify
 on:
   push:
-    branches: [main, integrate-0.1.25, fix/selected-face-59, fix/repeat-motion-60, feature/photo-watchface-61, fix/motion-gallery-62]
+    branches: [main, integrate-0.1.25, fix/selected-face-59, fix/repeat-motion-60, feature/photo-watchface-61, fix/motion-gallery-62, fix/optimus-motion-63]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -53,11 +53,11 @@ jobs:
           set -eu
           if AURA_KEYSTORE=out/test.p12 AURA_STORE_PASS=android bash build.sh update > out/rejection.log 2>&1; then exit 1; fi
           grep -F 'Signer mismatch' out/rejection.log
-          test ! -e out/AuraWear-0.1.62.apk
-      - name: Check out 0.1.61 for the isolated upgrade test
+          test ! -e out/AuraWear-0.1.63.apk
+      - name: Check out 0.1.60 for the isolated upgrade test
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: e67d2371bd4f30a8a293c9660bbd1015b69ce535
+          ref: 541e071d9d574b0d08e0f3f356245e3457198b0a
           path: baseline
           persist-credentials: false
       - name: Build both versions with the same disposable identity
@@ -85,13 +85,17 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           adb start-server
-          "$ANDROID_HOME/emulator/emulator" @demo -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" @demo -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -cores 2 -memory 2048 > "$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
           export pid
           timeout 110 bash -c 'until adb -s emulator-5554 shell getprop sys.boot_completed | grep -q 1; do kill -0 "$pid" || exit 1; sleep 3; done' || { tail -40 "$RUNNER_TEMP/emulator.log"; exit 1; }
           adb shell input keyevent 82
           adb shell wm size 720x1520
           adb shell wm density 280
+          adb shell settings put global window_animation_scale 0.5
+          adb shell settings put global transition_animation_scale 0.5
+          adb shell settings put system screen_off_timeout 900000
+          adb shell svc power stayon true
       - name: Test in-place update with disposable keys and check screens
         run: |
           set -eux
@@ -103,7 +107,7 @@ jobs:
           adb shell am force-stop in.aurawear.lab
           adb install -r out/emulator-only.apk
           test "$before" = "$(adb shell pm list packages -U in.aurawear.lab)"
-          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=67 '
+          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=68 '
           adb shell am start -W -n in.aurawear.lab/.Main
           sleep 3
           mkdir -p out/screens
@@ -376,6 +380,16 @@ jobs:
           grep -o 'text="[^"]*"' "$RUNNER_TEMP/view.xml"
           grep -q 'All readings' "$RUNNER_TEMP/view.xml"
 
+      - name: Diagnose emulator failures
+        if: failure()
+        run: |
+          tail -40 "$RUNNER_TEMP/emulator.log" || true
+          adb devices
+          adb logcat -d -s AndroidRuntime | tail -50 || true
+          adb exec-out screencap -p > out/screens/Failure.png || true
+          if test -s "$RUNNER_TEMP/view.xml"; then
+            grep -o 'text="[^"]*"' "$RUNNER_TEMP/view.xml" | tail -32 || true
+          fi
       - name: Keep clean emulator screens for layout review
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

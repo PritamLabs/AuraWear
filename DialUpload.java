@@ -134,6 +134,13 @@ final class DialUpload {
   }
   pump();
  }
+ void activeUpdate(DialFlow expected,int revision,int key){
+  if(!choosing(expected)||!expected.motion||expected.revision!=revision)return;
+  if(!link.compatible()||link.tg.level<30||link.tg.level>100||!expected.chooseCurrent(key)){
+   stop("Selected face changed • nothing sent");return;
+  }
+  pump();
+ }
  void convertSlot(DialFlow expected,int revision,int key,boolean erase){
   if(!choosing(expected)||!expected.motion||expected.revision!=revision)return;
   if(!link.compatible()||link.tg.level<30||link.tg.level>100||!expected.chooseOther(key,erase)){
@@ -179,7 +186,9 @@ final class DialUpload {
        flow.id(flow.photoIndex())==completed.target&&flow.slots==completed.slots&&
        flow.installed==completed.installed+(completed.replacement==0?1:0)&&link.syncPrefs!=null)
      link.syncPrefs.edit().putString("lastPhoto",completed.target+"."+thumbnail).apply();
-    stop(flow.error==null?flow.compare(completed):"List unavailable • installation unconfirmed");return;
+    String result=flow.error==null?flow.compare(completed):"List unavailable • installation unconfirmed";
+    if(completed.motion&&flow.inventory!=null)result+="\nAfter • "+flow.slotTrace();
+    stop(result);return;
    }
    if(inspecting){
     String previous=link.syncPrefs==null?"":link.syncPrefs.getString("dialLastTarget","");

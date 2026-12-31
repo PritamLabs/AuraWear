@@ -62,7 +62,30 @@ final class DialFlow {
  // Convert a non-motion slot only via a separate, explicit action.
  // For an ordinary face we can request an update, never REMOVE it.
  // A photo slot may retain its type, so only reuse its confirmed vacant ID.
- boolean repurpose;
+ // A live update is separate from removal. Only explicitly replaceable
+ // ordinary/dynamic IDs may receive a type-1 OPEN while selected. No REMOVE.
+ boolean repurpose,liveUpdate;
+ int currentTarget(){
+  int i=activeFace();
+  return i<0?0:id(i);
+ }
+ boolean canUpdateCurrent(){
+  int i=activeFace();
+  return i>=0&&!freeOnly&&motionPin==0&&(flags(i)==3||flags(i)==7);
+ }
+ boolean chooseCurrent(int key){
+  if(stage!=Stage.CHOOSE||!canUpdateCurrent()||currentTarget()!=key||
+     confirmedChoice||removeSent||writing||waitReply)return false;
+  target=replacement=key;
+  liveUpdate=inPlace=confirmedChoice=true;
+  stage=Stage.LIST;return true;
+ }
+ String slotTrace(){
+  if(inventory==null)return "No slot list received";
+  StringBuilder text=new StringBuilder("IDs / flags");
+  for(int i=0;i<installed;i++)text.append("  ").append(id(i)).append('/').append(flags(i));
+  return text.toString();
+ }
  boolean otherTarget(int i){
   return motion&&!freeOnly&&validMotionList()&&i>=0&&i<installed
     &&(flags(i)==1||flags(i)==9||flags(i)==13)&&(motionPin==0||motionPin==id(i));
@@ -76,6 +99,7 @@ final class DialFlow {
  boolean validReplacement(){
   int i=indexOf(target);
   if(!motion||replacement!=target||target<=0||!confirmedChoice)return false;
+  if(liveUpdate)return inPlace&&!repurpose&&!removeSent&&canUpdateCurrent()&&target==currentTarget();
   return repurpose?otherTarget(i)&&(flags(i)==1)==inPlace:writableMotion(i);
  }
  boolean chooseMotion(int key,boolean direct){
@@ -86,6 +110,7 @@ final class DialFlow {
  }
  boolean refreshMotion(int pin){
   if(!motion||stage!=Stage.CHOOSE||confirmedChoice||removeSent||!validMotionList())return false;
+  if(pin!=0&&motionPin!=0&&motionPin!=pin)return false;
   if(pin!=0&&(activeFace()<0||id(activeFace())!=pin))return false;
   motionPin=pin;stage=Stage.LIST;return true;
  }
@@ -131,11 +156,11 @@ final class DialFlow {
  }
  int openCode=-1,verifyCode=-1,finishCode=-1;
  String receipt(){
-  if(motion&&target==0)return "Animation • no slot selected • 0 bytes sent";
+  if(motion&&target==0)return "Animation • no slot selected • 0 bytes sent\n"+slotTrace();
   if(deleteOnly)return "Delete ID "+target+(removed?" · removal confirmed":stillListed?" · still listed":removeSent?" · check watch":" · stopped before removal");
   String mode=motion?"Motion · 10 frames · type "+requestType()+" · WF "+A9504.buffer(file).getInt(48)+" + "+A9504.TRAILER+" B\n":"";
-  if(motion)mode+="WF sum "+Integer.toHexString(A9504.buffer(file).getInt(4))+" · "+(replacement==0?"new slot":"existing slot")+"\n";
-  if(motion&&replacement>0)mode+=(inPlace?"Same ID update • no removal":"Same ID reinstall")+"\n";
+  if(motion)mode+=slotTrace()+"\nWF sum "+Integer.toHexString(A9504.buffer(file).getInt(4))+" · "+(replacement==0?"new slot":"existing slot")+"\n";
+  if(motion&&replacement>0)mode+=(liveUpdate?"Current ID update • no removal":inPlace?"Same ID update • no removal":"Same ID reinstall")+"\n";
   return mode+(checking33?"REMOVE 33 • ":"")+(removeSent?(stillListed?"Face still listed • ":removed?"Removal confirmed • ":"Removal uncertain • check faces before retrying • "):"")+"Target ID "+target+" · Transfer "+confirmed+" / "+file.length+" B · packet "+chunk+" B · batch "+inWindow+"/"+window+" · OPEN "+(openCode<0?"—":openCode)+" · VERIFY "+(verifyCode<0?"—":verifyCode)+" · FINISH "+(finishCode<0?"—":finishCode);
  }
  String compare(DialFlow before){
@@ -157,12 +182,13 @@ final class DialFlow {
    else if(before.replacement>0){
     int slot=indexOf(before.target);
     if(added!=0||slot<0||installed!=before.installed)state="Unexpected slot change • check watch before retrying";
+    else if(unrelatedChange(before))state="Another slot changed • installation unconfirmed. Check your watch.";
     else state=motionResult(before.target,flags(slot),true);
    }
    else if(added==0)state="Motion ID "+before.target+" absent • install not confirmed. Do not retry.";
    else if(added!=1||id(newIndex)!=before.target)state="Unexpected ID • motion install not confirmed";
    else{
-    state=motionResult(before.target,flags(newIndex),false);
+    state=unrelatedChange(before)?"Another slot changed • installation unconfirmed. Check your watch.":motionResult(before.target,flags(newIndex),false);
    }
   }
   else if(before.replacement>0&&before.hasPhoto())state=added==0&&photoIndex()>=0&&id(photoIndex())==before.target?"Photo ID "+before.target+" listed again • verify artwork on watch":"Photo update uncertain • check watch";
@@ -173,10 +199,19 @@ final class DialFlow {
   else if(added!=0)state="List changed • result uncertain";
   return state+"\nFaces "+before.installed+" → "+installed+" / "+slots;
  }
+ // The watch may activate the new face during FINISH. Changing another
+ // slot's kind is never evidence of a successful replacement.
+ boolean unrelatedChange(DialFlow before){
+  for(int i=0;i<before.installed;i++){
+   int key=before.id(i),j=indexOf(key);
+   if(key!=before.target&&(j<0||((flags(j)^before.flags(i))&12)!=0))return true;
+  }
+  return false;
+ }
  static String motionResult(int id,int flags,boolean same){
   String tag=(same?"Same ID ":"ID ")+id+" listed · flags "+flags;
   if((flags&12)!=4||(flags&~15)!=0)
-   return tag+" • motion type unconfirmed"+((flags&12)==12?" • watch lists a photo":"")+". No still retry.";
+   return "Animation not confirmed. "+tag+" • motion type unconfirmed"+((flags&12)==12?" • watch lists a photo":"")+". No still retry.";
   return tag+((flags&2)==0?" • inactive. Select this face on the watch":" • active")+
    " • check playback and verify the artwork on your wrist.";
  }
@@ -359,7 +394,9 @@ final class DialFlow {
   }
   if(motion){
    if(!validMotionList()){fail(summary());return;}
-   if(motionPin>0&&!motionSwitch()&&!writableMotion(indexOf(motionPin))&&!otherTarget(indexOf(motionPin))){fail("Selected face is locked • no change");return;}
+   if(motionPin>0&&!motionSwitch()&&!writableMotion(indexOf(motionPin))&&!otherTarget(indexOf(motionPin))){
+    fail("ID "+motionPin+" is protected by the watch. Select a replaceable face. No change");return;
+   }
    // Keep the picker usable when full. The live face can be pinned,
    // then the user can switch on the watch and refresh this same list.
    stage=Stage.CHOOSE;return;
@@ -516,7 +553,9 @@ final class DialFlow {
    case OPEN:case FINISH:
     if(stage==Stage.OPEN)openCode=status;
     if(stage==Stage.FINISH)finishCode=status;
-    if(stage==Stage.OPEN&&status!=1&&motion&&inPlace)
+    if(stage==Stage.OPEN&&status!=1&&motion&&liveUpdate)
+     fail("Watch declined selected ID "+target+" (code "+status+"). Use Switch first for this ID. No file or deletion sent.");
+   else if(stage==Stage.OPEN&&status!=1&&motion&&inPlace)
      fail("watch code "+status+" • ID "+target+" declined an update. No deletion. Check available slots on your watch.");
     else if(stage==Stage.OPEN&&status!=1&&removed)fail("watch code "+status+" • ID "+target+" removed, upload declined • do not delete another face");
     else if(status!=1)fail("watch code "+status);else stage=stage==Stage.OPEN?Stage.FILE:Stage.DONE;

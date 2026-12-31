@@ -1,5 +1,6 @@
 """Run the service uploader against simulated Android callbacks and a single paired watch."""
 from pathlib import Path
+import sys
 from subprocess import run
 from tempfile import TemporaryDirectory
 
@@ -117,6 +118,20 @@ class Simulate {
   ok(0);assert f.stage==DialFlow.Stage.FINISH&&w.tg.last[7]==f.requestType();
   return sent;
  }
+ static void selected(byte[] b,int id,int target,byte[] initial,byte[] refreshed,byte[] after){
+  u.start(b,id);assert u.active()&&u.flow.motion;
+  reply(profile);reply(initial);DialFlow f=u.flow;
+  assert f.currentTarget()==target&&f.canUpdateCurrent()&&!f.room();
+  u.activeUpdate(f,f.revision-1,target);assert u.choosing(f);
+  u.activeUpdate(f,f.revision,target);reply(refreshed);
+  assert w.tg.last[7]==1&&f.target==target&&!f.removeSent;
+  assert stream(f,b,false)==b.length;
+  ok(1);w.fire(u.settle);reply(profile);reply(after);w.fire(u.settle);reply(after);
+  assert !u.active()&&!w.busy&&w.timers.isEmpty();
+  String report=w.syncPrefs.getString("dialMotionReport","");
+  assert report.contains("Same ID "+target)&&report.contains("FINISH 1")&&report.contains("After");
+  assert !report.contains("unconfirmed")&&!report.contains("photo");
+ }
  static void testPhoto(boolean replacing,boolean stacked,boolean missing,int color)throws Exception{
   byte[] vacant=ActiveSlotTest.list(1,3,2,1,3,1);
   byte[] b=MotionFixture.still(stacked);
@@ -161,7 +176,14 @@ class Simulate {
     testPhoto(replace,stacked,missing,tint);tests++;
    }
   System.out.println("Full simulated photo transfers passed "+tests+" scenarios, including a missing listing after FINISH");
-  run(first,false,false);run(next,true,false);run(next,true,true);
+  run(first,false,false);run(next,true,false);
+  byte[] full=ActiveSlotTest.list(1,3,2,1,3,1,4,13,5,1);
+  byte[] updated=ActiveSlotTest.list(1,7,2,1,3,1,4,13,5,1);
+  selected(first,51,1,full,ActiveSlotTest.list(4,13,3,1,5,1,1,3,2,1),updated);
+  byte[] switched=ActiveSlotTest.list(1,5,2,3,3,1,4,13,5,1);
+  selected(next,52,2,switched,switched,ActiveSlotTest.list(1,5,2,7,3,1,4,13,5,1));
+  System.out.println("Full watch, two selected IDs on one live session passed");
+  run(next,true,true);
   assert !w.busy&&w.timers.isEmpty()&&u.check()!=null;
   u.disconnected();assert u.check()==null&&u.mtu==0;
   System.out.println("Two uploads on one service, early/late replies, still guard, dropped final ACK and reconnect all passed");
@@ -180,4 +202,4 @@ with TemporaryDirectory() as tmp:
              "tests/DialTest.java", "tests/RepeatInstallTest.java"]
     run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-encoding", "UTF-8", "-d", tmp,
          *[str(root / f) for f in files], *stubs], cwd=tmp, check=True)
-    run(["java", "-ea", "-cp", tmp, "in.aurawear.lab.Simulate"], cwd=tmp, check=True)
+    run(["java", "-ea", "-cp", tmp, "in.aurawear.lab.Simulate", *[str(Path(f).resolve()) for f in sys.argv[1:]]], cwd=tmp, check=True)

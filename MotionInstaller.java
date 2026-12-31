@@ -16,7 +16,20 @@ final class MotionInstaller {
  volatile int generation;
  volatile boolean stopped;
  boolean picking;
- int frame;
+ int frame,layout,tint;
+ boolean ticks;
+ // Keep a single action in the same dialog while a health read is finishing.
+ void retry(int tag,String why,Runnable run){
+  if(!current(tag))return;
+  dialog.setMessage(why);
+  Button pick=dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+  pick.setText("Try again");
+  pick.setOnClickListener(v->{
+   if(!current(tag))return;
+   pick.setVisibility(android.view.View.GONE);run.run();
+  });
+  pick.setVisibility(android.view.View.VISIBLE);
+ }
  MotionInstaller(Main main){a=main;}
  void cancel(){
   generation++;stopped=true;picking=false;
@@ -32,7 +45,7 @@ final class MotionInstaller {
   WatchLink link=WatchLink.current;
   if(link!=null&&link.dial.active()){a.studio.note("A watch transfer is already running");return;}
   stopped=false;int tag=++generation;
-  frame=design.gallery.id;
+  frame=design.gallery.id;layout=design.layoutIndex;tint=design.clockTone;ticks=design.ticks;
   dialog=new AlertDialog.Builder(a).setTitle(Signature.names[frame]+" · Animation")
    .setMessage("Preparing ten animation frames…").setNegativeButton("Cancel",null)
    .setPositiveButton("Choose ZIP",null).create();
@@ -68,11 +81,15 @@ final class MotionInstaller {
   if(!current(tag))return;
   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(android.view.View.GONE);
   dialog.setMessage("Checking template and rendering ten frames…");
-  if(target.tg!=null)target.tg.editing();
+  if(target!=WatchLink.current||target.gatt!=gatt||!target.compatible()){
+   dialog.setMessage("Watch connection changed. Reconnect, then start a new install.");return;
+  }
+  target.tg.editing();
   final int id=frame;
   final A9504 cached=a.studio.pack;
   final DialStudio worker=new DialStudio(a);
   worker.preset(new Signature(id));worker.backgroundOnly=true;
+  worker.layoutIndex=layout;worker.clockTone=tint;worker.ticks=ticks;
   new Thread(()->{
    A9504 pack;
    try{pack=uri==null&&cached!=null?cached:a.studio.readPack(uri);}
@@ -95,22 +112,23 @@ final class MotionInstaller {
    dialog.setMessage("Watch changed or disconnected. Reconnect and try again.");return;
   }
   if(!a.foreground||WatchLink.screen!=a){
-   if(tries<180)a.ui.postDelayed(()->awaitIdle(tag,id,bytes,tries+1),500);
+   if(tries<300)a.ui.postDelayed(()->awaitIdle(tag,id,bytes,tries+1),500);
    else dialog.setMessage("Session expired. Nothing sent.");
    return;
   }
   target.tg.editing();
-  if(target.dial.active()){dialog.setMessage("Another watch transfer is in progress.");return;}
+  if(target.dial.active()){retry(tag,"A watch transfer is running. Wait for it to finish.",()->awaitIdle(tag,id,bytes,0));return;}
   if(!target.tg.available()||target.tg.locating||target.probe!=null){
-   if(tries>=180){dialog.setMessage("Watch still busy after 90 seconds. Finish the current task and try again.");return;}
-   if(tries%2==0)dialog.setMessage("Waiting for the watch • "+(90-tries/2)+" s\nSlot selection opens automatically when sync finishes.");
+   if(tries>=300){retry(tag,"The watch is still busy. Your animation is ready.",()->awaitIdle(tag,id,bytes,0));return;}
+   if(tries%2==0)dialog.setMessage((target.tg.syncing?"Finishing sync":"Waiting for the watch")+"  ·  "+(tries/2)+" s\nYour animation is ready. Slot selection opens automatically.");
    a.ui.postDelayed(()->awaitIdle(tag,id,bytes,tries+1),500);return;
   }
   String issue=target.dial.check();
-  if(issue!=null){dialog.setMessage(issue);return;}
+  if(issue!=null){retry(tag,issue,()->awaitIdle(tag,id,bytes,0));return;}
   final WatchLink link=target;
-  dialog.dismiss();
   link.dial.start(bytes,id);
+  if(!link.dial.active()){retry(tag,link.dial.status,()->awaitIdle(tag,id,bytes,0));return;}
+  dialog.dismiss();
   a.studio.progress(link);
  }
 }

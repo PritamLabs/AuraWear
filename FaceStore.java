@@ -16,7 +16,7 @@ final class FaceStore {
  final Main a;
  final DialStudio studio;
  final SharedPreferences prefs;
- boolean digital;TextView dig;
+ boolean digital=true;TextView dig;
  final Set<String> saved;
  int page;
  boolean library;
@@ -26,8 +26,15 @@ final class FaceStore {
 
  FaceStore(Main host){
   a=host;studio=a.studio;prefs=a.getSharedPreferences("faces",0);
-  for(String key:prefs.getString("recent","").split(","))if(!key.isEmpty())recent.add(key);
-  saved=new HashSet<>(prefs.getStringSet("saved",Collections.emptySet()));
+  for(String key:prefs.getString("recent","").split(","))if(known(key)&&!recent.contains(key)&&recent.size()<8)recent.add(key);
+  saved=new HashSet<>(prefs.getStringSet("saved",Collections.emptySet()));saved.removeIf(k->!known(k));
+ }
+ static boolean known(String key){
+  if(key==null||key.isEmpty())return false;
+  try{
+   if(key.startsWith("live")){int index=Integer.parseInt(key.substring(4));return index>=0&&index<Signature.names.length;}
+   long id=Long.parseLong(key);return id>=0&&(id&15)<names.length;
+  }catch(NumberFormatException ignored){return false;}
  }
  String query="";
  TextView explore,mine;
@@ -99,12 +106,12 @@ final class FaceStore {
   library=chosen==1;page=0;searchReset();
  }
  EditText search;
- void searchReset(){search.setText("");refresh();}
+ void searchReset(){if(search.length()==0)refresh();else search.setText("");}
  void refresh(){
   for(TextView tab:new TextView[]{explore,dig}){
    boolean chosen=tab==(library?mine:digital?dig:explore);
-   tab.setTextColor(chosen?a.accent:a.gray);tab.setSelected(chosen);
-   tab.setBackground(chosen?a.shape(0xff362949,24):null);
+   tab.setTextColor(chosen?0xffffbc85:a.gray);tab.setSelected(chosen);
+   tab.setBackground(chosen?a.shape(0xff473020,24):null);
   }
   grid.removeAllViews();
   ArrayList<String> keys=new ArrayList<>();
@@ -127,7 +134,7 @@ final class FaceStore {
  }
  void group(String label,List<String> items){
   TextView h=a.txt(grid,label,18,a.paper);h.setPadding(0,a.dp(16),0,a.dp(8));
-  String[] hues={"orange violet peach sunset","blue cyan","green mint","blue pink mountain","red orange","purple violet"};
+
   LinearLayout row=null;int count=0;
   for(String key:items){
    boolean live=key.startsWith("live");
@@ -136,12 +143,12 @@ final class FaceStore {
    if(count++%2==0)row=a.horizontal(grid);
    LinearLayout item=new LinearLayout(a);item.setOrientation(1);item.setGravity(Gravity.CENTER);
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(6,6,6,10);row.addView(item,lp);
-   item.setBackground(a.panel(0xff1d1d21,0xff0f0f11,0x22ffffff,22));item.setPadding(a.dp(7),a.dp(10),a.dp(7),0);
+   item.setBackground(a.panel(0xff18181d,0xff0c0b10,0x28ffffff,24));item.setPadding(a.dp(7),a.dp(10),a.dp(7),0);
    if(live)item.addView(new Live((int)id,false),-1,a.dp(132));
    else{ImageView sample=new ImageView(a);sample.setImageBitmap(draw(id,260,true));item.addView(sample,-1,a.dp(122));}
    LinearLayout line=a.horizontal(item);
    TextView name=a.txt(line,caption,14,a.paper);name.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-   TextView star=a.txt(line,saved.contains(key)?"★":"☆",22,a.accent);star.setGravity(Gravity.CENTER);
+   TextView star=a.txt(line,saved.contains(key)?"★":"☆",22,0xffffbc7c);star.setGravity(Gravity.CENTER);
    star.setLayoutParams(new LinearLayout.LayoutParams(a.dp(41),a.dp(44)));star.setContentDescription("Bookmark "+caption);
    star.setOnClickListener(v->{if(!saved.add(key))saved.remove(key);prefs.edit().putStringSet("saved",new HashSet<>(saved)).apply();
     if(library)refresh();else star.setText(saved.contains(key)?"★":"☆");});
@@ -183,9 +190,9 @@ final class FaceStore {
   Live face=new Live(id,true);
   face.setContentDescription(crown?"Live analog hands":"Live digital time");
   body.addView(face,-1,a.dp(Math.min(268,a.getResources().getConfiguration().screenHeightDp/3)));
-  TextView mode=a.txt(body,crown?"Analog   ·   Live preview":"Digital   ·   10 animated frames",15,a.accent);
+  TextView mode=a.txt(body,crown?"Analog   ·   Live preview":"Digital   ·   10 animated frames",15,0xffffbc7c);
   mode.setGravity(Gravity.CENTER);
-  if(crown)a.txt(body,"This Optimus template has no live hands. Analog stays in preview. No digital replacement will be sent.",14,a.gray);
+  if(crown)a.txt(body,"The FT_A9504 pack has no live hands. This design stays on your phone until a compatible hands template is available.",14,a.gray).setGravity(Gravity.CENTER);
   else{
    DialStudio design=face.digital;
    String configKey="face."+id+".";
@@ -203,6 +210,9 @@ final class FaceStore {
   }
   Button install=a.button(body,"Install animation",()->a.motionInstall.open(face.digital));
   install.setEnabled(!crown);
+  if(!crown){
+   install.setTextColor(0xff241309);install.setBackground(a.shape(0xffffb36f,26));
+  }
   ScrollView scroll=new ScrollView(a);scroll.addView(body);
   new AlertDialog.Builder(a).setTitle(Signature.names[id]).setView(scroll).setPositiveButton("Done",null)
    .setOnDismissListener(d->{if(library)refresh();}).show();

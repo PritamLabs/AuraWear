@@ -73,6 +73,24 @@ Recent updates introduced native-clock gallery stills, ARGB clock colour handlin
 
 [Detailed development history (0.1.25–0.1.56)](https://github.com/PritamLabs/AuraWear/blob/abd2e8e73e14db442570c58d11d9ab3d38c8c8b0/README.md#development-status) · [Commit history](https://github.com/PritamLabs/AuraWear/commits/main/)
 
+## Roadmap
+
+Our vision is to build a reliable, privacy-conscious smartwatch companion, starting with deep support for Fastrack Optimus 2 Pro before expanding to other compatible devices.
+
+| Priority | Planned direction |
+| --- | --- |
+| Foundation | Validate BLE interoperability on physical hardware, improve reconnect reliability, battery efficiency and background health sync |
+| Health & fitness | Improve saved stress and sleep accuracy, activity trends, record continuity and safe local data migration |
+| Watch faces | Validate animated A9504 transfers, investigate native analog hands and improve custom face installation and recovery |
+| Smart automation | Explore reliable notification forwarding, time and weather synchronization, and supported wrist automation |
+| Device controls | Investigate crown and lower-button customization, including calculator access where the watch protocol permits it |
+| Experience | Refine Material 3, Liquid Glass navigation, accessibility, responsive animations and performance |
+| Expansion | Add independently validated Fastrack models, then explore other smartwatch families |
+| Release quality | Publish reproducible verification guidance, compatible signed APKs, checksums and hardware-tested releases |
+
+> [!NOTE]
+> These are development goals, not currently supported features or guaranteed release dates. Hardware capabilities, protocol compatibility and real-device testing determine what can ship. Reliability and user data safety take priority over feature count.
+
 ## Health history
 
 Open Fitness → History → View saved readings. Choose a metric and use Older readings to browse the full local list. Each entry compares with the previous save for the same watch and metric, including across pages. Step counts from different dates are separate totals. A failed sync retains the last valid saved reading with its date; it does not establish a fresh measurement. Reconnecting cannot import another installation’s private database. Keep older apps and their data until migration is available.

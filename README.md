@@ -32,64 +32,22 @@ Aura Wear explores local-first smartwatch interoperability over Bluetooth Low En
 | Interface | Material 3, violet glass navigation, live previews and reduced-motion support |
 | Privacy | Local per-watch records, diagnostic guidance and explicit confirmation for destructive face operations |
 
-## Roadmap
+## Vision & roadmap
 
-**Our vision:** Build a reliable, privacy-conscious, independent smartwatch companion that gives users more control over their wearable experience.
+**One app. Every smartwatch. Endless customization.**
 
-| Horizon | Planned direction |
-| --- | --- |
-| Foundation | Master Optimus 2 Pro compatibility; validate BLE sessions, reconnect, background health sync, battery refresh and signed updates on real hardware. |
-| Health & automation | Improve activity, sleep and stress history, analytics, notification controls, time and weather sync, and reliable background scheduling. |
-| Creative tools | Expand the watch-face studio, validate native animated and analog faces, and improve safe installation and replacement workflows. |
-| Device controls | Investigate crown and lower-button customization, including a calculator shortcut, where supported by the device protocol. |
-| Broader ecosystem | Extend compatibility to additional Fastrack models first, then explore other smartwatch families through verified device profiles. |
-| Long-term quality | Refine accessibility, Material 3 motion, performance, battery efficiency, data portability, automated tests and contributor documentation. |
+Aura Wear's long-term ambition is to become a universal, open-source smartwatch companion for Android, bringing devices from different manufacturers into one unified experience instead of requiring a separate companion app for every brand.
 
-> These are development goals, not release promises. Device capabilities, protocol research and physical testing determine feasibility. Stability and data integrity take priority over feature count; unsupported functionality will not be advertised as working.
+- **Universal multi-brand support:** Expand across smartwatch manufacturers and device families through independently validated protocol adapters.
+- **Unified device experience:** Pair, manage and personalize supported watches through one consistent interface.
+- **Advanced customization:** Explore custom digital and analog watch faces, animated artwork, personal photos, fonts, colours, layouts, complications and supported button or crown actions.
+- **Unified health and automation:** Bring supported health records, notifications, reminders and device synchronization together with local-first data handling.
+- **Extensible architecture:** Aim for modular device integrations so contributors can help bring additional models and protocols into the ecosystem.
 
-## Compatibility
-
-- Android 12 or later; application ID: `in.aurawear.lab`.
-- Target: Fastrack Optimus 2 Pro (FT_A9504 / FT_38153; model 564, protocol 801).
-- Other BLE devices can be explored using standard read-only characteristics; full control is not claimed.
-- Physical validation of recent features remains pending. Native analog hands are phone-preview only.
-
-## Download
-
-| Channel | Version | Status |
-| --- | --- | --- |
-| Source | 0.1.56 | Experimental |
-| Archived test APK | [0.1.24](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk) | Older test build |
-
-[All releases](https://github.com/PritamLabs/AuraWear/releases) · [Checksums](docs/APK-SHA256SUMS) · [Signature verification](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
-
-> **Experimental software:** The archived APK uses a test certificate. Recent source versions are not represented by that APK. Keep important records separately. A failed watch-face replacement can permanently remove the previous face; there is no rollback. Use a disposable slot for experiments.
-
-## Latest development
-
-**0.1.56 — Experimental A9504 motion transfer.** Faces → Crown or Digital → Try motion on watch builds a WF package containing ten 466 px frames, a frame index and a live digital clock. Playback and timing require physical validation. Crown hands remain phone-only; MP4 export is separate. No automatic still retry is performed.
-
-Recent updates introduced native-clock gallery stills, ARGB clock colour handling, violet glass navigation and 100 animated phone-preview presets.
-
-[Detailed development history (0.1.25–0.1.56)](https://github.com/PritamLabs/AuraWear/blob/abd2e8e73e14db442570c58d11d9ab3d38c8c8b0/README.md#development-status) · [Commit history](https://github.com/PritamLabs/AuraWear/commits/main/)
-
-## Roadmap
-
-Our vision is to build a reliable, privacy-conscious smartwatch companion, starting with deep support for Fastrack Optimus 2 Pro before expanding to other compatible devices.
-
-| Priority | Planned direction |
-| --- | --- |
-| Foundation | Validate BLE interoperability on physical hardware, improve reconnect reliability, battery efficiency and background health sync |
-| Health & fitness | Improve saved stress and sleep accuracy, activity trends, record continuity and safe local data migration |
-| Watch faces | Validate animated A9504 transfers, investigate native analog hands and improve custom face installation and recovery |
-| Smart automation | Explore reliable notification forwarding, time and weather synchronization, and supported wrist automation |
-| Device controls | Investigate crown and lower-button customization, including calculator access where the watch protocol permits it |
-| Experience | Refine Material 3, Liquid Glass navigation, accessibility, responsive animations and performance |
-| Expansion | Add independently validated Fastrack models, then explore other smartwatch families |
-| Release quality | Publish reproducible verification guidance, compatible signed APKs, checksums and hardware-tested releases |
+Fastrack Optimus 2 Pro is the initial development and validation target, not the intended limit of Aura Wear.
 
 > [!NOTE]
-> These are development goals, not currently supported features or guaranteed release dates. Hardware capabilities, protocol compatibility and real-device testing determine what can ship. Reliability and user data safety take priority over feature count.
+> Universal compatibility is a long-term goal, not a current capability or guarantee. Features depend on each watch's hardware, firmware, available protocols and permissions. New device integrations require individual validation.
 
 ## Health history
 

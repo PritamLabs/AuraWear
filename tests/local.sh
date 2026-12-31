@@ -9,7 +9,7 @@ python3 tests/session.py
 python3 tests/upload.py
 python3 tests/history.py
 java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d "$tmp" \
-  CropTransform.java WatchCode.java FitnessMonth.java DialFile.java A9504.java DialFlow.java ButtonProbe.java Walk.java WatchClock.java SnapshotCsv.java WatchProfiles.java Changes.java ReadingCard.java Trends.java Automation.java DayGoals.java AlertRules.java ReminderPlan.java AlertQueue.java Alerts.java AudioState.java AutoTarget.java BluetoothPrompt.java \
+  CropTransform.java WatchCode.java FitnessMonth.java DialFile.java A9504.java Regulator.java DialFlow.java ButtonProbe.java Walk.java WatchClock.java SnapshotCsv.java WatchProfiles.java Changes.java ReadingCard.java Trends.java Automation.java DayGoals.java AlertRules.java ReminderPlan.java AlertQueue.java Alerts.java AudioState.java AutoTarget.java BluetoothPrompt.java \
   BondCheck.java Candidates.java Fastrack.java Finder.java Health.java LinkStats.java \
   Metric.java Report.java Retry.java Swipe.java TgFrames.java Trial.java WatchSettings.java tests/*.java
 for test in tests/*Test.java; do

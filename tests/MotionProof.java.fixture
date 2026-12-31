@@ -17,57 +17,45 @@ public class MotionProof extends android.app.Activity {
   dir.mkdirs();
   Calendar cal=Calendar.getInstance();cal.set(2026,6,18,10,8,25);
   Bitmap a=Bitmap.createBitmap(256,256,Bitmap.Config.ARGB_8888),b=a.copy(Bitmap.Config.ARGB_8888,true);
-  Set<Integer> hashes=new HashSet<>(),marks=new HashSet<>(),fonts=new HashSet<>();
+  Set<Integer> hashes=new HashSet<>(),fonts=new HashSet<>();
   Bitmap review=Bitmap.createBitmap(1152,1152,Bitmap.Config.ARGB_8888);
   Canvas sheet=new Canvas(review);sheet.drawColor(0xff0c0d11);
-  int[] feature={50,51,52,57,67,70,80,87,97};
+  int[] feature={100,101,102,51,52,57,67,80,97};
   int[] px=new int[256*256];
-  if(Signature.names.length!=100||new HashSet<>(Arrays.asList(Signature.names)).size()!=100)throw new AssertionError();
+  if(Signature.names.length!=103||new HashSet<>(Arrays.asList(Signature.names)).size()!=103)throw new AssertionError();
   Bitmap stamp=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
   Canvas stampCanvas=new Canvas(stamp);
   stampCanvas.translate(233,233);
   int[] coverage=new int[466*466];
-  for(int i=0;i<100;i++){
+  for(int i=0;i<Signature.names.length;i++){
    Signature sig=new Signature(i);a.eraseColor(Color.BLACK);b.eraseColor(Color.BLACK);
    sig.draw(new Canvas(a),256,256,.08f,cal,true);sig.draw(new Canvas(b),256,256,.27f,cal,true);
-   // Render all clock positions in physical panel coordinates. Test visible
-   // white pixels and check the complete mark stays clear of the clock zone.
+   // No coloured pixel or ink may remain behind the clock, in any position.
    for(int layout=0;layout<7;layout++){
     stamp.eraseColor(Color.TRANSPARENT);
-    sig.lettering.signature(stampCanvas,DialMark.centre(layout),Color.WHITE);
+    sig.lettering.furniture(stampCanvas,layout,Color.WHITE,false);
     stamp.getPixels(coverage,0,466,0,0,466,466);
-    if(layout==0&&!marks.add(Arrays.hashCode(coverage)))throw new AssertionError("Duplicate signature "+i);
-    int left=466,right=-1,bright=0,centre=layout==6?57:layout%2==0?389:83;
-    for(int j=0;j<coverage.length;j++){
-     int v=coverage[j];if((v>>>24)<128)continue;
-     int x=j%466,y=j/466;
-     if((x-233)*(x-233)+(y-233)*(y-233)>=200*200||
-        (layout==6?y>72:layout%2==0?y<345:y>103))
-      throw new AssertionError("Mark overlaps clock or ring "+i+" / "+layout);
-     left=Math.min(left,x);right=Math.max(right,x);
-     if(Math.abs(y-centre)<=10&&(v&255)>180)bright++;
-    }
-    if(bright<100||Math.abs(left+right-465)>4)throw new AssertionError("Off-centre mark "+i+" / "+layout);
+    for(int pixel:coverage)if(pixel!=0)throw new AssertionError("Clock plate "+i);
    }
    a.getPixels(px,0,256,0,0,256,256);
    if(a.sameAs(b)||!hashes.add(Arrays.hashCode(px)))throw new AssertionError("Static or duplicate "+i);
    try(FileOutputStream out=new FileOutputStream(new File(dir,"face"+(100+i)+".png"))){a.compress(Bitmap.CompressFormat.PNG,100,out);}
   }
-  System.out.println("100 unique moving faces passed");
+  System.out.println("103 unique moving faces passed");
   // Exercise the actual gallery renderer and WF encoder on Android. The base
   // is synthetic, so this does not establish firmware or physical playback.
   Bitmap frame=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
   int[] rgb=new int[466*466];
   Canvas canvas=new Canvas(frame);
   byte[] regular=MotionFixture.withDigits(false),stacked=MotionFixture.withDigits(true);
-  try(PrintWriter report=new PrintWriter(new File(dir,"voyager.txt"))){
+  try(MotionCanvas renderer=new MotionCanvas();PrintWriter report=new PrintWriter(new File(dir,"voyager.txt"))){
    int[] reference=new int[rgb.length],next=new int[rgb.length];
    int minPixels=rgb.length;
-   report.println("700 on-panel signature placements • 100 presets x 7 layouts passed");
+   report.println("721 transparent overlays passed");
    for(int id=0;id<Signature.names.length;id++){
     Signature art=new Signature(id);
     android.util.Log.i("MotionProof","Encoding "+id+" • "+Signature.names[id]);
-    int layout=art.layout();
+    int layout=id<50?6:art.layout();
     // Test background motion by itself. A ticking phone clock must not
     // make the animation look valid when the underlying frames are static.
     byte[] seed=layout==6?stacked:regular;
@@ -82,15 +70,26 @@ public class MotionProof extends android.app.Activity {
      }
      if(!fonts.add(shape))throw new AssertionError("Duplicate numeral set "+id);
     }
-    byte[] wf=A9504.motion(seed,k->{
-     frame.eraseColor(Color.BLACK);
-     art.draw(canvas,466,466,k/(float)A9504.FRAMES,null,true);
-     if(art.id>=50)art.overlay(canvas,466,466,layout,art.a,false,null,true);
-     frame.getPixels(rgb,0,466,0,0,466,466);
-     return rgb;
-    });
+    if(id<50)seed=A9504.clock(seed,Color.WHITE,Regulator::pixels);
+    int ink=art.ember==null?art.a:Color.WHITE;
+    int[] pristine=renderer.render(art,0,layout,ink,false).clone();
+    try(FileOutputStream out=new FileOutputStream(new File(dir,"raw"+id+".png"))){
+     renderer.frame.compress(Bitmap.CompressFormat.PNG,100,out);
+    }
+    byte[] wf=A9504.motion(seed,k->k==0?pristine:renderer.render(art,k,layout,ink,false));
+    if(Regulator.matches(wf)!=(id<50))throw new AssertionError("Wrong clock "+id);
     MotionFixture.read(wf);
     MotionFixture.decode(wf,0,reference);
+    if(id>=Ember.NIGHT){
+     for(int k=0;k<A9504.FRAMES;k++){
+      MotionFixture.decode(wf,k,next);
+      frame.setPixels(next,0,466,0,0,466,466);
+      art.overlay(canvas,466,466,layout,Color.WHITE,false,cal,true);
+      try(FileOutputStream out=new FileOutputStream(new File(dir,"watch"+id+"-"+k+".png"))){
+       frame.compress(Bitmap.CompressFormat.PNG,100,out);
+      }
+     }
+    }
     Set<Integer> encoded=new HashSet<>();encoded.add(Arrays.hashCode(reference));
     int most=0;
     for(int k=1;k<A9504.FRAMES;k++){
@@ -107,7 +106,7 @@ public class MotionProof extends android.app.Activity {
     if(most<900)throw new AssertionError("Too little physical movement "+id+" "+most);
     for(int j=0;j<feature.length;j++)if(feature[j]==id){
      frame.setPixels(reference,0,466,0,0,466,466);
-     canvas.save();canvas.translate(233,233);art.lettering.clock(canvas,layout,art.a,cal,true);canvas.restore();
+     canvas.save();canvas.translate(233,233);art.lettering.clock(canvas,layout,ink,cal,true);canvas.restore();
      int x=j%3*384+12,y=j/3*384+12;
      sheet.save();Path cut=new Path();cut.addCircle(x+180,y+180,180,Path.Direction.CW);
      sheet.clipPath(cut);sheet.drawBitmap(frame,null,new Rect(x,y,x+360,y+360),new Paint(3));sheet.restore();
@@ -115,10 +114,11 @@ public class MotionProof extends android.app.Activity {
     if(Signature.names[id].equals("Voyager"))
      report.println("Voyager • synthetic WF • "+A9504.FRAMES+" frames • animation starts at "+A9504.buffer(wf).getInt(48)+" of "+wf.length+" bytes");
    }
-   report.println("Digit banks "+fonts.size()+" • signatures "+marks.size()+" • least peak pixel change "+minPixels);
+   report.println("Digit banks "+fonts.size()+" • least peak pixel change "+minPixels);
    try(FileOutputStream out=new FileOutputStream(new File(dir,"DigitalGallery.png"))){review.compress(Bitmap.CompressFormat.PNG,100,out);}
-   report.println("100 motion packages • 10 samples each • no phone clock in the frame data");
+   report.println("103 motion packages • 10 samples each • no phone clock in the frame data");
   }
+  if(Ember.open(.5f)!=0||Ember.open(0)!=1||Ember.open(1)!=1)throw new AssertionError("Blink");
   LoopVideo.encode(51,new File(dir,"voyager.mp4"),true,n->{});
   LoopVideo.encode(0,new File(dir,"demo.mp4"),n->{});
   LoopVideo.encode(0,new File(dir,"analog.mp4"),true,n->{});

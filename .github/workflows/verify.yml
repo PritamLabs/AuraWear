@@ -1,7 +1,7 @@
 name: Verify
 on:
   push:
-    branches: [main, integrate-0.1.25, fix/selected-face-59, fix/repeat-motion-60, feature/photo-watchface-61, fix/motion-gallery-62, fix/optimus-motion-63, fix/optimus-slots-64, fix/animation-lock-65, ui/aura-violet-66]
+    branches: [main, integrate-0.1.25, fix/selected-face-59, fix/repeat-motion-60, feature/photo-watchface-61, fix/motion-gallery-62, fix/optimus-motion-63, fix/optimus-slots-64, fix/animation-lock-65, ui/aura-violet-66, feature/crown-67]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -56,11 +56,11 @@ jobs:
           set -eu
           if AURA_KEYSTORE=out/test.p12 AURA_STORE_PASS=android bash build.sh update > out/rejection.log 2>&1; then exit 1; fi
           grep -F 'Signer mismatch' out/rejection.log
-          test ! -e out/AuraWear-0.1.66.apk
-      - name: Check out 0.1.65 for the isolated upgrade test
+          test ! -e out/AuraWear-0.1.67.apk
+      - name: Check out 0.1.66 for the isolated upgrade test
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 77e2a6ee98894145eb0697b0e7d8979032da30bc
+          ref: 38e3929f7557402e148c2df4b7228a2370f16968
           path: baseline
           persist-credentials: false
       - name: Build both versions with the same disposable identity
@@ -109,13 +109,13 @@ jobs:
           printf '%s\n' '#!/bin/bash' 'exec timeout 40s "$ANDROID_HOME/platform-tools/adb" "$@"' > "$RUNNER_TEMP/bin/adb"
           chmod +x "$RUNNER_TEMP/bin/adb"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      - name: Verify motion on all one hundred faces
+      - name: Verify motion on all 103 faces
         run: |
           set -eu
           mkdir -p out/proof out/screens
           cp tests/MotionProof.java.fixture out/MotionProof.java
           jar="$ANDROID_HOME/platforms/android-35/android.jar"
-          javac -source 11 -target 11 -d out/proof -cp "$jar" out/MotionProof.java DialMark.java Signature.java KineticArt.java DialLettering.java LoopVideo.java A9504.java tests/MotionFixture.java
+          javac -source 11 -target 11 -d out/proof -cp "$jar" out/MotionProof.java MotionCanvas.java Ember.java Regulator.java DialMark.java Signature.java KineticArt.java DialLettering.java LoopVideo.java A9504.java tests/MotionFixture.java
           "$ANDROID_HOME/build-tools/35.0.0/d8" --lib "$jar" --min-api 31 --output out/proof.zip out/proof/in/aurawear/lab/*.class
           bt="$ANDROID_HOME/build-tools/35.0.0"
           echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="in.aurawear.motionproof"><uses-sdk android:minSdkVersion="31" android:targetSdkVersion="34"/><application android:debuggable="true"><activity android:name="in.aurawear.lab.MotionProof" android:exported="true"/></application></manifest>' > out/AndroidManifest.xml
@@ -124,7 +124,7 @@ jobs:
           "$bt/apksigner" sign --ks out/test.p12 --ks-pass pass:android out/motion.apk
           adb install out/motion.apk
           adb shell am start -W -n in.aurawear.motionproof/in.aurawear.lab.MotionProof
-          for i in $(seq 1 150); do
+          for i in $(seq 1 230); do
             if adb shell run-as in.aurawear.motionproof test -f files/motion/done; then break; fi
             if adb shell run-as in.aurawear.motionproof test -f files/motion/failed; then break; fi
             sleep 1
@@ -133,12 +133,12 @@ jobs:
           adb exec-out run-as in.aurawear.motionproof tar -C files -cf - motion | tar -C out -xf -
           adb shell am force-stop in.aurawear.motionproof
           test -f out/motion/done
-          test "$(find out/motion -name 'face*.png' | wc -l)" -eq 100
+          test "$(find out/motion -name 'face*.png' | wc -l)" -eq 103
           test -s out/motion/DigitalGallery.png
           test -s out/motion/demo.mp4
           test -s out/motion/analog.mp4
           test -s out/motion/voyager.mp4
-          grep -F "100 motion packages" out/motion/voyager.txt
+          grep -F "103 motion packages" out/motion/voyager.txt
           cat out/motion/voyager.txt
       - name: Store motion review
         if: always() && hashFiles('out/motion/*') != ''
@@ -158,11 +158,11 @@ jobs:
           adb shell am force-stop in.aurawear.lab
           adb install -r out/emulator-only.apk
           test "$before" = "$(adb shell pm list packages -U in.aurawear.lab)"
-          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=71 '
+          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=72 '
           adb shell am start -W -n in.aurawear.lab/.Main
           sleep 3
           mkdir -p out/screens
-          for tab in Home Fitness Alerts Settings Lab; do
+          for tab in Home Fitness Alerts Settings Connect; do
             adb shell uiautomator dump /sdcard/view.xml
             adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
             python3 tests/tap.py "$RUNNER_TEMP/view.xml" "$tab"
@@ -231,10 +231,16 @@ jobs:
               adb shell uiautomator dump /sdcard/live.xml
               adb exec-out cat /sdcard/live.xml > "$RUNNER_TEMP/live.xml"
               grep -q "Live analog hands" "$RUNNER_TEMP/live.xml"
-              grep -q "no live hands" "$RUNNER_TEMP/live.xml"
-              python3 -c 'import sys,xml.etree.ElementTree as ET; assert [n.get("enabled") for n in ET.parse(sys.argv[1]).iter() if n.get("text")=="Install animation"]==["false"]' "$RUNNER_TEMP/live.xml"
-              if grep -Ei 'choose digital|digital still|digital animation|save analog video' "$RUNNER_TEMP/live.xml"; then exit 1; fi
+              grep -q "Classic hands are phone-only" "$RUNNER_TEMP/live.xml"
+              if grep -Ei 'choose digital|digital still|digital animation|save analog video|Install animation' "$RUNNER_TEMP/live.xml"; then exit 1; fi
               adb exec-out screencap -p > out/screens/Crown.png
+              python3 tests/tap.py "$RUNNER_TEMP/live.xml" "Preview Four dials"
+              sleep 1
+              adb shell uiautomator dump /sdcard/four.xml
+              adb exec-out cat /sdcard/four.xml > "$RUNNER_TEMP/four.xml"
+              grep -q "Four live pointers" "$RUNNER_TEMP/four.xml"
+              grep -q "Install animation" "$RUNNER_TEMP/four.xml"
+              adb exec-out screencap -p > out/screens/FourDials.png
               adb shell input keyevent 4
               sleep 1
             fi
@@ -252,12 +258,22 @@ jobs:
             fi
             adb exec-out screencap -p > "out/screens/$tab.png"
           done
-          screens=(Home Device SyncOptions Fitness Alerts Settings Crown Lab Sleep Features)
+          screens=(Home Device SyncOptions Fitness Alerts Settings Crown FourDials Connect Sleep Features)
           for screen in "${screens[@]}"; do test -s "out/screens/$screen.png"; done
           test "$(sha256sum out/screens/*.png | cut -d' ' -f1 | sort -u | wc -l)" -eq "${#screens[@]}"
       - name: Verify disconnected lower button test
         run: |
           set -eu
+          adb shell uiautomator dump /sdcard/view.xml
+          adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
+          adb shell input swipe 320 1080 320 350 450
+          sleep 1
+          adb shell uiautomator dump /sdcard/view.xml
+          adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
+          python3 tests/tap.py "$RUNNER_TEMP/view.xml" "Button diagnostics"
+          sleep 1
+          adb shell input swipe 320 1080 320 350 450
+          sleep 1
           adb shell uiautomator dump /sdcard/view.xml
           adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
           python3 tests/tap.py "$RUNNER_TEMP/view.xml" "Lower button test"
@@ -270,6 +286,10 @@ jobs:
       - name: Open the standard BLE explorer without contacting a real watch
         run: |
           set -eu
+          adb shell uiautomator dump /sdcard/view.xml
+          adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
+          python3 tests/tap.py "$RUNNER_TEMP/view.xml" "Connect"
+          sleep 1
           adb shell uiautomator dump /sdcard/view.xml
           adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
           python3 tests/tap.py "$RUNNER_TEMP/view.xml" "Explore watches"
@@ -321,9 +341,9 @@ jobs:
           done
           adb shell uiautomator dump /sdcard/view.xml
           adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
-          grep -q "Afterglow" "$RUNNER_TEMP/view.xml"
+          grep -q "Night Eyes" "$RUNNER_TEMP/view.xml"
           adb exec-out screencap -p > out/screens/Store.png
-          python3 tests/tap.py "$RUNNER_TEMP/view.xml" "Voyager"
+          python3 tests/tap.py "$RUNNER_TEMP/view.xml" "Ember Eyes"
           sleep 1
           adb shell uiautomator dump /sdcard/preview.xml
           adb exec-out cat /sdcard/preview.xml > "$RUNNER_TEMP/preview.xml"
@@ -411,19 +431,6 @@ jobs:
           adb shell uiautomator dump /sdcard/view.xml
           adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
           grep -q 'Connect your paired watch first' "$RUNNER_TEMP/view.xml"
-          adb shell input keyevent 4
-          sleep 1
-      - name: Test motion preview without a paired device
-        run: |
-          set -eu
-          adb shell uiautomator dump /sdcard/view.xml
-          adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
-          python3 tests/tap.py "$RUNNER_TEMP/view.xml" "Preview animation"
-          sleep 2
-          adb shell uiautomator dump /sdcard/view.xml
-          adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
-          grep -q 'Motion preview' "$RUNNER_TEMP/view.xml"
-          adb exec-out screencap -p > out/screens/Motion.png
           adb shell input keyevent 4
           sleep 1
       - name: Open trends without inserting sample measurements

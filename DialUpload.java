@@ -32,7 +32,7 @@ final class DialUpload {
  void record(String result,int id){
   if(link.syncPrefs==null)return;
   String report=java.time.LocalDateTime.now().withNano(0).toString().replace('T',' ')+
-   (id>=0?" · "+Signature.names[id]:"")+"\n"+result;
+   (id>=0?" · "+Signature.names[id]+(id<50?" · Four dials":""):"")+"\n"+result;
   android.content.SharedPreferences.Editor edit=link.syncPrefs.edit().putString("dialReport",report);
   if(id>=0)edit.putString("dialMotionReport",report);
   edit.apply();
@@ -78,7 +78,7 @@ final class DialUpload {
  void start(byte[] data,int expectedAnimation){start(data,expectedAnimation,null);}
  void start(byte[] data,int expectedAnimation,String preview){
   if(active())return;
-  if(expectedAnimation< -1||expectedAnimation>=Signature.names.length||expectedAnimation>=0&&expectedAnimation<50||
+  if(expectedAnimation< -1||expectedAnimation>=Signature.names.length||expectedAnimation>=0&&(expectedAnimation<50)!=Regulator.matches(data)||
      (expectedAnimation>=0)!=(data!=null&&A9504.isMotion(data))){
    status="Wrong face type • nothing sent";return;
   }

@@ -32,7 +32,7 @@ final class FaceStore {
  static boolean known(String key){
   if(key==null||key.isEmpty())return false;
   try{
-   if(key.startsWith("live")){int index=Integer.parseInt(key.substring(4));return index>=0&&index<Signature.names.length;}
+   if(key.startsWith("live")){int index=Integer.parseInt(key.substring(4));return index>=0&&index<Signature.names.length&&key.equals("live"+index);}
    long id=Long.parseLong(key);return id>=0&&(id&15)<names.length;
   }catch(NumberFormatException ignored){return false;}
  }
@@ -118,22 +118,28 @@ final class FaceStore {
   if(library){
    keys.addAll(saved);for(String key:recent)if(!keys.contains(key))keys.add(key);
    keys.removeIf(k->!matches(k));
-  }else for(int i=digital?50:0;i<(digital?100:50);i++)if(matches("live"+i))keys.add("live"+i);
+  }else{
+   // Keep saved IDs stable. Surface the latest collection without renumbering older designs.
+   if(digital)for(int i=Ember.NIGHT;i<Signature.names.length;i++)if(matches("live"+i))keys.add("live"+i);
+   for(int i=digital?50:0;i<(digital?Ember.NIGHT:50);i++)if(matches("live"+i))keys.add("live"+i);
+  }
   int pages=Math.max(1,(keys.size()+5)/6);page=Math.min(page,pages-1);
+  ((View)previous.getParent()).setVisibility(pages<2?View.GONE:View.VISIBLE);
   previous.setEnabled(page>0);next.setEnabled(page+1<pages);
   int first=page*6;
-  group((library?"Saved & recent":digital?"Digital":"Crown")+"  ·  "+keys.size()+"     /     "+(page+1)+" of "+pages,keys.subList(first,Math.min(first+6,keys.size())));
+  group((library?"Saved & recent":digital?"Digital":"Crown")+"  ·  "+keys.size()+(pages==1?"":"      "+(page+1)+" / "+pages),keys.subList(first,Math.min(first+6,keys.size())));
   grid.post(()->((ScrollView)grid.getParent()).scrollTo(0,0));
  }
  boolean matches(String key){
   if(key.startsWith("live")){
    int i=Integer.parseInt(key.substring(4));
-   return (Signature.names[i]+" "+Signature.hues[Signature.hue(i)]).toLowerCase(Locale.ROOT).contains(query);
+   String tags=i==Ember.NIGHT?" black white blink eyes":i==Ember.BLAZE?" fire flame blink eyes aag":i==Ember.FIRE?" fire flames aag":"";
+   return (Signature.names[i]+" "+Signature.hues[Signature.hue(i)]+tags).toLowerCase(Locale.ROOT).contains(query);
   }
   return names[(int)(Long.parseLong(key)&15)].toLowerCase(Locale.ROOT).contains(query);
  }
  void group(String label,List<String> items){
-  TextView h=a.txt(grid,label,18,a.paper);h.setPadding(0,a.dp(16),0,a.dp(8));
+  TextView h=a.txt(grid,label,15,a.gray);h.setPadding(0,a.dp(16),0,a.dp(8));
 
   LinearLayout row=null;int count=0;
   for(String key:items){
@@ -149,10 +155,11 @@ final class FaceStore {
    LinearLayout line=a.horizontal(item);
    TextView name=a.txt(line,caption,14,a.paper);name.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
    TextView star=a.txt(line,saved.contains(key)?"★":"☆",22,a.accent);star.setGravity(Gravity.CENTER);
-   star.setLayoutParams(new LinearLayout.LayoutParams(a.dp(41),a.dp(44)));star.setContentDescription("Bookmark "+caption);
+   star.setLayoutParams(new LinearLayout.LayoutParams(a.dp(44),a.dp(48)));star.setContentDescription("Bookmark "+caption);
    star.setOnClickListener(v->{if(!saved.add(key))saved.remove(key);prefs.edit().putStringSet("saved",new HashSet<>(saved)).apply();
     if(library)refresh();else star.setText(saved.contains(key)?"★":"☆");});
    item.setOnClickListener(v->{if(live)showLive((int)id);else choose(id);});
+   name.setMaxLines(2);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
    name.setOnClickListener(v->item.performClick());
   }
   if(count==0)a.txt(grid,query.isEmpty()?"No designs here yet.":"No matches for this search.",14,a.gray);
@@ -160,18 +167,18 @@ final class FaceStore {
  final class Live extends View {
   final Signature face;final Calendar clock=Calendar.getInstance();
   final boolean big,format24;final Rect visible=new Rect();
-  final DialStudio digital;
+  final DialStudio digital;boolean four;
   Live(int id,boolean large){
    super(a);face=new Signature(id);big=large;
-   digital=id>=50?new DialStudio(a):null;
+   digital=id>=50||big?new DialStudio(a):null;
    if(digital!=null)digital.preset(face);format24=android.text.format.DateFormat.is24HourFormat(a);
    setContentDescription(Signature.names[id]+" live "+(id<50?"Crown":"Digital"));
   }
   protected void onDraw(Canvas c){
    boolean animate=a.motion();long ms=System.currentTimeMillis();
    clock.setTimeInMillis(animate?ms:ms/1000*1000);
-   float phase=animate?(ms%6000)/6000f:0;
-   if(digital!=null)digital.liveDigital(c,getWidth(),getHeight(),phase);
+   int period=face.period();float phase=animate?(ms%period)/(float)period:0;
+   if(face.id>=50||four)digital.liveDigital(c,getWidth(),getHeight(),phase);
    else face.draw(c,getWidth(),getHeight(),phase,clock,format24);
    if(isShown()&&hasWindowFocus()&&getLocalVisibleRect(visible))postInvalidateDelayed(animate?(big?40:100):1000);
   }
@@ -192,12 +199,25 @@ final class FaceStore {
   body.addView(face,-1,a.dp(Math.min(268,a.getResources().getConfiguration().screenHeightDp/3)));
   TextView mode=a.txt(body,crown?"Analog   ·   Live preview":"Digital   ·   10 animated frames",15,a.accent);
   mode.setGravity(Gravity.CENTER);
-  if(crown)a.txt(body,"The FT_A9504 pack has no live hands. This design stays on your phone until a compatible hands template is available.",14,a.gray).setGravity(Gravity.CENTER);
+  if(crown){
+   TextView help=a.txt(body,"Classic hands are phone-only on this watch. Preview Four dials to see the watch version.",14,a.gray);
+   help.setGravity(Gravity.CENTER);
+   Button action=a.button(body,"Preview Four dials",()->{});
+   action.setTextColor(Violet.INK);action.setBackground(a.shape(a.accent,26));
+   // Explicitly preview the different reading system before allowing an install.
+   action.setOnClickListener(v->{
+    if(face.four){a.motionInstall.open(face.digital,true);return;}
+    face.four=true;face.setContentDescription("Four live pointers");face.invalidate();
+    mode.setText("Four dials   ·   Experimental");
+    help.setText("Hours above, minutes below. Each pointer shows one digit, from 0 at the top to 9 clockwise. Check on your watch.");
+    action.setText("Install animation");
+   });
+  }
   else{
    DialStudio design=face.digital;
    String configKey="face."+id+".";
    LinearLayout options=a.disclosure(body,"Clock & markers");
-   design.option(options,"Position",DialStudio.layouts,design.layoutIndex,n->{
+   design.option(options,"Position",face.face.eyes()?Arrays.copyOf(DialStudio.layouts,6):DialStudio.layouts,design.layoutIndex,n->{
     design.layoutIndex=n;design.prefs.edit().putInt(configKey+"layout",n).apply();face.invalidate();
    });
    a.txt(options,"Clock colour",15,a.gray);
@@ -207,10 +227,7 @@ final class FaceStore {
    Switch marks=a.toggle();marks.setText("Minute markers");marks.setChecked(design.ticks);
    marks.setOnCheckedChangeListener((v,on)->{design.ticks=on;design.prefs.edit().putBoolean(configKey+"ticks",on).apply();face.invalidate();});
    options.addView(marks,-1,a.dp(48));
-  }
-  Button install=a.button(body,"Install animation",()->a.motionInstall.open(face.digital));
-  install.setEnabled(!crown);
-  if(!crown){
+   Button install=a.button(body,"Install animation",()->a.motionInstall.open(face.digital,false));
    install.setTextColor(Violet.INK);install.setBackground(a.shape(a.accent,26));
   }
   ScrollView scroll=new ScrollView(a);scroll.addView(body);

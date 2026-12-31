@@ -1,12 +1,23 @@
 # Aura Wear
 
-[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.66
+[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Pre-release source 0.1.67
 
 Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and manage optional alerts. PritamLabs develops Aura Wear independently of the manufacturer.
 
 **[Archived 0.1.24 test APK](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk)** · [Checksums](docs/APK-SHA256SUMS) · [Verify the signature](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
 
-> This build uses a test certificate. Saved stress readings still need confirmation on a physical watch. Use it for testing and keep any important records separately.
+> The archived 0.1.24 build uses a separate test certificate. Saved stress readings still need confirmation on a physical watch. Use it for testing and keep any important records separately.
+
+## Aura Wear 0.1.67 • Night Eyes
+
+For Android 12+ and Fastrack Optimus 2 Pro. This is a pre-release. Use the signed APK on [GitHub Releases](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.67). Existing 0.1.66 users can update in place.
+
+- Open **Faces → Digital** for Night Eyes, Ember Eyes and Fire Tide. The two eye designs glance sideways and blink. Fire Tide rises and recedes. The new designs are first in the gallery. Saved face IDs are unchanged.
+- Time floats over the artwork. We removed the clock panels, date and gallery badges. Existing custom engravings remain editable. The encoder renders at twice the panel resolution, then allocates more of the fixed 466 × 466 data budget to detailed rows.
+- **Crown → Preview Four dials** shows a new experimental watch layout. Read the top pair as hours and the bottom pair as minutes. Each hand represents one decimal digit, starting at 0 straight up and moving clockwise to 9. The watch selects the indicators from the stacked clock. Classic hands around a single centre are still a phone preview. The A9504 custom pack lacks a verified classic hands template.
+- **Connect** groups pairing and Bluetooth tools. Button tests are under **Button diagnostics**. The separate animation demo is retired. Aura violet remains the app accent.
+
+The original A9504 pack is still required for a first install. The ten-frame format, file sizes and slot checks are unchanged. Check the face and selected slot before confirming. A replacement removes the old face first. An interrupted transfer can leave the slot empty. The new rendering and Four dials still need physical watch testing.
 
 ## 0.1.66 • Aura Violet and Device
 

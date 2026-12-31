@@ -15,12 +15,12 @@ final class Signature {
  "Flux|Ribbon|Current|Spectra|Ripple|Bloom|Dahlia|Clover|Orchid|Lotus 8|"+
  "Reactor|Rotor|Circuit|Dynamo|Engine|Shard|Ruby|Crystal|Opal|Icefall|"+
  "Swell|Drift|Reef|Typhoon|Breakwater|Meteor|Warp|Aurora|Hyperspace|Stardust|"+
- "Halo|Umbra X|Vesper|Neon Sun|Binary|Equalizer|Echo|Signal|Frequency|Synth"
+ "Halo|Umbra X|Vesper|Neon Sun|Binary|Equalizer|Echo|Signal|Frequency|Synth|Night Eyes|Ember Eyes|Fire Tide"
  ).split("\\|");
  static final String[] hues={"violet lilac","gold amber","mint teal","blue cyan","rose pink","green lime","orange peach","indigo purple","red coral","ice sky"};
  static final int[] light={0xffd7b6ff,0xffffe4a2,0xff99ffdf,0xff8cefff,0xffffadd3,0xffdeff92,0xffffc38e,0xffb5bcff,0xffffac90,0xffc1efff};
  static final int[] dark={0xff7942e8,0xffc16a15,0xff07766f,0xff145edf,0xffc01a74,0xff38914a,0xffe04422,0xff4b31e0,0xffc31a37,0xff5971c3};
- static int hue(int id){return (id%5*3+id%50/5*7+id/50*3)%10;}
+ static int hue(int id){if(id>=Ember.NIGHT)return id==Ember.NIGHT?9:6;return (id%5*3+id%50/5*7+id/50*3)%10;}
  final Paint p=new Paint(3);
  final DialMark brand=new DialMark();
  final Path path=new Path(),mask=new Path();
@@ -29,7 +29,10 @@ final class Signature {
  final KineticArt art;
  final DialLettering lettering;
  static final int[] LAYOUT={0,6,3,4,1,5,2,0,6,3,4,1,6,5,2,3,4,0,5,6,6,2,4,1,3,0,5,6,2,1,4,3,0,6,5,2,6,1,3,4,5,0,2,3,6,1,4,6,5,2};
- int layout(){return LAYOUT[id%50];}
+ final Ember ember;
+ int layout(){return id>=Ember.NIGHT?2:LAYOUT[id%50];}
+ boolean eyes(){return id==Ember.NIGHT||id==Ember.BLAZE;}
+ int period(){return ember!=null?A9504.INTERVAL*A9504.FRAMES:6000;}
  int[] glyph(int digit,int w,int h){return lettering.glyphPixels(digit,w,h);}
  final Shader beam;
  final Typeface type;
@@ -41,6 +44,7 @@ final class Signature {
   beam=new SweepGradient(0,0,new int[]{b,a,Color.WHITE,b,0xff281c40,b},null);
   type=Typeface.create(new String[]{"sans-serif-medium","sans-serif-condensed","serif","sans-serif-black","monospace"}[v],v==1||v==3?1:0);
   for(int i=0;i<60;i++)number[i]=(i<10?"0":"")+i;
+  ember=id>=Ember.NIGHT?new Ember(id):null;
   art=new KineticArt(this);lettering=new DialLettering(this);
   mask.addCircle(0,0,239,Path.Direction.CW);
   p.setStrokeCap(Paint.Cap.ROUND);p.setTextAlign(Paint.Align.CENTER);
@@ -57,14 +61,14 @@ final class Signature {
  void draw(Canvas c,int w,int h,float phase,Calendar now,boolean format24){
   c.save();c.translate(w*.5f,h*.5f);float k=min(w,h)/480f;c.scale(k,k);c.clipPath(mask);
   float t=phase*TAU;
-  art.draw(c,t);
-  if(f==0||f==7){
+  if(ember!=null)ember.draw(c,phase,art.offset);else art.draw(c,t);
+  if(ember==null&&(f==0||f==7)){
    float kinematics=t+id*.347f+.16f*s(t);
    art.jewel(c,202*s(kinematics),-202*q(kinematics),4+v*.8f,art.glint);
   }
   if(now!=null&&id<50){
    pen(0x44040710,0);c.drawCircle(0,0,240,p);
-   crown(c,now.get(11),now.get(12),now.get(13)+now.get(14)/1000f,now.get(5));
+   crown(c,now.get(11),now.get(12),now.get(13)+now.get(14)/1000f);
   }
   c.restore();
   if(now!=null&&id>=50)overlay(c,w,h,layout(),a,false,now,format24);
@@ -73,6 +77,32 @@ final class Signature {
   c.save();c.translate(w*.5f,h*.5f);float unit=min(w,h)/466f;c.scale(unit,unit);
   lettering.furniture(c,layout,tone,ticks);
   if(now!=null)lettering.clock(c,layout,tone,now,format24);
+  c.restore();
+ }
+ // Shared artwork for the Watch preview and every encoded frame.
+ void background(Canvas c,int w,int h,float phase,int layout,int ink,boolean ticks){
+  art.offset=layout==6?0:layout%2==0?93:-93;
+  draw(c,w,h,phase,null,true);
+  if(id>=50){if(ticks)overlay(c,w,h,layout,ink,true,null,true);return;}
+  c.save();c.translate(w*.5f,h*.5f);float k=min(w,h)/480f;c.scale(k,k);
+  c.clipPath(mask);
+  pen(0x50030710,0);c.drawCircle(0,0,240,p);
+  crownScale(c,-1,false);
+  c.restore();
+ }
+ private Bitmap[] gauges;
+ void indicators(Canvas c,int w,int h,Calendar now,boolean format24){
+  if(gauges==null)gauges=new Bitmap[10];
+  c.save();c.translate(w*.5f,h*.5f);float k=min(w,h)/466f;c.scale(k,k);
+  int hr=now.get(Calendar.HOUR_OF_DAY),minute=now.get(Calendar.MINUTE);
+  if(!format24)hr=1+(hr+11)%12;
+  pen(Color.WHITE,0);
+  for(int i=0;i<4;i++){
+   int value=i<2?hr:minute,d=(i&1)==0?value/10:value%10;
+   int x=Regulator.W[d],y=Regulator.H[d];
+   if(gauges[d]==null)gauges[d]=Bitmap.createBitmap(Regulator.pixels(d,x,y),x,y,Bitmap.Config.ARGB_8888);
+   c.drawBitmap(gauges[d],((i&1)==0?-40:40)-x*.5f,(i<2?-83:36)-y*.5f,p);
+  }
   c.restore();
  }
  void scene(Canvas c,float t){
@@ -154,7 +184,7 @@ final class Signature {
     }
   }
  }
- void crown(Canvas c,int hr,int min,float sec,int day){
+ void crownScale(Canvas c,float sec,boolean classic){
   int mode=(f+v)%5;
   c.save();
   for(int i=0;i<60;i++){
@@ -166,21 +196,19 @@ final class Signature {
   }
   c.restore();
   if(mode==0||mode==2)art.arc(c,193,-90,360,alpha(a,155),1.4f);
+  if(!classic)return;
   if(f==4||f==9)art.arc(c,230,-90,6*sec,art.glint,4);
-  pen(mode==4?0x7608121e:0x53040814,0);c.drawCircle(0,0,151,p);
   for(int i=0;i<12;i++){
    float t=i*TAU/12,x=174*s(t),y=-174*q(t);
    if(mode==1&&i%3!=0||mode==4&&i%2!=0)continue;
    String str=mode==2?roman[i]:mode==3?number[i*5]:i==0?"12":number[i].substring(1-(i/10));
-   pen(0xb40a0815,0);c.drawCircle(x,y,mode==1?26:18,p);
    pen(i%3==0?a:-1,0);p.setTypeface(lettering.dial);p.setTextSize(mode==2?20:mode==1?34:24);
    c.drawText(str,x,y+8,p);
   }
-  lettering.signature(c,-81,a);
-  text(c,number[day],0,100,25,-1);
-  if(f%2==0){
-   pen(alpha(art.glint,212),2);c.drawRoundRect(-26,74,26,108,10,10,p);
-  }
+ }
+ void crown(Canvas c,int hr,int min,float sec){
+  int mode=(f+v)%5;
+  crownScale(c,sec,true);
   for(int i=0;i<3;i++){
    c.save();c.rotate(i==0?hr*30+min*.5f+sec/120:i==1?min*6+sec*.1f:sec*6);
    float end=i==0?107+v*3:i==1?162+v:197,width=i==2?2.8f:i==0?10+mode*2:6+mode;

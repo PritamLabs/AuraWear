@@ -87,6 +87,7 @@ final class PhotoSlots extends PhotoUi {
    try{
     Bitmap small=Bitmap.createScaledBitmap(photo,262,262,true);
     byte[] file=pack.custom(layout,DialStudio.pixels(photo),DialStudio.pixels(small));
+    A9504.numbersOnly(file);
     byte[] out=tint==WHITE?file:A9504.clock(file,tint,null);
     A9504.check(out);if(A9504.isMotion(out))throw new IllegalArgumentException();
     ByteArrayOutputStream jpeg=new ByteArrayOutputStream();

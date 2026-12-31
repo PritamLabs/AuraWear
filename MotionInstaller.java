@@ -39,14 +39,14 @@ final class MotionInstaller {
  boolean current(int tag){
   return tag==generation&&!stopped&&dialog!=null&&dialog.isShowing()&&!a.isDestroyed()&&!a.isFinishing();
  }
- void open(DialStudio design){
-  if(design==null||design.gallery==null||design.gallery.id<50||design.analog)return;
+ void open(DialStudio design,boolean four){
+  if(design==null||design.gallery==null||four!=(design.gallery.id<50)||design.analog)return;
   if(dialog!=null&&dialog.isShowing())return;
   WatchLink link=WatchLink.current;
   if(link!=null&&link.dial.active()){a.studio.note("A watch transfer is already running");return;}
   stopped=false;int tag=++generation;
   frame=design.gallery.id;layout=design.layoutIndex;tint=design.clockTone;ticks=design.ticks;
-  dialog=new AlertDialog.Builder(a).setTitle(Signature.names[frame]+" · Animation")
+  dialog=new AlertDialog.Builder(a).setTitle(Signature.names[frame]+(four?" · Four dials":" · Animation"))
    .setMessage("Preparing ten animation frames…").setNegativeButton("Cancel",null)
    .setPositiveButton("Choose ZIP",null).create();
   dialog.setOnDismissListener(d->{if(tag==generation){generation++;stopped=true;picking=false;dialog=null;target=null;gatt=null;}});
@@ -68,6 +68,7 @@ final class MotionInstaller {
  private BluetoothGatt gatt;
  void setup(){
   dialog.setMessage("Choose the original custom_FT_A9504.zip once. Aura uses the verified clock layout to build a moving face.");
+  dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText("Choose ZIP");
   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(android.view.View.VISIBLE);
  }
  boolean result(int request,int result,Intent data){

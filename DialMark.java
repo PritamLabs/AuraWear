@@ -39,8 +39,6 @@ final class DialMark {
    half=bounds.width()*.5f+11;
   }
   c.save();c.translate(0,y);
-  ink.setColor(0xca0b0916);
-  c.drawRoundRect(-half,-13,half,13,13,13,ink);
   ink.setColor(colour);c.drawText(text,left,baseline,ink);
   if(crown){
    c.translate(0,-27);

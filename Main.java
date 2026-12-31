@@ -39,7 +39,7 @@ public class Main extends Activity {
  GradientDrawable shape(int color,int radius){
   GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;
  }
- final int[] glyphs={R.drawable.home,R.drawable.fitness,R.drawable.alerts,R.drawable.settings,R.drawable.lab};
+ final int[] glyphs={R.drawable.home,R.drawable.fitness,R.drawable.alerts,R.drawable.settings,R.drawable.watch};
  GradientDrawable panel(int start,int end,int border,int radius){
   GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{start,end});
   d.setCornerRadius(dp(radius));d.setStroke(dp(1),border);return d;
@@ -689,7 +689,7 @@ public class Main extends Activity {
   watchState=txt(state,"Disconnected",14,accent);
   face.setOnClickListener(v->{
    TgSession active=session();
-   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.66")
+   new AlertDialog.Builder(this).setTitle("Aura Wear · v0.1.67")
     .setMessage(active==null?tgText.getText():active.summary()).setPositiveButton("Close",null).show();
   });
   connectNow=button(hero,"Connect now",this::connectDevice);
@@ -826,8 +826,8 @@ public class Main extends Activity {
  int count;
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  int group,tab;
- final String[] tabs={"Home","Fitness","Alerts","Settings","Lab"};
- final String[] titles={"‹  Device","Fitness","Wrist tools","Settings","Connection lab"};
+ final String[] tabs={"Home","Fitness","Alerts","Settings","Connect"};
+ final String[] titles={"‹  Device","Fitness","Wrist tools","Settings","Connect"};
  final ImageView[] nav=new ImageView[5];
  final TextView[] navLabels=new TextView[5];
  final LinearLayout[] sheets=new LinearLayout[5];
@@ -875,7 +875,7 @@ public class Main extends Activity {
    heading.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
    ImageView mark=new ImageView(this);mark.setImageResource(R.drawable.emblem);
    mark.setBackground(shape(Violet.RAISED,20));mark.setContentDescription("About Aura Wear");
-   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.66\nFastrack Optimus 2 Pro + standard BLE explorer").setPositiveButton("Close",null).show());
+   mark.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Aura Wear").setMessage("Version 0.1.67\nFastrack Optimus 2 Pro + standard BLE explorer").setPositiveButton("Close",null).show());
    brand.addView(mark,dp(48),dp(48));brand.setPadding(dp(3),0,dp(3),dp(14));sheet.addView(brand,-1,-2);
    if(i==0)heading.setOnClickListener(v->dashboard.device(false));
    ImageView item=nav[i]=new ImageView(this);
@@ -948,7 +948,7 @@ public class Main extends Activity {
   txt(box,"Watch faces",21,paper);
   LinearLayout samples=horizontal(box);
   FaceStore previews=new FaceStore(this);
-  for(int id:new int[]{5,51,22}){
+  for(int id:new int[]{5,Ember.NIGHT,Ember.BLAZE}){
    View art=previews.new Live(id,false);
    art.setContentDescription("Preview "+Signature.names[id]);
    art.setOnClickListener(v->new FaceStore(this).showLive(id));
@@ -960,14 +960,6 @@ public class Main extends Activity {
   button(design,"Face store",()->new FaceStore(this).open());split(design);
   box=section(dusk);txt(box,"Style & clock",20,paper);
   button(box,"Watch date & time",this::confirmClock);
-  button(box,"Preview animation",()->{
-   MotionRing demo=new MotionRing(this);
-   android.widget.FrameLayout frame=new android.widget.FrameLayout(this);
-   frame.addView(demo,new android.widget.FrameLayout.LayoutParams(dp(76),dp(96),Gravity.CENTER));
-   AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Motion preview").setView(frame).setPositiveButton("Close",null).show();
-   demo.set(MotionRing.ACTIVE);
-   demo.postDelayed(()->{if(dialog.isShowing())demo.set(MotionRing.DONE);},1500);
-  });
   clockNote=txt(box,"Clock sync • disconnected",14,gray);
   Switch black=toggle();black.setText("AMOLED black");black.setSaveEnabled(false);
   black.setChecked(getSharedPreferences("ui",0).getBoolean("amoled",false));
@@ -1051,10 +1043,7 @@ public class Main extends Activity {
    if(scan!=null){stop();status.setText("Scan paused");}
    explorer.open();
   });
-  button(card,"Lower button test",()->lowerTest=new ButtonLab(this));
-  txt(card,"Standard BLE • battery, manufacturer, model and firmware when available",14,gray);
-  txt(card,"Fastrack • full connection",20,paper);
-  txt(card,"FT_A9504   /   FT_38153",14,gray);
+  txt(card,"Optimus 2 Pro  ·  FT_A9504 / FT_38153",14,gray);
   status=txt(card,"Ready to scan nearby devices",15,accent);
   signal=txt(card,"",17,-1);signal.setVisibility(View.GONE);
   info=txt(card,"Select your paired watch. Connection stays active in the background. Use Disconnect to end it.",14,gray);
@@ -1063,7 +1052,7 @@ public class Main extends Activity {
   listen=button(card,"Start 40 s comparison",this::subscribe);
   listen.setVisibility(View.GONE);
   copy=button(card,"Copy BLE report",()->{
-   String text="Aura Wear 0.1.66\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
+   String text="Aura Wear 0.1.67\n"+(session()==null?tgText.getText():session().summary())+"\n"+alertText.getText()+"\n"+audio.output.getText()+"\n"+signal.getText()+"\n"+status.getText()+"\n"+info.getText()+"\n"+pairing.getText()+"\n"+detail.getText();
    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("BLE report",text));
    Toast.makeText(this,"Report copied",Toast.LENGTH_SHORT).show();
   });
@@ -1077,7 +1066,8 @@ public class Main extends Activity {
   button(card,"Scan for watch",()->requestPower(true));
   list=new LinearLayout(this);list.setOrientation(1);card.addView(list);
   button(card,"Stop scan & disconnect Aura",()->{close();status.setText(checking==null?"Idle":"BLE closed • Android pairing may continue");});
-  LinearLayout keys=section(iris);
+  LinearLayout keys=disclosure(section(iris),"Button diagnostics");
+  button(keys,"Lower button test",()->lowerTest=new ButtonLab(this));
   txt(keys,"Phone input test (separate)",21,-1);
   txt(keys,"Start the test, then press the watch button or turn the crown. Keep this screen open. Phone keys can also appear. Try volume up as a control.",15,gray);
   Button toggle=button(keys,"Start test",()->{});

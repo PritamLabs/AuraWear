@@ -181,6 +181,11 @@ class Simulate {
   byte[] next=A9504.motion((p==null?MotionFixture.still(false):p.faces[2]),k->RepeatInstallTest.pixels(9-k));
   u.start((p==null?MotionFixture.still(false):p.faces[2]),52);assert !w.busy&&w.tg.ops==0;
   u.start(first,2);assert !w.busy&&!u.active()&&w.tg.ops==0;
+  byte[] crown=A9504.motion(A9504.clock(p==null?MotionFixture.withDigits(true):p.faces[6],-1,Regulator::pixels),RepeatInstallTest::pixels);
+  u.start(crown,51);assert !w.busy&&!u.active()&&w.tg.ops==0;
+  u.start(crown,3);assert u.active()&&u.animation==3&&u.prepared==crown;
+  u.stop("Cancelled before any file or slot command");
+  w=new WatchLink();u=new DialUpload(w);
   byte[] photo=MotionFixture.still(false);
   u.start(photo,-1,"tiny");u.negotiated(185,0);reply(profile);reply(clean);
   DialFlow session=u.flow;
@@ -273,7 +278,7 @@ with TemporaryDirectory() as tmp:
         f = folder / name
         f.parent.mkdir(exist_ok=True, parents=True)
         f.write_text(source)
-    files = ["A9504.java", "DialFlow.java", "DialUpload.java", "DialFile.java",
+    files = ["A9504.java", "Regulator.java", "DialFlow.java", "DialUpload.java", "DialFile.java",
              "tests/MotionFixture.java", "tests/MotionTransferTest.java", "tests/ActiveSlotTest.java",
              "tests/DialTest.java", "tests/RepeatInstallTest.java"]
     run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-encoding", "UTF-8", "-d", tmp,

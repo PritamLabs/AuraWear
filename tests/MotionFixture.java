@@ -12,7 +12,7 @@ final class MotionFixture {
   ByteBuffer b=ByteBuffer.allocate(end).order(ByteOrder.LITTLE_ENDIAN);
   b.putInt(0,0x02e84657).putShort(8,(short)1200).put(14,(byte)1).putInt(48,end);
   b.putShort(46,(short)(stacked?5:4)).putInt(52,start).putInt(72,thumb).putInt(92,digits);
-  if(stacked)b.putInt(112,digits);
+  if(stacked)b.putInt(112,digits).putShort(96,(short)0x0504).putShort(116,(short)0x0604);
   b.putInt(start-20,dates).putInt(digits,0x544e4f46).putInt(digits+4,dates-digits)
     .putInt(dates,0x544e4f46).putInt(dates+4,end-dates);
   for(int w:new int[]{466,262}){

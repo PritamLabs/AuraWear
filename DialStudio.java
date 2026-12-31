@@ -27,9 +27,9 @@ final class DialStudio {
  static final int[] palette={0xffd5baff,0xffa7f3d0,0xffffbe96,0xff99dcff,0xffffb3cd};
  DialStudio(Main host){
   a=host;prefs=a.getSharedPreferences("dial",0);
-  layoutIndex=prefs.getInt("watchLayout",2);
+  layoutIndex=Math.max(0,Math.min(layouts.length-1,prefs.getInt("watchLayout",2)));
   shade=prefs.getInt("shade",34);ticks=prefs.getBoolean("ticks",true);
-  color=prefs.getInt("color",0);style=prefs.getInt("style",0);font=prefs.getInt("font",0);
+  color=Math.max(0,Math.min(palette.length-1,prefs.getInt("color",0)));style=prefs.getInt("style",0);font=prefs.getInt("font",0);
  }
  int faceFont,clockTone,handStyle;
  boolean analog;
@@ -79,14 +79,15 @@ final class DialStudio {
  void preset(Signature sig){
   gallery=sig;signature=prefs.getString("label",DialMark.AURA);
   analog=false;zoom=0;shade=12;
+  if(sig.id<50){layoutIndex=6;clockTone=0;ticks=false;return;}
   color=new int[]{0,2,1,3,4,1,2,0,4,3}[Signature.hue(sig.id)];
-  ticks=sig.id<50;
+  ticks=false;
   layoutIndex=sig.layout();
-  faceFont=sig.id<50?0:new int[]{1,1,2,1,3}[sig.v];
-  clockTone=sig.id<50?0:color+1;
+  faceFont=new int[]{1,1,2,1,3}[sig.v];
+  clockTone=sig.ember!=null?0:color+1;
   String key="face."+sig.id+".";
   int savedLayout=prefs.getInt(key+"layout",layoutIndex);
-  if(savedLayout>=0&&savedLayout<layouts.length)layoutIndex=savedLayout;
+  if(savedLayout>=0&&savedLayout<layouts.length&&!(savedLayout==6&&sig.eyes()))layoutIndex=savedLayout;
   int savedTone=prefs.getInt(key+"ink",clockTone);
   if(savedTone>=0&&savedTone<inks.length)clockTone=savedTone;
   ticks=prefs.getBoolean(key+"ticks",ticks);
@@ -95,49 +96,37 @@ final class DialStudio {
  void liveDigital(Canvas c,int w,int h,float phase){
   if(w<=0||h<=0)return;
   galleryTime.setTimeInMillis(System.currentTimeMillis());
-  gallery.art.offset=layoutIndex==6?0:layoutIndex%2==0?93:-93;
-  gallery.draw(c,w,h,phase,null,true);
-  gallery.overlay(c,w,h,layoutIndex,inks[clockTone],ticks,galleryTime,android.text.format.DateFormat.is24HourFormat(a));
- }
- private Bitmap frameOut;
- private Canvas frameCanvas;
- private int[] framePixels;
- int[] motionPixels(Signature sig,int k){
-  if(frameOut==null){
-   frameOut=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
-   frameCanvas=new Canvas(frameOut);framePixels=new int[466*466];
-  }
-  frameOut.eraseColor(Color.BLACK);
-  sig.art.offset=layoutIndex==6?0:layoutIndex%2==0?93:-93;
-  sig.draw(frameCanvas,466,466,k/(float)A9504.FRAMES,null,true);
-  sig.overlay(frameCanvas,466,466,layoutIndex,inks[clockTone],ticks,null,true);
-  frameOut.getPixels(framePixels,0,466,0,0,466,466);
-  return framePixels;
- }
- void clearWorker(){
-  if(frameOut!=null)frameOut.recycle();
-  frameOut=null;frameCanvas=null;framePixels=null;
+  gallery.background(c,w,h,phase,layoutIndex,inks[clockTone],ticks);
+  boolean format24=android.text.format.DateFormat.is24HourFormat(a);
+  if(gallery.id<50)gallery.indicators(c,w,h,galleryTime,format24);
+  else gallery.overlay(c,w,h,layoutIndex,inks[clockTone],false,galleryTime,format24);
  }
  byte[] animation(A9504 source,java.util.function.BooleanSupplier cancelled){
-  if(gallery==null||gallery.id<50||analog||!backgroundOnly)throw new IllegalArgumentException("Digital motion only");
+  if(gallery==null||analog||!backgroundOnly)throw new IllegalArgumentException("Choose a watch design");
   Signature sig=gallery;
-  try{
+  boolean four=sig.id<50;
+  if(four&&(layoutIndex!=6||clockTone!=0))throw new IllegalArgumentException("Four dials need stacked time");
+  try(MotionCanvas renderer=new MotionCanvas()){
    if(cancelled.getAsBoolean())throw new java.util.concurrent.CancellationException();
-   int[] first=motionPixels(sig,0);
-   Bitmap thumb=Bitmap.createScaledBitmap(frameOut,262,262,true);
-   byte[] base=source.custom(layoutIndex,first,pixels(thumb));thumb.recycle();
-   base=A9504.clock(base,inks[clockTone],(d,w,h)->sig.glyph(d,w,h));
+   int tint=inks[clockTone];
+   int[] first=renderer.render(sig,0,layoutIndex,tint,ticks);
+   Bitmap thumb=Bitmap.createScaledBitmap(renderer.frame,262,262,true);
+   byte[] base;
+   try{base=source.custom(layoutIndex,first,pixels(thumb));}finally{thumb.recycle();}
+   A9504.numbersOnly(base);
+   base=A9504.clock(base,tint,four?Regulator::pixels:sig::glyph);
    byte[] motion=A9504.motion(base,k->{
     if(cancelled.getAsBoolean())throw new java.util.concurrent.CancellationException();
-    return k==0?first:motionPixels(sig,k);
+    return k==0?first:renderer.render(sig,k,layoutIndex,tint,ticks);
    });
-   if(!A9504.isMotion(motion))throw new IllegalArgumentException("Motion only");
+   if(!A9504.isMotion(motion)||four!=Regulator.matches(motion))throw new IllegalArgumentException("Wrong clock");
    return motion;
-  }finally{clearWorker();}
+  }
  }
  void open(){
   if(editor!=null&&editor.isShowing())return;
-  analog=false;faceFont=prefs.getInt("digits",0);clockTone=prefs.getInt("ink",0);
+  analog=false;faceFont=Math.max(0,Math.min(fontNames.length-1,prefs.getInt("digits",0)));
+  clockTone=Math.max(0,Math.min(inks.length-1,prefs.getInt("ink",0)));
   Dialog dialog=editor=new Dialog(a,android.R.style.Theme_Material_NoActionBar);
   int p=a.dp(18);
   LinearLayout root=new LinearLayout(a);root.setOrientation(1);root.setBackgroundColor(a.ink);root.setPadding(p,0,p,a.dp(6));
@@ -194,7 +183,7 @@ final class DialStudio {
   a.button(frame,"Dial signature",()->{
    EditText name=new EditText(a);name.setSingleLine();name.setHint("Up to 12 characters");
    name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(12)});
-   name.setText(prefs.getString("label","A U R A"));
+   name.setText(prefs.getString("label",""));
    new AlertDialog.Builder(a).setTitle("Dial signature").setView(name).setPositiveButton("Apply",(d,i)->{
     prefs.edit().putString("label",name.getText().toString().trim()).apply();if(view!=null)view.invalidate();
    }).setNegativeButton("Cancel",null).show();
@@ -317,7 +306,7 @@ final class DialStudio {
   ImageView preview=new ImageView(a);preview.setImageBitmap(sample);
   preview.setContentDescription("Approximate template preview");body.addView(preview,-1,a.dp(200));
   a.txt(body,layouts[index]+"  ·  "+(custom?fontNames[type]:"Original")+" clock",16,a.paper);
-  a.txt(body,styled?"Experimental font or colour. Appearance and installation on this watch are unverified. Choose Original and white for the tested clock.":"The watch controls time format and date. Position is approximate.",14,styled?a.accent:a.gray);
+  a.txt(body,styled?"Experimental font or colour. Appearance and installation on this watch are unverified. Choose Original and white for the tested clock.":"The watch controls the time format. Position is approximate.",14,styled?a.accent:a.gray);
   a.button(a.disclosure(body,"Save for Fastrack"),"Save background PNG",()->saveForFastrack(base));
   String why=link==null?"Connect your Optimus 2 Pro first":link.dial.check();
   TextView availability=a.txt(body,why==null?"":why,15,a.paper);
@@ -339,6 +328,7 @@ final class DialStudio {
    new Thread(()->{
     try{
      byte[] data=custom?source.custom(index,pixels(base),pixels(Bitmap.createScaledBitmap(base,262,262,true))):source.faces[index].clone();
+     if(custom)A9504.numbersOnly(data);
      if(styled)data=A9504.clock(data,tint,type==0?null:(d,w,h)->raster(type,d,w,h));
      final byte[] ready=data;
      A9504.check(ready);
@@ -672,7 +662,7 @@ final class DialStudio {
   if(gallery!=null){
    gallery.brand.watch(c,layoutIndex,!digital,digital?Color.WHITE:tone,digital?DialMark.AURA:signature);
   }else if(!analog&&layoutIndex!=6){
-   p.setColor(tone);p.setTextSize(20);String label=prefs.getString("label","A U R A");
+   p.setColor(tone);p.setTextSize(20);String label=prefs.getString("label","");
    if(p.measureText(label)>200)p.setTextSize(4000/p.measureText(label));
    int y=layoutIndex%2==0?97:-68;
    c.drawText(label,0,y,p);
@@ -686,10 +676,10 @@ final class DialStudio {
  static final Typeface[] FONTS={Typeface.create("sans-serif",0),Typeface.create("sans-serif-medium",1),Typeface.create("serif",1),Typeface.create("monospace",1)};
  static Typeface digits(int choice){return FONTS[choice];}
  private static final DateTimeFormatter H24=DateTimeFormatter.ofPattern("HH",Locale.US),H12=DateTimeFormatter.ofPattern("hh",Locale.US),
-   MIN=DateTimeFormatter.ofPattern("mm",Locale.US),DAY=DateTimeFormatter.ofPattern("EEE dd",Locale.US);
+   MIN=DateTimeFormatter.ofPattern("mm",Locale.US);
  private LocalDateTime displayedMinute;
  private boolean display24;
- private String hour,minute,dayText,clockText;
+ private String hour,minute,clockText;
  static int[] raster(int choice,int d,int w,int h){
   Bitmap tile=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
   Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);pen.setTypeface(digits(choice));pen.setTextSize(150);pen.setColor(Color.WHITE);
@@ -707,7 +697,6 @@ final class DialStudio {
      displayedMinute.getHour()!=t.getHour()||displayedMinute.getMinute()!=t.getMinute()){
    displayedMinute=t;display24=android.text.format.DateFormat.is24HourFormat(a);
    hour=t.format(display24?H24:H12);minute=t.format(MIN);clockText=hour+":"+minute;
-   dayText=t.format(DAY).toUpperCase(Locale.US);
   }
   if(stack&&gallery!=null){
    p.setTextSize(140);
@@ -718,8 +707,7 @@ final class DialStudio {
    String value=clockText;
    p.setTextScaleX(213/p.measureText(value));c.drawText(value,x,y,p);p.setTextScaleX(1);
   }
-  p.setTypeface(Typeface.DEFAULT);p.setTextSize(stack&&gallery!=null?26:33);
-  c.drawText(dayText,x,stack?148:upper?y+46:y-88,p);
+
  }
  void analog(Canvas c,Paint p,LocalDateTime t,int tone){
   boolean diver=handStyle==2,thin=handStyle==1;
@@ -731,8 +719,7 @@ final class DialStudio {
    if(thin||i%3==0)c.drawText(""+(i==0?12:i),(float)Math.sin(angle)*157,10-(float)Math.cos(angle)*157,p);
    else{c.save();c.rotate(i*30);p.setStrokeWidth(diver?12:4);c.drawLine(0,-168,0,-153,p);c.restore();}
   }
-  p.setTextSize(17);c.drawText(prefs.getString("label","A U R A"),0,-82,p);
-  p.setColor(0xff342944);c.drawRoundRect(-56,62,56,96,12,12,p);
+  p.setTextSize(17);c.drawText(prefs.getString("label",""),0,-82,p);
   p.setColor(Color.WHITE);p.setTextSize(20);c.drawText(t.format(DateTimeFormatter.ofPattern("EEE dd",Locale.US)).toUpperCase(Locale.US),0,86,p);
   float sec=t.getSecond()+(a.motion()?t.getNano()/1e9f:0);
   for(int i=0;i<3;i++){

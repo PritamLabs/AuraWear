@@ -215,19 +215,16 @@ final class PhotoFaces extends PhotoUi {
    c.drawBitmap(frame,null,new Rect(0,0,466,466),p);
    LocalDateTime now=LocalDateTime.now();boolean stack=index==6,upper=index%2==0;
    String time=now.format(DateTimeFormatter.ofPattern(android.text.format.DateFormat.is24HourFormat(a)?"HH:mm":"hh:mm",Locale.US));
-   String date=now.format(DateTimeFormatter.ofPattern("EEE dd",Locale.US));
-   p.setColor(a.studio.inks[tone]);p.setShadowLayer(5,0,2,0x66000000);
+   p.setColor(a.studio.inks[tone]);
    if(stack){
     p.setTextAlign(Paint.Align.CENTER);p.setTextSize(138);
     c.drawText(time.substring(0,2),233,202,p);c.drawText(time.substring(3),233,326,p);
-    p.setTextSize(34);c.drawText(date,233,387,p);
    }else{
     p.setTextAlign(index<2?Paint.Align.LEFT:index<4?Paint.Align.CENTER:Paint.Align.RIGHT);
     float x=index<2?68:index<4?233:398;
     p.setTextSize(87);c.drawText(time,x,upper?155:327,p);
-    p.setTextSize(36);c.drawText(date,x,upper?213:377,p);
    }
-   p.clearShadowLayer();c.restore();
+   c.restore();
    if(isShown())postInvalidateDelayed(60025-System.currentTimeMillis()%60000);
   }
  }

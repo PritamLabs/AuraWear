@@ -193,70 +193,132 @@ final class A9504 {
   }
   b.putInt(4,sum(out));check(out);return out;
  }
+ // Hide the calendar by clearing coverage only. Preserve all offsets, metrics,
+ // record count and time glyphs. Reject unexpected tables before changing bytes.
+ static void numbersOnly(byte[] data){
+  check(data);
+  if(isMotion(data))throw new IllegalArgumentException("Expected still banks");
+  ByteBuffer b=buffer(data);
+  int bank=b.getInt(b.getInt(52)-20),length=data.length-bank;
+  if(length<371||b.getShort(bank+64)!=32||b.getShort(bank+66)!=127||
+     b.getInt(bank+68)!=80||b.getInt(bank+76)!=368||data[bank+16]!=4)
+   throw new IllegalArgumentException("Calendar font layout");
+  int cursor=371;
+  for(int at=80;at<=368;at+=3){
+   int p=b.getInt(bank+at)&0xffffff;
+   if(p==0)continue;
+   if(p!=cursor||p>length-6)throw new IllegalArgumentException("Calendar position");
+   int area=(data[bank+p+2]&255)*(data[bank+p+3]&255);
+   cursor=p+6+(area+1)/2;
+   if(area==0||cursor>length)throw new IllegalArgumentException("Calendar size");
+  }
+  if(cursor!=length)throw new IllegalArgumentException("Calendar end");
+  for(int at=80;at<=368;at+=3){
+   int p=b.getInt(bank+at)&0xffffff;
+   if(p==0)continue;
+   int area=(data[bank+p+2]&255)*(data[bank+p+3]&255);
+   Arrays.fill(data,bank+p+6,bank+p+6+(area+1)/2,(byte)0);
+  }
+  b.putInt(4,sum(data));
+ }
  static int rgb(int p){return ((p>>>8)&0xf800)|((p>>>5)&0x7e0)|((p>>>3)&31);}
- // Preserve both bank sizes and every font pointer. Spread a fixed run budget
- // across rows. Keep hard edges, then use spare runs for smoother gradients.
+ // Allocate image bytes where there is detail. No change to the PA size,
+ // the declared stride, or the 10-frame table. All row deltas fit int16.
+ private static int contrast(int a,int b){
+  int r=Math.abs((a>>16&255)-(b>>16&255)),g=Math.abs((a>>8&255)-(b>>8&255)),v=Math.abs((a&255)-(b&255));
+  return r+2*g+v;
+ }
+ private static int[] rowBudget(int[] pixels,int w,int groups){
+  int[] n=new int[w];
+  for(int y=0;y<w;y++){
+   int detail=0;
+   for(int i=y*w+1,end=i+w-1;i<end;i++)detail+=Math.min(128,contrast(pixels[i-1],pixels[i]));
+   n[y]=6+(int)Math.sqrt(detail);
+  }
+  // A band contains at most 128 rows. Fix the total at each boundary,
+  // sharing the free budget between remaining rows after capping dense ones.
+  int bands=(w+127)/128;
+  for(int band=0;band<bands;band++){
+   int start=band*w/bands,end=(band+1)*w/bands;
+   int weight=0,spare=end*groups/w-start*groups/w-14*(end-start);
+   for(int y=start;y<end;y++)weight+=n[y];
+   boolean capped;
+   do{
+    capped=false;
+    for(int y=start;y<end;y++)if(n[y]>0&&n[y]*spare>136*weight){
+     weight-=n[y];spare-=136;n[y]=-150;capped=true;
+    }
+   }while(capped);
+   int sum=0;
+   for(int y=start;y<end;y++){
+    if(n[y]<0){n[y]=-n[y];continue;}
+    int spent=sum*spare/weight;
+    sum+=n[y];n[y]=14+sum*spare/weight-spent;
+   }
+  }
+  return n;
+ }
+ // Choose hard contours first. Subdivide smooth areas by accumulated
+ // RGB change, with a small bias toward dyadic positions for frame stability.
+ private static void choose(int[] px,int off,int w,int start,int count,boolean[] cut,int[] score,int[] hist){
+  Arrays.fill(cut,false);cut[w]=true;
+  Arrays.fill(hist,0);
+  int left=count-1;
+  for(int x=start+1;x<w;x++){
+   if(x%60==0){cut[x]=true;left--;continue;}
+   int delta=contrast(px[off+x-1],px[off+x]);
+   int v=Math.min(511,delta+Integer.numberOfTrailingZeros(x));
+   score[x]=v;hist[v]++;
+  }
+  int keep=left,threshold=511;
+  while(threshold>=20&&hist[threshold]<keep)keep-=hist[threshold--];
+  int mass=0,acc=0;
+  for(int x=start+1;x<w;x++)if(!cut[x]){
+   int v=score[x];
+   if(v>threshold||(threshold>=20&&v==threshold&&(acc+=keep)>=hist[v])){
+    if(v==threshold)acc-=hist[v];
+    cut[x]=true;left--;
+   }else mass+=(score[x]=v*3+1);
+  }
+  if(left<=0)return;
+  // A pixel can get at most one cut. Carry any outstanding quota forward.
+  int total=left,pending=mass/2,available=w-start-count+left;
+  for(int x=start+1;x<w&&left>0;x++)if(!cut[x]){
+   pending+=total*score[x];
+   if(pending>=mass||available==left){cut[x]=true;pending-=mass;left--;}
+   available--;
+  }
+  if(left!=0)throw new IllegalArgumentException("Run allocation");
+ }
  static void paint(ByteBuffer b,int p,int end,int[] pixels){
   int w=b.getShort(p+4),base=p+18+w*2,stride=b.getShort(p+10);
   int bytes=end-base,groups=bytes/3,extra=bytes%3;
-  if(pixels.length!=w*w||extra==1)throw new IllegalArgumentException();
+  if(pixels==null||pixels.length!=w*w||extra==1)throw new IllegalArgumentException("Image dimensions");
   b.position(base);
+  int[] counts=rowBudget(pixels,w,groups),score=new int[w],hist=new int[512];
   boolean[] cut=new boolean[w+1];
-  // The photo banks retain the established encoder. Motion uses a counting
-  // histogram with fixed 32-pixel anchors to reserve more cuts for thin lines.
-  boolean moving=stride==STRIDE&&end-p==FRAME_SIZE;
-  int[] histogram=moving?new int[256]:null,score=moving?new int[w]:null;
-  long[] rank=moving?null:new long[w-1];
   for(int y=0;y<=w;y++){
    int delta=b.position()-base-y*stride;
-   if((short)delta!=delta)throw new IllegalArgumentException();
+   if((short)delta!=delta)throw new IllegalArgumentException("Row offset");
    b.putShort(p+16+y*2,(short)delta);
    if(y==w)break;
-   int count=(y+1)*groups/w-y*groups/w, row=y*w,start=0;
+   int count=counts[y],row=y*w,start=0;
    if(y==0&&extra==2){
     b.put((byte)194).putShort((short)rgb(pixels[0])).putShort((short)rgb(pixels[1]));
     count--;start=2;
    }
-   Arrays.fill(cut,false);cut[w]=true;
-   if(moving){
-    Arrays.fill(histogram,0);
-    int want=count-1;
-    for(int x=1;x<w;x++){
-     if(x%32==0){cut[x]=true;want--;continue;}
-     int l=pixels[row+x-1],r=pixels[row+x];
-     int diff=Math.abs((l&255)-(r&255))+Math.abs((l>>8&255)-(r>>8&255))+Math.abs((l>>16&255)-(r>>16&255));
-     int bin=Math.min(255,(diff>>1)+Integer.numberOfTrailingZeros(x));
-     histogram[bin]++;score[x]=bin;
-    }
-    int level=255;
-    while(level>0&&histogram[level]<want)want-=histogram[level--];
-    // Spread exact ties across the row, including the right edge.
-    for(int x=1,acc=0;x<w;x++){
-     if(cut[x])continue;
-     if(score[x]>level)cut[x]=true;
-     else if(score[x]==level&&(acc+=want)>=histogram[level]){
-      cut[x]=true;acc-=histogram[level];
-     }
-    }
-   }else{
-    int length=w-start-1;
-    for(int x=start+1;x<w;x++){
-     int l=pixels[row+x-1],r=pixels[row+x];
-     int diff=Math.abs((l&255)-(r&255))+Math.abs((l>>8&255)-(r>>8&255))+Math.abs((l>>16&255)-(r>>16&255));
-     int priority=(x%16==0?10000:diff*4+Integer.numberOfTrailingZeros(x));
-     rank[x-start-1]=((long)priority<<32)|x;
-    }
-    Arrays.sort(rank,0,length);
-    for(int j=1;j<count;j++)cut[(int)rank[length-j]]=true;
-   }
+   choose(pixels,row,w,start,count,cut,score,hist);
    for(int x=start;x<w;){
     int left=x,r=0,g=0,blue=0;
     do{int c=pixels[row+x++];r+=c>>16&255;g+=c>>8&255;blue+=c&255;}while(!cut[x]);
     int n=x-left;
-    if(n>63)throw new IllegalArgumentException();
-    b.put((byte)(n==1?193:128+n)).putShort((short)rgb((r/n<<16)|(g/n<<8)|blue/n));
+    if(n>63)throw new IllegalArgumentException("Run length");
+    // Nearest RGB565 level, using the original full precision sum.
+    int den=255*n;
+    int col=((r*31+den/2)/den<<11)|((g*63+den/2)/den<<5)|(blue*31+den/2)/den;
+    b.put((byte)(n==1?193:128+n)).putShort((short)col);
    }
   }
-  if(b.position()!=end)throw new IllegalArgumentException();
+  if(b.position()!=end)throw new IllegalArgumentException("Image length");
  }
 }

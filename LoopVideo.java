@@ -34,7 +34,7 @@ final class LoopVideo {
      timeout=0;
      if(frame<FRAMES){
       if(clock!=null)clock.setTimeInMillis(start+frame*1000L/FPS);
-      c.drawColor(Color.BLACK);art.draw(c,N,N,frame/(float)FRAMES,clock,true);
+      c.drawColor(Color.BLACK);art.draw(c,N,N,(frame*1000f/(FPS*art.period()))%1,clock,true);
       tile.getPixels(pixels,0,N,0,0,N,N);
       Image image=codec.getInputImage(in);if(image==null)throw new IOException("Input format");
       Image.Plane[] planes=image.getPlanes();

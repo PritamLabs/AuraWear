@@ -374,7 +374,7 @@ final class TgSession {
     if(b.length>=17)bt=b[16]&255;
     if(WatchProfiles.route(model,protocol)!=WatchProfiles.Route.OPTIMUS){
      blocked=true;canBind=find=false;address=null;pair=-1;
-     finish("Unsupported model or protocol • use Explore watches in Lab");return;
+     finish("Unsupported model or protocol • use Explore watches in Connect");return;
     }
     canBind=pair==0&&!afterBind&&b[5]==0;
     if(pair==1){owner.restore=true;find=!owner.finderOff;owner.clearFinder();}

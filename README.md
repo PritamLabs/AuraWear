@@ -4,7 +4,7 @@
 
 An open-source Android smartwatch companion developed by **PritamLabs**.
 
-Currently targeting the Fastrack Optimus 2 Pro.
+Currently supports **Fastrack Optimus 2 Pro only**. Support for other smartwatch models and brands is planned for future updates.
 
 [![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml)
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-8B5CF6)](LICENSE)
@@ -36,7 +36,7 @@ Aura Wear explores local-first smartwatch interoperability over Bluetooth Low En
 
 Aura Wear aims to provide a single Android companion for smartwatches from different manufacturers, with an emphasis on device interoperability, customization and local data management.
 
-Development currently focuses on the Fastrack Optimus 2 Pro. Support for additional manufacturers and models will be introduced as their protocols are understood and tested.
+Fastrack Optimus 2 Pro is the only currently supported model. Support for additional manufacturers and models is planned for future updates, subject to protocol compatibility and device testing.
 
 Long-term development priorities include:
 

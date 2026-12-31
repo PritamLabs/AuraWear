@@ -11,7 +11,7 @@ An independent, open-source Android companion for **Fastrack Optimus 2 Pro**, bu
 ![Android](https://img.shields.io/badge/Android-12%2B-3DDC84)
 ![Source](https://img.shields.io/badge/source-0.1.56%20experimental-8B5CF6)
 
-[Features](#features) · [Compatibility](#compatibility) · [Download](#download) · [Build and test](#build-and-test) · [Contribute](CONTRIBUTING.md)
+[Features](#features) · [Compatibility](#compatibility) · [Download](#download) · [Roadmap](#roadmap) · [Build and test](#build-and-test) · [Contribute](CONTRIBUTING.md)
 
 </div>
 
@@ -31,6 +31,21 @@ Aura Wear explores local-first smartwatch interoperability over Bluetooth Low En
 | Wrist tools | Walk sessions, reminders, test alerts and manual clock sync |
 | Interface | Material 3, violet glass navigation, live previews and reduced-motion support |
 | Privacy | Local per-watch records, diagnostic guidance and explicit confirmation for destructive face operations |
+
+## Roadmap
+
+**Our vision:** Build a reliable, privacy-conscious, independent smartwatch companion that gives users more control over their wearable experience.
+
+| Horizon | Planned direction |
+| --- | --- |
+| Foundation | Master Optimus 2 Pro compatibility; validate BLE sessions, reconnect, background health sync, battery refresh and signed updates on real hardware. |
+| Health & automation | Improve activity, sleep and stress history, analytics, notification controls, time and weather sync, and reliable background scheduling. |
+| Creative tools | Expand the watch-face studio, validate native animated and analog faces, and improve safe installation and replacement workflows. |
+| Device controls | Investigate crown and lower-button customization, including a calculator shortcut, where supported by the device protocol. |
+| Broader ecosystem | Extend compatibility to additional Fastrack models first, then explore other smartwatch families through verified device profiles. |
+| Long-term quality | Refine accessibility, Material 3 motion, performance, battery efficiency, data portability, automated tests and contributor documentation. |
+
+> These are development goals, not release promises. Device capabilities, protocol research and physical testing determine feasibility. Stability and data integrity take priority over feature count; unsupported functionality will not be advertised as working.
 
 ## Compatibility
 

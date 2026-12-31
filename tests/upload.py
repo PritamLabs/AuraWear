@@ -50,12 +50,13 @@ final class WatchLink{
  final TgSession tg=new TgSession();
  final android.content.SharedPreferences syncPrefs=new android.content.SharedPreferences();
  boolean busy;
- boolean compatible(){return true;}
+ boolean connected=true;
+ boolean compatible(){return connected;}
  Object probe;
  HashSet<Runnable> timers=new HashSet<>();
  boolean requestMtu(int size){return true;}
  void removeCallbacks(Runnable r){timers.remove(r);}
- void postDelayed(Runnable r,int delay){timers.add(r);}
+ int lastDelay;void postDelayed(Runnable r,int delay){lastDelay=delay;timers.add(r);}
  void fire(Runnable r){assert timers.remove(r);r.run();}
  BluetoothGattService getService(Integer i){return new BluetoothGattService();}
  android.media.AudioManager getSystemService(Class<?> cls){return new android.media.AudioManager();}
@@ -76,6 +77,22 @@ class Simulate {
   else{u.written(c,0);assert u.incoming(id,b);}
  }
  static void ok(int code){reply(new byte[]{w.tg.last[0],w.tg.last[1],(byte)code});}
+ static void release(DialFlow f,int target,byte[] approved,byte[] remaining,boolean delayed){
+  assert f.motionPin==target&&u.choosing(f)&&!f.motionSwitch();
+  u.replaceMotion(f,f.revision-1,target);assert u.choosing(f);
+  u.replaceMotion(f,f.revision,target);reply(approved);
+  assert f.stage==DialFlow.Stage.REMOVE&&w.tg.last[2]==2&&A9504.buffer(w.tg.last).getInt(3)==target;
+  int writes=w.tg.ops;
+  ok(1);
+  for(int i=0;i<(delayed?2:1);i++){
+   assert !f.vacantTarget()&&w.tg.ops==writes+i&&w.timers.size()==1&&w.lastDelay==3000;
+   u.pump();assert w.tg.ops==writes+i&&w.timers.size()==1;
+   w.fire(u.settle);assert Arrays.equals(w.tg.last,new byte[]{14,2});
+   reply(i==0&&delayed?approved:remaining);
+  }
+  assert f.vacantTarget()&&f.removed&&f.removeCode==1&&f.stage==DialFlow.Stage.OPEN;
+  assert w.tg.last[2]==1&&w.tg.last[7]==1&&A9504.buffer(w.tg.last).getInt(3)==target;
+ }
  static void run(byte[] b,boolean second,boolean stall){
   int id=second?52:51;
   assert u.check()==null&&!w.busy&&!u.active();u.start(b,id);
@@ -84,11 +101,11 @@ class Simulate {
   reply(profile);reply(second?active:clean);
   DialFlow f=u.flow;
   if(second){
-   assert u.choosing(f)&&!f.chooseMotion(5,true);
-   u.selectMotion(f,f.revision,5,true,false);reply(parked);
-   assert u.choosing(f);u.selectMotion(f,f.revision,5,false,true);reply(parked);
+   assert u.choosing(f)&&!f.confirmMotionReplacement(5)&&f.motionSwitch();
+   u.refreshMotion(f,f.revision,5);reply(parked);
+   release(f,5,parked,clean,false);
   }else{u.replace(f,-1);reply(clean);}
-  assert f.stage==DialFlow.Stage.OPEN&&w.tg.last[7]==1&&f.target==5&&!f.removeSent;
+  assert f.stage==DialFlow.Stage.OPEN&&w.tg.last[7]==1&&f.target==5&&f.removeSent==second;
   int sent=stream(f,b,stall);
   if(stall){assert sent==-1;return;}
   ok(1);w.fire(u.settle);reply(profile);reply(second?parked:active);w.fire(u.settle);reply(second?parked:active);
@@ -121,16 +138,21 @@ class Simulate {
  static void selected(byte[] b,int id,int target,byte[] initial,byte[] refreshed,byte[] after){
   u.start(b,id);assert u.active()&&u.flow.motion;
   reply(profile);reply(initial);DialFlow f=u.flow;
-  assert f.currentTarget()==target&&f.canUpdateCurrent()&&!f.room();
-  u.activeUpdate(f,f.revision-1,target);assert u.choosing(f);
-  u.activeUpdate(f,f.revision,target);reply(refreshed);
-  assert w.tg.last[7]==1&&f.target==target&&!f.removeSent;
+  assert f.currentTarget()==target&&f.motionSwitch()&&!f.room();
+  assert !f.confirmMotionReplacement(target)&&!f.removeSent;
+  u.refreshMotion(f,f.revision-1,target);assert u.choosing(f);
+  u.refreshMotion(f,f.revision,target);reply(refreshed);
+  int[] ids=new int[8];int n=0;
+  for(int j=f.installed-1;j>=0;j--)if(f.id(j)!=target){ids[n++]=f.id(j);ids[n++]=f.flags(j);}
+  release(f,target,refreshed,ActiveSlotTest.list(ids),true);
+  assert w.tg.last[7]==1&&f.target==target&&f.removeSent;
   assert stream(f,b,false)==b.length;
   ok(1);w.fire(u.settle);reply(profile);reply(after);w.fire(u.settle);reply(after);
   assert !u.active()&&!w.busy&&w.timers.isEmpty();
   String report=w.syncPrefs.getString("dialMotionReport","");
   assert report.contains("Same ID "+target)&&report.contains("FINISH 1")&&report.contains("After");
   assert !report.contains("unconfirmed")&&!report.contains("photo");
+  assert report.contains("REMOVE 1")&&report.contains("vacant verified");
  }
  static void testPhoto(boolean replacing,boolean stacked,boolean missing,int color)throws Exception{
   byte[] vacant=ActiveSlotTest.list(1,3,2,1,3,1);
@@ -179,10 +201,20 @@ class Simulate {
   run(first,false,false);run(next,true,false);
   byte[] full=ActiveSlotTest.list(1,3,2,1,3,1,4,13,5,1);
   byte[] updated=ActiveSlotTest.list(1,7,2,1,3,1,4,13,5,1);
-  selected(first,51,1,full,ActiveSlotTest.list(4,13,3,1,5,1,1,3,2,1),updated);
+  selected(first,51,1,full,ActiveSlotTest.list(4,13,3,1,5,1,1,1,2,3),updated);
   byte[] switched=ActiveSlotTest.list(1,5,2,3,3,1,4,13,5,1);
-  selected(next,52,2,switched,switched,ActiveSlotTest.list(1,5,2,7,3,1,4,13,5,1));
-  System.out.println("Full watch, two selected IDs on one live session passed");
+  selected(next,52,2,switched,ActiveSlotTest.list(1,7,2,1,3,1,4,13,5,1),ActiveSlotTest.list(1,5,2,7,3,1,4,13,5,1));
+  byte[] ordinary=ActiveSlotTest.list(1,1,2,1,3,1,4,13,5,3);
+  selected(first,51,5,ordinary,full,active);
+  System.out.println("Full watch, three selected IDs on one live session passed");
+  u.start(next,52);reply(profile);reply(ordinary);DialFlow last=u.flow;
+  u.refreshMotion(last,last.revision,5);reply(full);
+  u.replaceMotion(last,last.revision,5);reply(full);
+  assert last.stage==DialFlow.Stage.REMOVE;ok(1);
+  Runnable pending=u.settle;int before=w.tg.ops;
+  u.disconnected();pending.run();
+  assert !u.active()&&w.timers.isEmpty()&&w.tg.ops==before&&last.openCode<0&&!last.removed;
+  System.out.println("Disconnect during slot release cancels further writes");
   run(next,true,true);
   assert !w.busy&&w.timers.isEmpty()&&u.check()!=null;
   u.disconnected();assert u.check()==null&&u.mtu==0;

@@ -86,7 +86,7 @@ public final class MotionTransferTest {
   byte[] list=Arrays.copyOf(DialTest.inventory(),23);
   list[2]=4;list[7]=15; // Active photo, with one remaining slot.
   DialFlow full=prepare(file,DialTest.inventory(),247);
-  assert full.stage==DialFlow.Stage.CHOOSE&&!full.chooseMotion(1,true)&&!full.add()&&!full.choose(4)&&!full.removeSent&&full.next()==null;
+  assert full.stage==DialFlow.Stage.CHOOSE&&!full.confirmMotionReplacement(1)&&!full.add()&&!full.choose(4)&&!full.removeSent&&full.next()==null;
   DialFlow legacy=new DialFlow(file,247);DialTest.profile(legacy,false);
   assert legacy.ended()&&legacy.next()==null;
   DialFlow raced=prepare(file,list,247);assert raced.add();

@@ -434,95 +434,64 @@ final class DialStudio {
   final int revision=f.revision,id=f.currentTarget(),pin=f.motionPin;
   if(pin>0){
    if(f.motionSwitch()){
-    a.txt(rows,"On your watch, select another face temporarily. ID "+pin+" will stay selected here.",16,a.paper);
-    TextView note=a.txt(rows,"Checking automatically…",14,a.gray);
+    a.txt(rows,"Keep this screen open. On your watch, press and hold the clock, then choose a different face.",16,a.paper);
+    TextView note=a.txt(rows,"Checking every 3 seconds. ID "+pin+" stays selected. Nothing will be deleted without confirmation.",14,a.gray);
     Runnable check=new Runnable(){
      public void run(){
       if(!rows.isAttachedToWindow()||!ready(upload,f,revision))return;
       if(!a.foreground){a.ui.postDelayed(this,1000);return;}
-      upload.selectMotion(f,revision,pin,true,false);
+      upload.refreshMotion(f,revision,pin);
      }
     };
     if(revision<22)a.ui.postDelayed(check,3000);
     else{
-     note.setText("Automatic checks paused.");
+     note.setText("Automatic checks paused. Select another watch face, then check again.");
      a.button(rows,"Check ID "+pin+" again",check);
     }
    }else{
-    a.txt(rows,"Your original ID "+pin+" is ready. The face you switched to will stay intact.",15,a.paper);
+    a.txt(rows,"ID "+pin+" is inactive. The current face on your watch will stay in place.",16,a.paper);
     slotAction(rows,upload,f,revision,f.indexOf(pin));
    }
-   a.button(rows,"Change selection",()->{if(ready(upload,f,revision))upload.selectMotion(f,revision,0,true,false);});
+   a.button(rows,"Choose another slot",()->{if(ready(upload,f,revision))upload.refreshMotion(f,revision,0);});
   }else{
    int free=f.unusedId();
-   if(id>0){
-    if(f.canUpdateCurrent()){
-     a.txt(rows,"Update the face selected on your watch. The watch may ask you to switch first.",15,a.paper);
-     a.button(rows,"Replace current · ID "+id,()->{
-      if(!ready(upload,f,revision))return;
-      new AlertDialog.Builder(a).setTitle("Replace ID "+id+"?")
-       .setMessage("Install this animation in the selected slot. The previous design may be lost. If the watch refuses, nothing else will be tried.")
-       .setNegativeButton("Keep face",null).setPositiveButton("Install animation",(d,k)->{
-        if(ready(upload,f,revision))upload.activeUpdate(f,revision,id);
-       }).show();
-     });
-    }else a.txt(rows,"Switch to another face on the watch after tapping below. Aura will check whether ID "+id+" can be replaced.",15,a.paper);
-    a.button(rows,"Switch first · keep ID "+id,()->{
-     if(ready(upload,f,revision))upload.selectMotion(f,revision,id,true,false);
+   if(free>0){
+    a.txt(rows,"An empty slot is available. Your installed faces will stay in place.",15,a.paper);
+    a.button(rows,"Install animation in empty ID "+free,()->{
+     if(ready(upload,f,revision))upload.replace(f,-1);
     });
    }
-   if(free>0)a.button(rows,"Install animation in empty ID "+free,()->{
-    if(ready(upload,f,revision))upload.replace(f,-1);
-   });
    int n=0;
-   for(int i=0;i<f.installed;i++)if(f.writableMotion(i)||f.otherTarget(i))n++;
+   for(int i=0;i<f.installed;i++)if(f.removableMotionTarget(i))n++;
+   if(id>0&&(f.flags(f.activeFace())&1)!=0)
+    a.button(rows,"Keep ID "+id+" and switch on watch",()->{
+     if(ready(upload,f,revision))upload.refreshMotion(f,revision,id);
+    });
    if(n>0){
-    LinearLayout others=a.disclosure(rows,"Other replaceable faces ("+n+")");
-    for(int i=0;i<f.installed;i++)if(f.writableMotion(i)||f.otherTarget(i))slotAction(others,upload,f,revision,i);
-   }else if(free==0&&!f.canUpdateCurrent())
-    a.txt(rows,"All inactive slots are protected. Aura cannot remove built-in faces.",14,a.gray);
-   a.button(rows,"Refresh watch selection",()->{if(ready(upload,f,revision))upload.selectMotion(f,revision,0,true,false);});
+    LinearLayout others=free>0?a.disclosure(rows,"Replace an inactive face"):rows;
+    for(int i=0;i<f.installed;i++)if(f.removableMotionTarget(i))slotAction(others,upload,f,revision,i);
+   }else if(free==0)
+    a.txt(rows,"No removable inactive faces. Switch the face on your watch, then refresh.",14,a.gray);
+   a.button(rows,"Refresh watch selection",()->{if(ready(upload,f,revision))upload.refreshMotion(f,revision,0);});
   }
   a.button(rows,"Cancel",()->{if(ready(upload,f,revision))upload.stop("Cancelled • no changes made");});
  }
  void slotAction(LinearLayout rows,DialUpload upload,DialFlow f,int revision,int index){
-  if(index<0)return;
+  if(!f.removableMotionTarget(index))return;
   int id=f.id(index);
-  if(f.writableMotion(index)){
-   a.button(rows,"Update animation · ID "+id,()->motionConfirm(rows,upload,f,revision,id));
-  }else if(f.otherTarget(index)){
-   boolean erase=f.flags(index)!=1;
-   String kind=f.kind(index);
-   a.button(rows,"Replace "+kind.toLowerCase(java.util.Locale.ROOT)+" · ID "+id,()->{
-    if(!ready(upload,f,revision))return;
-    new AlertDialog.Builder(a).setTitle("Replace "+kind+" ID "+id+"?")
-     .setMessage(erase?"This permanently deletes the old face before uploading. If installation fails the slot can stay empty.":
-      "Install an animation in ID "+id+"? The previous design may be lost. No deletion or photo retry.")
-     .setNegativeButton("Cancel",null).setPositiveButton(erase?"Delete & install":"Install animation",(d,k)->{
-      if(ready(upload,f,revision))upload.convertSlot(f,revision,id,erase);
-     }).show();
-   });
+  String kind=f.kind(index).toLowerCase(Locale.ROOT);
+  Button replace=a.button(rows,"Replace "+kind+" · ID "+id,()->{
+   if(!ready(upload,f,revision))return;
+   new AlertDialog.Builder(a).setTitle("Replace ID "+id+"?")
+    .setMessage("This permanently deletes the "+kind+" in ID "+id+" before installing the animation. If the upload fails, that slot can stay empty. There is no backup.")
+    .setNegativeButton("Keep face",null)
+    .setPositiveButton("Delete & install",(d,k)->{
+     if(ready(upload,f,revision)&&a.foreground)upload.replaceMotion(f,revision,id);
+    }).show();
+  });
+  if(f.motionPin==id){
+   replace.setBackground(a.shape(0xffffb36f,26));replace.setTextColor(0xff241309);
   }
- }
- void motionConfirm(LinearLayout rows,DialUpload upload,DialFlow f,int revision,int id){
-  if(!ready(upload,f,revision))return;
-  rows.removeAllViews();
-  a.txt(rows,"Animation · ID "+id,20,a.paper);
-   a.txt(rows,"This animation is inactive. Try updating the same ID without deleting it first.",15,a.paper);
-   a.button(rows,"Apply to ID "+id,()->{
-    if(ready(upload,f,revision))upload.selectMotion(f,revision,id,false,true);
-   });
-   a.button(rows,"Reinstall options",()->{
-    if(!ready(upload,f,revision))return;
-    rows.removeAllViews();
-    a.txt(rows,"Delete animation "+id+"?",20,a.paper);
-    a.txt(rows,"Only use this if the watch refuses an update. Permanently delete ID "+id+" and install the new face in that slot. A failed transfer can leave it empty. No backup is available.",15,0xffffb5ba);
-    a.button(rows,"Keep this face",()->motionConfirm(rows,upload,f,revision,id));
-    a.button(rows,"Delete & reinstall ID "+id,()->{
-     if(ready(upload,f,revision))upload.selectMotion(f,revision,id,false,false);
-    });
-   });
-  a.button(rows,"Back to slots",()->{if(ready(upload,f,revision))picker(rows,upload,f);});
  }
  void saveForFastrack(Bitmap base){
   output=base;launch(create("image/png","Aura-Fastrack-466.png"),PNG);
@@ -544,7 +513,7 @@ final class DialStudio {
    public void run(){
     if(!p.isShowing()||a.isDestroyed())return;
     boolean live=link.dial.active();
-    p.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(!live);
+    p.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(live?View.GONE:View.VISIBLE);
     DialFlow current=link.dial.flow;
     if(live&&current!=null&&current.waiting()){
      if(waiting!=current){
@@ -576,6 +545,13 @@ final class DialStudio {
     }else if(!live&&status.contains("listed again")&&status.endsWith("FINISH 1")){
      status="Transfer complete. Check the new face on your watch.";
      a.txt(a.disclosure(panel,"Transfer details"),link.dial.status,13,a.gray);
+    }
+    if(!live&&art==null&&(link.dial.status.contains("Animation •")||link.dial.status.contains("Motion · "))){
+     String details=link.dial.status;
+     a.button(rows,"Copy transfer report",()->{
+      a.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Aura Wear",details));
+      note("Report copied");
+     });
     }
     info.setText(status+(live&&selection==null?"\n\nKeep the watch close and leave Bluetooth on.":""));
     if(live)a.ui.postDelayed(this,350);

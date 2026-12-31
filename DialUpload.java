@@ -134,28 +134,37 @@ final class DialUpload {
   }
   pump();
  }
- void activeUpdate(DialFlow expected,int revision,int key){
+ void refreshMotion(DialFlow expected,int revision,int pin){
   if(!choosing(expected)||!expected.motion||expected.revision!=revision)return;
-  if(!link.compatible()||link.tg.level<30||link.tg.level>100||!expected.chooseCurrent(key)){
-   stop("Selected face changed • nothing sent");return;
+  if(!link.compatible()||!expected.refreshMotion(pin)){stop("Watch or slot changed • no transfer");return;}
+  pump();
+ }
+ void replaceMotion(DialFlow expected,int revision,int key){
+  if(!choosing(expected)||!expected.motion||expected.revision!=revision)return;
+  if(!link.compatible()||link.tg.level<30||link.tg.level>100||!expected.confirmMotionReplacement(key)){
+   stop("Selection or battery changed • no transfer");return;
   }
   pump();
  }
- void convertSlot(DialFlow expected,int revision,int key,boolean erase){
-  if(!choosing(expected)||!expected.motion||expected.revision!=revision)return;
-  if(!link.compatible()||link.tg.level<30||link.tg.level>100||!expected.chooseOther(key,erase)){
-   stop("No longer writable • watch unchanged");return;
-  }
-  pump();
- }
- void selectMotion(DialFlow expected,int revision,int key,boolean refresh,boolean direct){
-  if(!choosing(expected)||!flow.motion||expected.revision!=revision)return;
-  if(!link.compatible()||link.tg.level<30||link.tg.level>100){
-   stop("Connection or battery changed • nothing sent");return;
-  }
-  boolean accepted=refresh?flow.refreshMotion(key):flow.chooseMotion(key,direct);
-  if(!accepted){stop("Slot changed • no transfer");return;}
-  pump();
+ // The watch needs time to commit removal. An acknowledgement alone is
+ // insufficient. Read the list after settling and prove the specific vacancy.
+ static final int RELEASE_WAIT_MS=3000;
+ boolean releaseReady;
+ boolean waitForRelease(){
+  if(!flow.motion||flow.stage!=DialFlow.Stage.LIST||!flow.removeSent||flow.removeCode!=1)return false;
+  if(releaseReady){releaseReady=false;return false;}
+  if(settle!=null)return true;
+  link.h.removeCallbacks(timeout);
+  DialFlow expected=flow;
+  status="Waiting for ID "+expected.target+" to become free…";
+  settle=()->{
+   if(flow!=expected||expected.stage!=DialFlow.Stage.LIST)return;
+   settle=null;
+   if(!link.compatible()){stop("Disconnected after removal. Check the watch before retrying.");return;}
+   releaseReady=true;pump();
+  };
+  link.h.postDelayed(settle,RELEASE_WAIT_MS);
+  return true;
  }
  void pump(){
   if(flow==null)return;
@@ -202,13 +211,14 @@ final class DialUpload {
    if(flow.error==null){checkInstall();return;}
    if(flow.checking33){stop(flow.error);return;}
    if(flow.error.startsWith("LIST •")&&!flow.removeSent){stop(flow.error+"\nNo changes made");return;}
-   if(flow.motion&&flow.inPlace&&flow.openCode>=0&&flow.openCode!=1){stop(flow.error);return;}
+   if(flow.motion&&flow.openCode>=0&&flow.openCode!=1){stop(flow.error);return;}
    if(flow.motion&&flow.finishCode>=0){stop(flow.error+" • motion install declined. No retry.");return;}
    stop(flow.error+flow.detail()+" • MTU "+mtu+(flow.stage==DialFlow.Stage.FAILED&&flow.error.startsWith("OPEN • watch code")?" • request declined, no file data sent":" • reconnect before retrying"));return;
   }
   if(SystemClock.elapsedRealtime()-started>600000){stop("Transfer exceeded ten minutes");return;}
   if(flow.writing||flow.waitReply)return;
   if(!link.compatible()){stop("Watch connection changed");return;}
+  if(waitForRelease())return;
   if(!secondRead&&flow.doubleCheck&&flow.inventory!=null&&flow.stage==DialFlow.Stage.LIST){
    if(settle!=null)return;
 
@@ -251,8 +261,8 @@ final class DialUpload {
   if(packet==null){stop(flow.error==null?"Transfer stopped":flow.error);return;}
   if(flow.stage==DialFlow.Stage.OPEN&&flow.target>0){
    saveReport("Started • final result pending\n"+flow.receipt());
-   if(flow.motion&&flow.inPlace&&link.syncPrefs!=null)
-    link.syncPrefs.edit().putString("dialLastTarget","Animation ID "+flow.target+" • in place").apply();
+   if(flow.motion&&link.syncPrefs!=null)
+    link.syncPrefs.edit().putString("dialLastTarget","Animation ID "+flow.target+" • verified free").apply();
   }
   if(flow.stage==DialFlow.Stage.REMOVE&&flow.replacement>0&&link.syncPrefs!=null){
    saveReport("Removing ID "+flow.replacement+" • check faces before retrying");
@@ -283,6 +293,12 @@ final class DialUpload {
   if(settle!=null){link.h.removeCallbacks(settle);settle=null;}
   if(flow!=null&&((flow.removeSent&&!flow.removed)||flow.fileChannel()||flow.stage==DialFlow.Stage.FINISH||flow.stage==DialFlow.Stage.FAILED&&fileReady))
    reconnectRequired=true;
+  if(completed==null&&flow!=null&&flow.motion&&flow.finishCode!=1){
+   if(flow.removed&&(flow.openCode<0||flow.openCode==1))
+    reason+="\nID "+flow.target+" was removed. The slot may be empty. Check the watch before retrying.";
+   else if(flow.removeSent&&!flow.removed&&!flow.stillListed)
+    reason+="\nRemoval of ID "+flow.target+" is unconfirmed. Check the watch before retrying.";
+  }
   if(completed!=null){
    if(completed.motion&&reason.startsWith("Link lost"))reason="Link lost • motion installation unconfirmed. Check the watch before retrying.";
    status=reason+"\n"+completed.receipt()+" · MTU "+mtu;
@@ -294,7 +310,7 @@ final class DialUpload {
    status=reason+(inspecting||flow==null?"":" • "+flow.confirmed+" B confirmed");
    if(!inspecting)saveReport(status);
   }
-  thumbnail=null;panel=abandoned=false;
+  releaseReady=false;thumbnail=null;panel=abandoned=false;
   inspecting=false;prepared=null;flow=null;animation=-1;link.busy=false;
  }
  void disconnected(){stop("Link lost • dial not confirmed");mtu=0;reconnectRequired=false;}

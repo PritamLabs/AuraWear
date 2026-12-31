@@ -1,7 +1,7 @@
 name: Verify
 on:
   push:
-    branches: [main, integrate-0.1.25, fix/selected-face-59, fix/repeat-motion-60, feature/photo-watchface-61, fix/motion-gallery-62, fix/optimus-motion-63]
+    branches: [main, integrate-0.1.25, fix/selected-face-59, fix/repeat-motion-60, feature/photo-watchface-61, fix/motion-gallery-62, fix/optimus-motion-63, fix/optimus-slots-64]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -53,11 +53,11 @@ jobs:
           set -eu
           if AURA_KEYSTORE=out/test.p12 AURA_STORE_PASS=android bash build.sh update > out/rejection.log 2>&1; then exit 1; fi
           grep -F 'Signer mismatch' out/rejection.log
-          test ! -e out/AuraWear-0.1.63.apk
-      - name: Check out 0.1.60 for the isolated upgrade test
+          test ! -e out/AuraWear-0.1.64.apk
+      - name: Check out 0.1.63 for the isolated upgrade test
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 541e071d9d574b0d08e0f3f356245e3457198b0a
+          ref: cf479e7ae0b7d564c1aa02378ed0240532e25d93
           path: baseline
           persist-credentials: false
       - name: Build both versions with the same disposable identity
@@ -155,7 +155,7 @@ jobs:
           adb shell am force-stop in.aurawear.lab
           adb install -r out/emulator-only.apk
           test "$before" = "$(adb shell pm list packages -U in.aurawear.lab)"
-          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=68 '
+          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=69 '
           adb shell am start -W -n in.aurawear.lab/.Main
           sleep 3
           mkdir -p out/screens

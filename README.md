@@ -1,12 +1,24 @@
 # Aura Wear
 
-[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.63
+[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.64
 
 Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and send a fixed test alert. PritamLabs develops Aura Wear independently of the manufacturer.
 
 **[Archived 0.1.24 test APK](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk)** · [Checksums](docs/APK-SHA256SUMS) · [Verify the signature](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
 
 > This build uses a test certificate. Saved stress readings still need confirmation on a physical watch. Use it for testing and keep any important records separately.
+
+## 0.1.64 • Animation installation on a full watch
+
+The Optimus 2 Pro returned OPEN code 3 before any artwork was sent to an occupied ID. Version 0.1.64 sends animation data only to a slot verified empty. A free slot is the safest choice.
+
+1. Select a face you are willing to lose on the watch. In **Home → Faces → Digital**, choose a design and tap **Install animation**.
+2. On a full watch, Aura remembers the current replaceable ID. When prompted, switch to another face on your wrist. Keep the phone screen open. You can cancel without removing anything.
+3. Check the old ID and tap **Replace**. **Delete & install** permanently removes that inactive face. A failed installation can leave the slot empty. There is no automatic backup. Use **Keep face** if you cannot afford to lose it.
+4. Aura checks the ID and permissions again, waits three seconds after a successful removal reply and checks the remaining list. Only an unchanged list with exactly the selected ID missing allows upload. A stale listing can trigger two more read-only checks. There is no second removal or still-image retry.
+5. Check playback on your watch. If needed, **Copy transfer report** includes the slot list and transfer replies. If a removal succeeded but upload failed, use the empty slot instead of deleting another face.
+
+Live analog hands still require a compatible A9504 template. Crown is a phone preview. Tests use a simulated watch and Android 14 emulator. Physical playback and slot release need verification.
 
 ## 0.1.63 • Selected face updates
 

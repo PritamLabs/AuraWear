@@ -6,11 +6,24 @@ import java.security.*;
 import java.util.*;
 import java.util.zip.*;
 
-/** Import only the reviewed A9504 archive. No downloaded code or archive paths are used. */
+/** On-device layouts, with optional support for the previously verified local pack. */
 final class A9504 {
  static final String HASH="cedbb74f1438a0e0b115e65bfc5f560917534016159b335b7f7dc0d12e9193f3";
  final byte[][] faces=new byte[7][],styles=new byte[7][];
  byte[] background;
+ private final Raster fallback;
+ private A9504(Raster digits){fallback=Objects.requireNonNull(digits);}
+ static A9504 local(File previous,Raster digits){
+  if(previous!=null&&previous.isFile()){
+   try(InputStream in=new FileInputStream(previous)){
+    return new A9504(read(in,1600000));
+   }catch(Exception invalid){
+    // An interrupted or stale import must never block a fresh install.
+   }
+  }
+  return new A9504(digits);
+ }
+ boolean builtIn(){return fallback!=null;}
  static byte[] read(InputStream in,int limit)throws IOException{
   ByteArrayOutputStream out=new ByteArrayOutputStream();
   byte[] buf=new byte[8192];
@@ -21,6 +34,7 @@ final class A9504 {
   return out.toByteArray();
  }
  A9504(byte[] archive)throws Exception{
+  fallback=null;
   StringBuilder hex=new StringBuilder();
   for(byte v:MessageDigest.getInstance("SHA-256").digest(archive))hex.append(String.format(Locale.ROOT,"%02x",v&255));
   if(!HASH.equals(hex.toString()))throw new IOException("Unknown pack");
@@ -149,6 +163,7 @@ final class A9504 {
   }
  }
  byte[] custom(int index,int[] full,int[] thumbnail){
+  if(builtIn())return OfflineFace.make(index,full,thumbnail,fallback);
   byte[] out=faces[index].clone();
   ByteBuffer b=buffer(out);
   paint(b,b.getInt(52),b.getInt(72),full);
@@ -290,6 +305,91 @@ final class A9504 {
   }
   if(left!=0)throw new IllegalArgumentException("Run allocation");
  }
+ // Each animation row has an exact byte budget. Form a second partition
+ // by merging adjacent runs with the least increase in squared error.
+ // All arrays are reused for the whole image, including the minimisation tree.
+ private static final class Row {
+  static final int SIDE=512,INF=Integer.MAX_VALUE;
+  final int[] left=new int[SIDE+1],right=new int[SIDE],cost=new int[2*SIDE],winner=new int[2*SIDE];
+  final int[] r=new int[SIDE],g=new int[SIDE],b=new int[SIDE];
+  final int[] cuts=new int[SIDE+1],candidate=new int[SIDE+1];
+  final int w;
+  Row(int width){
+   w=width;
+   if(w<=0||w>SIDE)throw new IllegalArgumentException("Panel width");
+   Arrays.fill(cost,INF);
+   for(int i=0;i<SIDE;i++)winner[SIDE+i]=i;
+  }
+  int join(int i){
+   int j=right[i];
+   if(j==w||right[j]-i>63)return INF;
+   int a=j-i,n=right[j]-j;
+   // For means A and B, merge cost = |A-B|^2 * a*n/(a+n).
+   long x=r[i]*n-r[j]*a,y=g[i]*n-g[j]*a,z=b[i]*n-b[j]*a;
+   return (int)(16*(x*x+y*y+z*z)/(a*n*(a+n)));
+  }
+  void best(int i){
+   int c=i*2;
+   if(cost[c+1]<cost[c])c++;
+   cost[i]=cost[c];winner[i]=winner[c];
+  }
+  void update(int i,int v){
+   int p=i+SIDE;cost[p]=v;
+   while((p>>=1)>0)best(p);
+  }
+  int[] improve(int[] px,int offset,int start,int count,boolean[] original){
+   int q=0;
+   for(int i=start;i<=w;i++)if(i==start||original[i])cuts[q++]=i;
+   if(q!=count+1)throw new IllegalArgumentException("Row size");
+   // Pre-merge flat areas. The 63 pixel maximum is encoded in six bits.
+   int runs=0,prev=-1;
+   for(int x=start;x<w;){
+    int c=px[offset+x],end=x+1;
+    while(end<w&&end-x<63&&px[offset+end]==c)end++;
+    r[x]=(end-x)*(c>>16&255);g[x]=(end-x)*(c>>8&255);b[x]=(end-x)*(c&255);
+    left[x]=prev;right[x]=end;prev=x;x=end;runs++;
+   }
+   if(runs<=count)return cuts;
+   Arrays.fill(cost,SIDE,SIDE+w,INF);
+   for(int x=start;x<w;x=right[x])cost[SIDE+x]=join(x);
+   for(int i=SIDE-1;i>0;i--)best(i);
+   while(runs>count){
+    if(cost[1]==INF)return cuts;
+    int i=winner[1],j=right[i];
+    r[i]+=r[j];g[i]+=g[j];b[i]+=b[j];
+    right[i]=right[j];left[right[i]]=i;
+    update(j,INF);update(i,join(i));
+    if(left[i]>=0)update(left[i],join(left[i]));
+    runs--;
+   }
+   q=0;
+   for(int x=start;x<w;x=right[x])candidate[q++]=x;
+   candidate[q]=w;
+   // Check actual 565 output, including rounding. Keep the previous
+   // partition on ties so a flat colour does not shimmer between frames.
+   return error(px,offset,candidate,count)<error(px,offset,cuts,count)?candidate:cuts;
+  }
+  static int quantize(int r,int g,int b,int n){
+   int den=255*n;
+   return ((r*31+den/2)/den<<11)|((g*63+den/2)/den<<5)|(b*31+den/2)/den;
+  }
+  static int error(int[] px,int offset,int[] boundaries,int count){
+   int total=0;
+   for(int i=0;i<count;i++){
+    int x=offset+boundaries[i],end=offset+boundaries[i+1],sr=0,sg=0,sb=0;
+    for(int j=x;j<end;j++){
+     int c=px[j];sr+=c>>16&255;sg+=c>>8&255;sb+=c&255;
+    }
+    int v=quantize(sr,sg,sb,end-x),a=v>>>11,d=v>>>5&63,f=v&31;
+    a=a*8+(a>>>2);d=d*4+(d>>>4);f=f*8+(f>>>2);
+    for(int j=x;j<end;j++){
+     int c=px[j],r=(c>>16&255)-a,g=(c>>8&255)-d,b=(c&255)-f;
+     total+=r*r+g*g+b*b;
+    }
+   }
+   return total;
+  }
+ }
  static void paint(ByteBuffer b,int p,int end,int[] pixels){
   int w=b.getShort(p+4),base=p+18+w*2,stride=b.getShort(p+10);
   int bytes=end-base,groups=bytes/3,extra=bytes%3;
@@ -297,6 +397,7 @@ final class A9504 {
   b.position(base);
   int[] counts=rowBudget(pixels,w,groups),score=new int[w],hist=new int[512];
   boolean[] cut=new boolean[w+1];
+  Row optimizer=new Row(w);
   for(int y=0;y<=w;y++){
    int delta=b.position()-base-y*stride;
    if((short)delta!=delta)throw new IllegalArgumentException("Row offset");
@@ -308,14 +409,14 @@ final class A9504 {
     count--;start=2;
    }
    choose(pixels,row,w,start,count,cut,score,hist);
-   for(int x=start;x<w;){
+   int[] boundaries=optimizer.improve(pixels,row,start,count,cut);
+   for(int i=0,x=start;i<count;i++){
     int left=x,r=0,g=0,blue=0;
-    do{int c=pixels[row+x++];r+=c>>16&255;g+=c>>8&255;blue+=c&255;}while(!cut[x]);
+    do{int c=pixels[row+x++];r+=c>>16&255;g+=c>>8&255;blue+=c&255;}while(x<boundaries[i+1]);
     int n=x-left;
     if(n>63)throw new IllegalArgumentException("Run length");
     // Nearest RGB565 level, using the original full precision sum.
-    int den=255*n;
-    int col=((r*31+den/2)/den<<11)|((g*63+den/2)/den<<5)|(blue*31+den/2)/den;
+    int col=Row.quantize(r,g,blue,n);
     b.put((byte)(n==1?193:128+n)).putShort((short)col);
    }
   }

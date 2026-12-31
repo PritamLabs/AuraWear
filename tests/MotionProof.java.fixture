@@ -42,12 +42,12 @@ public class MotionProof extends android.app.Activity {
    try(FileOutputStream out=new FileOutputStream(new File(dir,"face"+(100+i)+".png"))){a.compress(Bitmap.CompressFormat.PNG,100,out);}
   }
   System.out.println("103 unique moving faces passed");
-  // Exercise the actual gallery renderer and WF encoder on Android. The base
-  // is synthetic, so this does not establish firmware or physical playback.
+  // Use generated banks from a clean install. No Bluetooth or physical playback.
   Bitmap frame=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
   int[] rgb=new int[466*466];
   Canvas canvas=new Canvas(frame);
-  byte[] regular=MotionFixture.withDigits(false),stacked=MotionFixture.withDigits(true);
+  A9504 fresh=A9504.local(null,new Signature(50)::glyph);
+  int[] thumb=new int[262*262];
   try(MotionCanvas renderer=new MotionCanvas();PrintWriter report=new PrintWriter(new File(dir,"voyager.txt"))){
    int[] reference=new int[rgb.length],next=new int[rgb.length];
    int minPixels=rgb.length;
@@ -58,7 +58,10 @@ public class MotionProof extends android.app.Activity {
     int layout=id<50?6:art.layout();
     // Test background motion by itself. A ticking phone clock must not
     // make the animation look valid when the underlying frames are static.
-    byte[] seed=layout==6?stacked:regular;
+    int ink=art.ember==null?art.a:Color.WHITE;
+    int[] pristine=renderer.render(art,0,layout,ink,false).clone();
+    byte[] seed=fresh.custom(layout,pristine,thumb);
+    A9504.numbersOnly(seed);
     if(id>=50){
      seed=A9504.clock(seed,art.a,art::glyph);
      Set<Integer> digits=new HashSet<>();int shape=1;
@@ -71,8 +74,6 @@ public class MotionProof extends android.app.Activity {
      if(!fonts.add(shape))throw new AssertionError("Duplicate numeral set "+id);
     }
     if(id<50)seed=A9504.clock(seed,Color.WHITE,Regulator::pixels);
-    int ink=art.ember==null?art.a:Color.WHITE;
-    int[] pristine=renderer.render(art,0,layout,ink,false).clone();
     try(FileOutputStream out=new FileOutputStream(new File(dir,"raw"+id+".png"))){
      renderer.frame.compress(Bitmap.CompressFormat.PNG,100,out);
     }
@@ -112,7 +113,7 @@ public class MotionProof extends android.app.Activity {
      sheet.clipPath(cut);sheet.drawBitmap(frame,null,new Rect(x,y,x+360,y+360),new Paint(3));sheet.restore();
     }
     if(Signature.names[id].equals("Voyager"))
-     report.println("Voyager • synthetic WF • "+A9504.FRAMES+" frames • animation starts at "+A9504.buffer(wf).getInt(48)+" of "+wf.length+" bytes");
+     report.println("Voyager • offline WF • "+A9504.FRAMES+" frames • animation starts at "+A9504.buffer(wf).getInt(48)+" of "+wf.length+" bytes");
    }
    report.println("Digit banks "+fonts.size()+" • least peak pixel change "+minPixels);
    try(FileOutputStream out=new FileOutputStream(new File(dir,"DigitalGallery.png"))){review.compress(Bitmap.CompressFormat.PNG,100,out);}

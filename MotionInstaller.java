@@ -2,20 +2,15 @@ package in.aurawear.lab;
 
 import android.app.*;
 import android.bluetooth.BluetoothGatt;
-import android.content.Intent;
-import android.graphics.*;
-import android.net.Uri;
 import android.widget.*;
 import java.util.concurrent.CancellationException;
 
 /** One cancellable preparation per activity. No watch write until a slot is confirmed. */
 final class MotionInstaller {
- static final int PICK=841;
  final Main a;
  AlertDialog dialog;
  volatile int generation;
  volatile boolean stopped;
- boolean picking;
  int frame,layout,tint;
  boolean ticks;
  // Keep a single action in the same dialog while a health read is finishing.
@@ -32,7 +27,7 @@ final class MotionInstaller {
  }
  MotionInstaller(Main main){a=main;}
  void cancel(){
-  generation++;stopped=true;picking=false;
+  generation++;stopped=true;
   if(dialog!=null)dialog.dismiss();
   dialog=null;target=null;gatt=null;
  }
@@ -48,40 +43,20 @@ final class MotionInstaller {
   frame=design.gallery.id;layout=design.layoutIndex;tint=design.clockTone;ticks=design.ticks;
   dialog=new AlertDialog.Builder(a).setTitle(Signature.names[frame]+(four?" · Four dials":" · Animation"))
    .setMessage("Preparing ten animation frames…").setNegativeButton("Cancel",null)
-   .setPositiveButton("Choose ZIP",null).create();
-  dialog.setOnDismissListener(d->{if(tag==generation){generation++;stopped=true;picking=false;dialog=null;target=null;gatt=null;}});
+   .setPositiveButton("Try again",null).create();
+  dialog.setOnDismissListener(d->{if(tag==generation){generation++;stopped=true;dialog=null;target=null;gatt=null;}});
   dialog.show();
   Button pick=dialog.getButton(AlertDialog.BUTTON_POSITIVE);pick.setVisibility(android.view.View.GONE);
-  pick.setOnClickListener(v->{
-   if(!current(tag)||picking)return;
-   try{
-    picking=true;
-    a.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),PICK);
-   }catch(RuntimeException e){picking=false;dialog.setMessage("File picker unavailable");}
-  });
   if(link==null||!link.compatible()){dialog.setMessage("Connect your paired Optimus 2 Pro first. No photo or animation sent.");return;}
   target=link;gatt=link.gatt;
-  if(a.studio.pack==null&&!a.studio.packFile().isFile()){setup();return;}
-  build(tag,null);
+  build(tag);
  }
  private WatchLink target;
  private BluetoothGatt gatt;
- void setup(){
-  dialog.setMessage("Choose the original custom_FT_A9504.zip once. Aura uses the verified clock layout to build a moving face.");
-  dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText("Choose ZIP");
-  dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(android.view.View.VISIBLE);
- }
- boolean result(int request,int result,Intent data){
-  if(request!=PICK)return false;
-  if(!picking||!current(generation))return true;
-  picking=false;
-  if(result==Activity.RESULT_OK&&data!=null&&data.getData()!=null&&"content".equals(data.getData().getScheme()))build(generation,data.getData());
-  return true;
- }
- void build(int tag,Uri uri){
+ void build(int tag){
   if(!current(tag))return;
   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(android.view.View.GONE);
-  dialog.setMessage("Checking template and rendering ten frames…");
+  dialog.setMessage("Rendering ten frames on this phone…");
   if(target!=WatchLink.current||target.gatt!=gatt||!target.compatible()){
    dialog.setMessage("Watch connection changed. Reconnect, then start a new install.");return;
   }
@@ -92,17 +67,15 @@ final class MotionInstaller {
   worker.preset(new Signature(id));worker.backgroundOnly=true;
   worker.layoutIndex=layout;worker.clockTone=tint;worker.ticks=ticks;
   new Thread(()->{
-   A9504 pack;
-   try{pack=uri==null&&cached!=null?cached:a.studio.readPack(uri);}
-   catch(Exception e){a.ui.post(()->{if(current(tag))setup();});return;}
    try{
+    A9504 pack=cached!=null?cached:a.studio.readPack(null);
     byte[] bytes=worker.animation(pack,()->stopped||generation!=tag);
     a.ui.post(()->{
      if(!current(tag))return;
      a.studio.pack=pack;awaitIdle(tag,id,bytes,0);
     });
    }catch(CancellationException ignored){}
-   catch(RuntimeException|OutOfMemoryError e){
+   catch(Exception|OutOfMemoryError e){
     a.ui.post(()->{if(current(tag))dialog.setMessage("Animation could not be validated. No still image sent.");});
    }
   },"Aura-motion").start();

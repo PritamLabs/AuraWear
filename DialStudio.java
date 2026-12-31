@@ -14,7 +14,7 @@ final class DialStudio {
  int zoom=0,panX=50,panY=50,shade;
  boolean ticks;
  static final String[] layouts={"Upper left","Lower left","Upper centre","Lower centre","Upper right","Lower right","Stacked"};
- A9504 pack;
+ volatile A9504 pack;
  int layoutIndex=2;
  TextView position;
  final Main a;
@@ -190,8 +190,9 @@ final class DialStudio {
   });
   LinearLayout tools=a.disclosure(box,"Watch & template settings");
   a.button(tools,"Check watch faces",this::inspect);
-  a.button(tools,"Preview original template",()->{if(analog){note("Select Digital first");return;}prepare(false);});
-  a.button(tools,"Import A9504 ZIP",()->{pending=0;pickPack();});
+  a.txt(tools,"Optimus 2 Pro layouts are built in. No download needed.",14,a.gray);
+  if(packFile().isFile())a.button(tools,"Preview original template",()->{if(analog){note("Select Digital first");return;}prepare(false);});
+  a.button(tools,"Use a saved layout pack (optional)",()->{pending=0;pickPack();});
   a.button(tools,"Last install report",this::lastReport);
   a.button(tools,"Export a gallery video",()->new AlertDialog.Builder(a).setTitle("Save a preview video")
     .setItems(Signature.names,(d,i)->video(i,i<50)).setNegativeButton("Back",null).show());
@@ -243,8 +244,9 @@ final class DialStudio {
  java.io.File packFile(){return new java.io.File(a.getNoBackupFilesDir(),"a9504.zip");}
  int pending;
  synchronized A9504 readPack(Uri uri)throws Exception{
+    if(uri==null)return A9504.local(packFile(),(d,w,h)->raster(0,d,w,h));
     byte[] bytes;
-    try(java.io.InputStream in=uri==null?new java.io.FileInputStream(packFile()):a.getContentResolver().openInputStream(uri)){
+    try(java.io.InputStream in=a.getContentResolver().openInputStream(uri)){
      bytes=A9504.read(in,1600000);
     }
     A9504 loaded=new A9504(bytes);
@@ -261,7 +263,7 @@ final class DialStudio {
    try{
     A9504 loaded=readPack(uri);
     a.ui.post(()->{if(!a.isDestroyed()&&!a.isFinishing()){pack=loaded;if(editor==owner&&owner.isShowing()&&!analog&&action!=0)confirmPack(pack,layoutIndex,action==1);else note("Template ready");}});
-   }catch(Exception ex){note("Import the original custom_FT_A9504.zip without repacking it.");}
+   }catch(Exception ex){a.ui.post(()->{if(!a.isDestroyed())note(uri==null?"Could not prepare this layout. Try again.":"Unrecognised pack. Your current layout is unchanged.");});}
   },"Aura-import").start();
  }
  void transfer(){if(!analog)prepare(true);}
@@ -270,8 +272,7 @@ final class DialStudio {
   if(link!=null&&link.dial.active()){progress(link);return;}
   if(pack==null){
    pending=custom?1:2;
-   if(packFile().isFile())loadPack(null);
-   else new AlertDialog.Builder(a).setTitle("One-time setup").setMessage("Choose custom_FT_A9504.zip from your files. Aura keeps a private copy for future installs.").setPositiveButton("Choose ZIP",(d,i)->pickPack()).setNegativeButton("Cancel",null).show();
+   loadPack(null);
    return;
   }
   confirmPack(pack,layoutIndex,custom);
@@ -280,6 +281,7 @@ final class DialStudio {
   int w=b.getWidth();int[] px=new int[w*w];b.getPixels(px,0,w,0,0,w,w);return px;
  }
  void confirmPack(A9504 source,int index,boolean custom){
+  if(!custom&&source.builtIn()){note("No verified original pack. Built-in layouts are ready.");return;}
   WatchLink link=WatchLink.current;
   android.bluetooth.BluetoothGatt original=link==null?null:link.gatt;
   Bitmap base=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
@@ -306,7 +308,7 @@ final class DialStudio {
   ImageView preview=new ImageView(a);preview.setImageBitmap(sample);
   preview.setContentDescription("Approximate template preview");body.addView(preview,-1,a.dp(200));
   a.txt(body,layouts[index]+"  ·  "+(custom?fontNames[type]:"Original")+" clock",16,a.paper);
-  a.txt(body,styled?"Experimental font or colour. Appearance and installation on this watch are unverified. Choose Original and white for the tested clock.":"The watch controls the time format. Position is approximate.",14,styled?a.accent:a.gray);
+  a.txt(body,styled?"Experimental font or colour. Appearance and installation on this watch are unverified. Check the clock on your watch after installing.":"The watch controls the time format. Position is approximate.",14,styled?a.accent:a.gray);
   a.button(a.disclosure(body,"Save for Fastrack"),"Save background PNG",()->saveForFastrack(base));
   String why=link==null?"Connect your Optimus 2 Pro first":link.dial.check();
   TextView availability=a.txt(body,why==null?"":why,15,a.paper);

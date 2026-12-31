@@ -3,7 +3,6 @@ package in.aurawear.lab;
 import android.app.*;
 import android.bluetooth.BluetoothGatt;
 import android.graphics.*;
-import android.net.Uri;
 import android.view.*;
 import android.widget.*;
 import java.io.ByteArrayOutputStream;
@@ -53,7 +52,7 @@ final class PhotoSlots extends PhotoUi {
   LinearLayout footer=column();footer.setPadding(d(19),d(10),d(19),d(18));root.addView(footer,-1,-2);
   install=pill("Install on Device",()->confirm(selected,false));footer.addView(install,-1,-2);
   editor.display(root,BG,editor::preview);
-  prepare(null);
+  prepare();
  }
  void enable(boolean on){install.setEnabled(on);install.setAlpha(on?1:.4f);}
  void status(String info,String button,Runnable run){
@@ -64,27 +63,17 @@ final class PhotoSlots extends PhotoUi {
   enable(false);rail.removeAllViews();list=null;selected=0;
  }
  void retry(String info){
-  clear();status(info,"Refresh slots",()->prepare(null));
+  clear();status(info,"Refresh slots",()->prepare());
  }
- void setup(String note){
-  clear();status(note,"Choose template ZIP",()->editor.browse(PhotoFaces.PACK,"*/*"));
- }
- void prepare(Uri uri){
+ void prepare(){
   cancel();clear();committed=false;
   final int tag=generation;
-  if(uri==null&&ready!=null){connect(tag);return;}
+  if(ready!=null){connect(tag);return;}
   final A9504 cached=a.studio.pack;
-  if(uri==null&&cached==null&&!a.studio.packFile().isFile()){
-   setup("Select the original custom_FT_A9504.zip once to prepare photos for this watch.");return;
-  }
   status("Preparing photo…","",null);
   new Thread(()->{
-   A9504 pack;
-   try{pack=uri==null&&cached!=null?cached:a.studio.readPack(uri);}
-   catch(Exception e){
-    a.ui.post(()->{if(current(tag))setup("Template unreadable. Choose the original custom_FT_A9504.zip.");});return;
-   }
    try{
+    A9504 pack=cached!=null?cached:a.studio.readPack(null);
     Bitmap small=Bitmap.createScaledBitmap(photo,262,262,true);
     byte[] file=pack.custom(layout,DialStudio.pixels(photo),DialStudio.pixels(small));
     A9504.numbersOnly(file);
@@ -97,7 +86,7 @@ final class PhotoSlots extends PhotoUi {
      if(!current(tag))return;
      a.studio.pack=pack;ready=out;thumbnail=preview;connect(tag);
     });
-   }catch(RuntimeException|OutOfMemoryError ex){
+   }catch(Exception|OutOfMemoryError ex){
     a.ui.post(()->{if(current(tag))retry("Could not prepare the photo. Go back and try the original white clock.");});
    }
   },"Aura-photo-pack").start();
@@ -189,7 +178,7 @@ final class PhotoSlots extends PhotoUi {
   else if(list.hasPhoto())hint="The watch already has a photo. Choose photo ID "+list.id(list.photoIndex())+" after switching away from it.";
   else if(list.room())hint="Select free ID "+list.unusedId()+" to add this photo.";
   else hint="Select a removable, inactive custom face.";
-  status(hint+(toneNotice()?"\nCustom clock colour is experimental.":""),"Refresh slots",()->prepare(null));
+  status(hint+(toneNotice()?"\nCustom clock colour is experimental.":""),"Refresh slots",()->prepare());
  }
  boolean toneNotice(){return tint!=WHITE;}
  void confirm(int key,boolean erase){

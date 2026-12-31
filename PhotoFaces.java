@@ -14,7 +14,7 @@ import java.util.Locale;
 
 /** Manage the user's own static photo separately from the animated studio state. */
 final class PhotoFaces extends PhotoUi {
- static final int CAMERA=830,GALLERY=831,PACK=832;
+ static final int CAMERA=830,GALLERY=831;
  static final int GRANTS=Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
  static final String[] COLOURS={"White","Lavender","Mint","Peach","Sky","Rose"};
  ScrollView store;
@@ -104,13 +104,12 @@ final class PhotoFaces extends PhotoUi {
   browse(GALLERY,"image/*");
  }
  boolean result(int request,int result,Intent data){
-  if(request<CAMERA||request>PACK)return false;
+  if(request<CAMERA||request>GALLERY)return false;
   Uri uri=request==CAMERA?capture:data==null?null:data.getData();
   if(!attached()||result!=Activity.RESULT_OK||uri==null||!"content".equals(uri.getScheme())){
    if(request==CAMERA)releaseCapture();
    return true;
   }
-  if(request==PACK){if(slots!=null)slots.prepare(uri);return true;}
   int tag=++generation;loading=true;
   new Thread(()->{
    Bitmap bitmap=null;

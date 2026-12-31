@@ -431,11 +431,12 @@ final class DialStudio {
   upload.stop("Connection changed");return false;
  }
  void motionPicker(LinearLayout rows,DialUpload upload,DialFlow f){
-  final int revision=f.revision,id=f.currentTarget(),pin=f.motionPin;
+  final int revision=f.revision,pin=f.motionPin;
   if(pin>0){
    if(f.motionSwitch()){
-    a.txt(rows,"Keep this screen open. On your watch, press and hold the clock, then choose a different face.",16,a.paper);
-    TextView note=a.txt(rows,"Checking every 3 seconds. ID "+pin+" stays selected. Nothing will be deleted without confirmation.",14,a.gray);
+    a.txt(rows,"On the watch, hold the clock and switch to a different face. Keep this screen open.",16,a.paper);
+    a.txt(rows,"Only ID "+pin+" can be replaced. Switching on your watch does not change this ID.",15,a.accent);
+    a.txt(rows,revision<22?"Checking every 3 seconds. Nothing is deleted until you confirm.":"Automatic checks paused. Check again after switching.",14,a.gray);
     Runnable check=new Runnable(){
      public void run(){
       if(!rows.isAttachedToWindow()||!ready(upload,f,revision))return;
@@ -444,35 +445,20 @@ final class DialStudio {
      }
     };
     if(revision<22)a.ui.postDelayed(check,3000);
-    else{
-     note.setText("Automatic checks paused. Select another watch face, then check again.");
-     a.button(rows,"Check ID "+pin+" again",check);
-    }
+    a.button(rows,"Check watch now",check);
    }else{
-    a.txt(rows,"ID "+pin+" is inactive. The current face on your watch will stay in place.",16,a.paper);
+    a.txt(rows,"Your watch is showing ID "+f.currentTarget()+". This will only replace ID "+pin+".",16,a.paper);
+    a.txt(rows,"The old face will be deleted first. If the watch declines the upload, ID "+pin+" can stay empty.",14,a.accent);
     slotAction(rows,upload,f,revision,f.indexOf(pin));
    }
-   a.button(rows,"Choose another slot",()->{if(ready(upload,f,revision))upload.refreshMotion(f,revision,0);});
   }else{
-   int free=f.unusedId();
+   int free=f.motionAddition();
    if(free>0){
     a.txt(rows,"An empty slot is available. Your installed faces will stay in place.",15,a.paper);
     a.button(rows,"Install animation in empty ID "+free,()->{
      if(ready(upload,f,revision))upload.replace(f,-1);
     });
-   }
-   int n=0;
-   for(int i=0;i<f.installed;i++)if(f.removableMotionTarget(i))n++;
-   if(id>0&&(f.flags(f.activeFace())&1)!=0)
-    a.button(rows,"Keep ID "+id+" and switch on watch",()->{
-     if(ready(upload,f,revision))upload.refreshMotion(f,revision,id);
-    });
-   if(n>0){
-    LinearLayout others=free>0?a.disclosure(rows,"Replace an inactive face"):rows;
-    for(int i=0;i<f.installed;i++)if(f.removableMotionTarget(i))slotAction(others,upload,f,revision,i);
-   }else if(free==0)
-    a.txt(rows,"No removable inactive faces. Switch the face on your watch, then refresh.",14,a.gray);
-   a.button(rows,"Refresh watch selection",()->{if(ready(upload,f,revision))upload.refreshMotion(f,revision,0);});
+   }else a.txt(rows,"No verified slot. Cancel and check your watch faces.",14,a.gray);
   }
   a.button(rows,"Cancel",()->{if(ready(upload,f,revision))upload.stop("Cancelled • no changes made");});
  }
@@ -538,6 +524,7 @@ final class DialStudio {
      if(percent.find())bar.setProgress(Integer.parseInt(percent.group(1)));
     }
     int technical=status.indexOf("\nMotion · ");
+    if(technical<0)technical=status.indexOf("\nAnimation • ");
     if(technical>0&&status.contains("\nAfter • "))technical=Math.min(technical,status.indexOf("\nAfter • "));
     if(!live&&technical>0){
      status=status.substring(0,technical);
@@ -546,9 +533,11 @@ final class DialStudio {
      status="Transfer complete. Check the new face on your watch.";
      a.txt(a.disclosure(panel,"Transfer details"),link.dial.status,13,a.gray);
     }
-    if(!live&&art==null&&(link.dial.status.contains("Animation •")||link.dial.status.contains("Motion · "))){
+    if(!live&&art==null&&(link.dial.status.contains("Animation •")||link.dial.status.contains("Motion · ")||link.dial.status.contains("Read only •"))){
      String details=link.dial.status;
-     a.button(rows,"Copy transfer report",()->{
+     boolean listing=details.contains("Read only •");
+     if(!listing)a.button(rows,"Check watch faces · read only",()->{p.dismiss();inspect();});
+     a.button(rows,listing?"Copy face list":"Copy transfer report",()->{
       a.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Aura Wear",details));
       note("Report copied");
      });

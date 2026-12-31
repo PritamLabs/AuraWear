@@ -26,7 +26,9 @@ public final class MotionSlotsTest {
   }
   byte[] msg=list(5,3,1,1,2,13,3,0,4,1);
   DialFlow f=prepare(motion,msg,247);
-  assert f.refreshMotion(0);inventory(f,msg);assert f.confirmMotionReplacement(2);inventory(f,list(1,1,5,1,2,15,3,0,4,1));
+  assert !f.refreshMotion(0)&&!f.confirmMotionReplacement(2)&&f.refreshMotion(5);
+  inventory(f,list(1,1,5,1,2,15,3,0,4,1));
+  assert f.confirmMotionReplacement(5);inventory(f,msg);
   assert f.ended()&&!f.removeSent&&f.next()==null;
   f=prepare(motion,list(1,2,2,0,3,4,4,8,5,12),247);
   for(int i=1;i<=5;i++)assert !f.confirmMotionReplacement(i);

@@ -23,8 +23,35 @@ public final class SelectedAnimationTest {
  static void stopped(DialFlow f){
   assert f.ended()&&f.next()==null&&f.openCode==-1&&f.offset==0&&f.vacancy==null&&!f.vacantTarget();
  }
+ static void existingAnimation(){
+  byte[] active=list(2,1,4,1,1,1,5,1,3,7);
+  byte[] off=list(2,1,4,1,1,1,5,3,3,5);
+  byte[] emptyTwo=list(1,1,3,5,4,1,5,3);
+  for(byte[] state:new byte[][]{active,off,emptyTwo}){
+   DialFlow f=ActiveSlotTest.prepare(state);
+   f.retryVacancy=2;
+   assert f.motionPin==3&&!f.refreshMotion(0)&&!f.refreshMotion(2)&&!f.add();
+   assert !f.confirmMotionReplacement(2)&&!f.confirmMotionReplacement(5)&&f.next()==null;
+   if(f.motionSwitch()){assert f.refreshMotion(3);inventory(f,off);}
+   assert !f.refreshMotion(0)&&!f.confirmMotionReplacement(2)&&f.confirmMotionReplacement(3);
+   inventory(f,state==emptyTwo?emptyTwo:off);
+   assert f.stage==DialFlow.Stage.REMOVE&&A9504.buffer(f.next()).getInt(3)==3;
+  }
+  for(byte[] changed:new byte[][]{emptyTwo,list(1,1,2,5,3,1,4,1,5,3),list(1,1,2,1,3,4,4,1,5,3)}){
+   DialFlow f=ActiveSlotTest.prepare(active);
+   assert f.refreshMotion(3);inventory(f,changed);blocked(f);
+  }
+  for(int hint:new int[]{-1,0,1,3,4,6,999}){
+   byte[] vacant=list(1,3,3,1,4,1,5,1);
+   DialFlow f=ActiveSlotTest.prepare(vacant);f.retryVacancy=hint;
+   assert f.motionAddition()==2&&!f.confirmMotionReplacement(3)&&f.add();
+   inventory(f,vacant);command(f,1);DialTest.ok(f,3,228,6);
+   assert f.openCode==6&&f.offset==0&&!f.removeSent&&f.ended()&&f.next()==null;
+  }
+ }
  public static void main(String[] args)throws Exception{
   face=A9504.motion(MotionFixture.still(),RepeatInstallTest::pixels);
+  existingAnimation();
   for(int flag=0;flag<16;flag++)if((flag&2)!=0){
    byte[] initial=list(4,13,2,flag,3,1,1,0,5,1);
    DialFlow f=ActiveSlotTest.prepare(initial);

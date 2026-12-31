@@ -104,6 +104,11 @@ final class DialUpload {
  void begin(){
   try{flow=inspecting?new DialFlow():new DialFlow(prepared,mtu);}
   catch(IllegalArgumentException e){stop("Invalid face package • nothing sent");return;}
+  if(flow.motion&&link.syncPrefs!=null){
+   // Per watch. This is a preference among empty IDs only, never consent.
+   try{flow.retryVacancy=Integer.parseInt(link.syncPrefs.getString("motionVacancy","0"));}
+   catch(NumberFormatException ignored){flow.retryVacancy=0;}
+  }
   flow.photoPanel=panel;flow.doubleCheck=inspecting;
   flow.freeOnly=inspecting||prepared.length<8||prepared[0]!=87||prepared[1]!=70;
   pump();
@@ -196,12 +201,18 @@ final class DialUpload {
        flow.installed==completed.installed+(completed.replacement==0?1:0)&&link.syncPrefs!=null)
      link.syncPrefs.edit().putString("lastPhoto",completed.target+"."+thumbnail).apply();
     String result=flow.error==null?flow.compare(completed):"List unavailable • installation unconfirmed";
-    if(completed.motion&&flow.inventory!=null)result+="\nAfter • "+flow.slotTrace();
+    if(completed.motion&&flow.inventory!=null){
+     result+="\nAfter • "+flow.slotTrace();
+     if(link.syncPrefs!=null&&flow.error==null&&!flow.checkResult.startsWith("Changed")&&
+        flow.validMotionList()&&flow.indexOf(completed.target)>=0)
+      link.syncPrefs.edit().putString("motionVacancy","0").apply();
+    }
     stop(result);return;
    }
    if(inspecting){
     String previous=link.syncPrefs==null?"":link.syncPrefs.getString("dialLastTarget","");
-    stop(flow.error!=null?flow.error:flow.checkResult+"\n"+flow.report()+(previous.isEmpty()?"":"\n\nLast requested replacement · "+previous)+"\n\nRead only • no faces changed");
+    stop(flow.error!=null?flow.error:flow.checkResult+"\n"+flow.report()+"\n"+flow.slotTrace()+
+       (previous.isEmpty()?"":"\n\nPrevious request · "+previous)+"\n\nRead only • no faces changed");
     return;
    }
    if(flow.error==null&&flow.deleteOnly){stop("ID "+flow.target+" removed • checked on watch • no upload");return;}
@@ -248,10 +259,12 @@ final class DialUpload {
    return;
   }
   if(flow.stage==DialFlow.Stage.REMOVE||flow.stage==DialFlow.Stage.OPEN&&flow.motion){
+   if(flow.motion&&flow.removed&&flow.vacantTarget()&&link.syncPrefs!=null)
+    link.syncPrefs.edit().putString("motionVacancy",Integer.toString(flow.target)).apply();
    if(link.tg.level<30||link.tg.level>100){stop("Check battery • replacement cancelled");return;}
    android.media.AudioManager audio=link.getSystemService(android.media.AudioManager.class);
    if(audio!=null&&audio.getMode()!=android.media.AudioManager.MODE_NORMAL){
-    stop("Call or communication audio active • no removal sent. Wait for the call to end.");return;
+    stop("Call or communication audio active. Transfer stopped. Wait for the call to end.");return;
    }
   }
   if(link.syncPrefs!=null&&((flow.stage==DialFlow.Stage.REMOVE&&flow.photoIndex()>=0&&flow.id(flow.photoIndex())==flow.target)||
@@ -265,7 +278,7 @@ final class DialUpload {
     link.syncPrefs.edit().putString("dialLastTarget","Animation ID "+flow.target+" • verified free").apply();
   }
   if(flow.stage==DialFlow.Stage.REMOVE&&flow.replacement>0&&link.syncPrefs!=null){
-   saveReport("Removing ID "+flow.replacement+" • check faces before retrying");
+   saveReport("Removing ID "+flow.replacement+" • check faces before retrying"+(flow.motion?"\n"+flow.receipt():""));
    for(int i=0;i<flow.installed;i++)if(flow.id(i)==flow.replacement)
     link.syncPrefs.edit().putString("dialLastTarget",flow.slotLabel(i)).apply();
   }
@@ -305,7 +318,8 @@ final class DialUpload {
    saveReport(status);completed=null;
   }else if(!inspecting&&flow!=null&&(fileReady||flow.target>0||flow.motion)){
    status=reason+"\n"+flow.receipt()+" · MTU "+mtu;
-   saveReport(status);
+   // A cancelled picker must not erase the previous animation transfer report.
+   if(flow.motion&&flow.target==0)record(status,-1);else saveReport(status);
   }else{
    status=reason+(inspecting||flow==null?"":" • "+flow.confirmed+" B confirmed");
    if(!inspecting)saveReport(status);

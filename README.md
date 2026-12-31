@@ -1,12 +1,24 @@
 # Aura Wear
 
-[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.64
+[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml) · [GPL-3.0-only](LICENSE) · Android 12+ · Experimental source 0.1.65
 
 Aura Wear connects a **Fastrack Optimus 2 Pro** to an Android phone over Bluetooth Low Energy. Read saved activity and health data, browse each watch’s history offline and send a fixed test alert. PritamLabs develops Aura Wear independently of the manufacturer.
 
 **[Archived 0.1.24 test APK](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.24/AuraWear-0.1.24.apk)** · [Checksums](docs/APK-SHA256SUMS) · [Verify the signature](docs/release.md) · [Report a bug](https://github.com/PritamLabs/AuraWear/issues/new/choose)
 
 > This build uses a test certificate. Saved stress readings still need confirmation on a physical watch. Use it for testing and keep any important records separately.
+
+## 0.1.65 • Replace an animation in its own slot
+
+An Optimus 2 Pro played a ten-frame animation in ID 3. A later attempt to install another animation in ID 2 returned OPEN code 6 after removing that face. The watch declined the request before receiving any animation data. The reason for code 6 is unconfirmed.
+
+1. **Faces → Custom → Check watch faces** checks the list twice without changing it. Look for the animation ID and any empty IDs. **Copy face list** includes the reported flags.
+2. **Faces → Digital → Install animation** locks a single existing animation even when inactive or when a different slot is empty. With several animations, select the intended one on the watch before starting. With no animation, Aura offers an empty ID first. Only a full watch without animations can offer the initial ordinary face for replacement.
+3. If the target is active, switch to a different face **on the watch**. **Check watch now** only reads the list. If the ID or permissions change unexpectedly, the transfer stops. Cancel to keep the old face.
+4. **Replace animation** shows the ID and asks for explicit confirmation. **Delete & install permanently removes the old face before upload.** There is no backup. The watch can refuse even a verified empty slot. Keep the old face if losing it would be a problem.
+5. After a refusal, check the list. Do not delete another face. If a replacement in this version left an empty ID, a later manual install prefers that ID when it is still empty and no animation is listed. No automatic retry or photo fallback is sent.
+
+The tests simulate active and inactive animation IDs, full and partially filled lists, changed permissions, rejected uploads, and recovery with two empty slots. Check playback and replacement on the physical watch. Playback timing and the phone-only analog preview are unchanged.
 
 ## 0.1.64 • Animation installation on a full watch
 

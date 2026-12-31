@@ -138,11 +138,11 @@ class Simulate {
  static void selected(byte[] b,int id,int target,byte[] initial,byte[] refreshed,byte[] after){
   u.start(b,id);assert u.active()&&u.flow.motion;
   reply(profile);reply(initial);DialFlow f=u.flow;
-  assert f.currentTarget()==target&&f.motionSwitch()&&!f.room();
+  assert f.currentTarget()==target&&f.motionSwitch()&&!f.refreshMotion(0)&&!f.add();
   assert !f.confirmMotionReplacement(target)&&!f.removeSent;
   u.refreshMotion(f,f.revision-1,target);assert u.choosing(f);
   u.refreshMotion(f,f.revision,target);reply(refreshed);
-  int[] ids=new int[8];int n=0;
+  int[] ids=new int[(f.installed-1)*2];int n=0;
   for(int j=f.installed-1;j>=0;j--)if(f.id(j)!=target){ids[n++]=f.id(j);ids[n++]=f.flags(j);}
   release(f,target,refreshed,ActiveSlotTest.list(ids),true);
   assert w.tg.last[7]==1&&f.target==target&&f.removeSent;
@@ -153,6 +153,8 @@ class Simulate {
   assert report.contains("Same ID "+target)&&report.contains("FINISH 1")&&report.contains("After");
   assert !report.contains("unconfirmed")&&!report.contains("photo");
   assert report.contains("REMOVE 1")&&report.contains("vacant verified");
+  assert report.contains("Locked ID "+target)&&report.contains("Confirmed ID "+target);
+  assert w.syncPrefs.getString("motionVacancy","").equals("0");
  }
  static void testPhoto(boolean replacing,boolean stacked,boolean missing,int color)throws Exception{
   byte[] vacant=ActiveSlotTest.list(1,3,2,1,3,1);
@@ -202,11 +204,53 @@ class Simulate {
   byte[] full=ActiveSlotTest.list(1,3,2,1,3,1,4,13,5,1);
   byte[] updated=ActiveSlotTest.list(1,7,2,1,3,1,4,13,5,1);
   selected(first,51,1,full,ActiveSlotTest.list(4,13,3,1,5,1,1,1,2,3),updated);
-  byte[] switched=ActiveSlotTest.list(1,5,2,3,3,1,4,13,5,1);
-  selected(next,52,2,switched,ActiveSlotTest.list(1,7,2,1,3,1,4,13,5,1),ActiveSlotTest.list(1,5,2,7,3,1,4,13,5,1));
+  // The reported watch had an active animation in 3 and an ordinary face in 2.
+  byte[] wrist=ActiveSlotTest.list(2,1,4,1,1,1,5,1,3,7);
+  byte[] switched=ActiveSlotTest.list(3,5,5,1,4,1,1,1,2,3);
+  byte[] shortList=ActiveSlotTest.list(4,1,1,1,5,1,3,7);
+  byte[] inactive=ActiveSlotTest.list(5,3,3,5,4,1,1,1);
+  byte[] gaps=ActiveSlotTest.list(1,1,4,1,5,3);
+  selected(next,52,3,wrist,switched,wrist);
+  selected(first,51,3,shortList,inactive,shortList);
+  // No action, a stale button, an invalid ID and an expired session cannot remove anything.
+  for(int mode=0;mode<5;mode++){
+   u.start(next,52);reply(profile);reply(wrist);
+   DialFlow locked=u.flow;int operations=w.tg.ops;
+   assert locked.motionPin==3;
+   if(mode==0)u.refreshMotion(locked,locked.revision,0);
+   if(mode==1)u.replaceMotion(locked,locked.revision,2);
+   if(mode==2)u.replace(locked,-1);
+   if(mode==3)w.fire(u.timeout);
+   if(mode==4)u.stop("Cancelled");
+   assert !u.active()&&!locked.removeSent&&w.tg.ops==operations&&!w.busy&&w.timers.isEmpty();
+  }
+  // Already switched before the app opens, with 2 missing and 3 inactive.
+  u.start(next,52);reply(profile);reply(inactive);
+  DialFlow locked=u.flow;
+  assert locked.motionPin==3&&locked.unusedId()==2&&locked.motionAddition()==0&&!locked.add();
+  assert !locked.confirmMotionReplacement(2)&&!locked.confirmMotionReplacement(4);
+  release(locked,3,inactive,gaps,false);
+  int writes=w.tg.ops;ok(6);
+  assert !u.active()&&!w.busy&&w.timers.isEmpty()&&w.tg.ops==writes&&locked.offset==0;
+  assert u.status.contains("empty ID 3 (code 6)")&&u.status.contains("Do not delete another face");
+  assert w.syncPrefs.getString("motionVacancy","").equals("3");
+  u.inspect();reply(profile);reply(gaps);w.fire(u.settle);reply(gaps);
+  assert !u.active()&&u.status.contains("Empty ID 2")&&u.status.contains("Empty ID 3");
+  // Retry with two holes can only use the released ID. No second removal.
+  u=new DialUpload(w);u.start(next,52);u.negotiated(185,0);reply(profile);reply(gaps);
+  locked=u.flow;
+  assert locked.motionPin==0&&locked.motionAddition()==3&&!locked.confirmMotionReplacement(4);
+  u.replace(locked,-1);reply(gaps);
+  assert !locked.removeSent&&locked.target==3&&w.tg.last[2]==1&&A9504.buffer(w.tg.last).getInt(3)==3;
+  assert stream(locked,next,false)==next.length;ok(1);w.fire(u.settle);reply(profile);
+  reply(shortList);w.fire(u.settle);reply(shortList);
+  assert !u.active()&&u.status.contains("ID 3 listed")&&w.syncPrefs.getString("motionVacancy","").equals("0");
+  u.inspect();reply(profile);reply(shortList);w.fire(u.settle);reply(shortList);
+  assert !u.active()&&u.status.contains("Animation ID 3")&&u.status.contains("Empty ID 2");
+  System.out.println("5/5 and 4/5 ID 3 locked, stale actions, code 6, two gaps and same-ID recovery passed");
   byte[] ordinary=ActiveSlotTest.list(1,1,2,1,3,1,4,13,5,3);
   selected(first,51,5,ordinary,full,active);
-  System.out.println("Full watch, three selected IDs on one live session passed");
+  System.out.println("Full watch, three selected IDs and repeated transfers passed");
   u.start(next,52);reply(profile);reply(ordinary);DialFlow last=u.flow;
   u.refreshMotion(last,last.revision,5);reply(full);
   u.replaceMotion(last,last.revision,5);reply(full);

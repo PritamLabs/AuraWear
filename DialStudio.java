@@ -77,7 +77,7 @@ final class DialStudio {
 
  Signature gallery;
  A9504.Timing timing=A9504.Timing.FLOW;
- static final String[] SPEEDS={"Original · 10 frames","Smooth · 16 frames","Fluid · 20 frames"};
+ static final String[] SPEEDS={"Original · 10 frames","Smooth · 16 frames","Fluid · 20 frames","Compact · 10 frames, less data"};
  void timing(int index){
   timing=A9504.Timing.values()[index];
   String key="face."+gallery.id+".";
@@ -89,7 +89,7 @@ final class DialStudio {
   analog=false;zoom=0;shade=12;
   String key="face."+sig.id+".";
   int choice=prefs.getInt(key+"profile",prefs.getBoolean(key+"original",false)?0:1);
-  timing=choice==0?A9504.Timing.ORIGINAL:choice==2?A9504.Timing.FLUID:A9504.Timing.FLOW;
+  timing=choice>=0&&choice<SPEEDS.length?A9504.Timing.values()[choice]:A9504.Timing.FLOW;
   sig.lighting=prefs.getBoolean(key+"light",true);
   if(sig.id<50){layoutIndex=6;clockTone=0;ticks=false;inks=new int[]{WatchArt.mix(sig.a,Color.WHITE,.22f)};return;}
   color=new int[]{0,2,1,3,4,1,2,0,4,3}[Signature.hue(sig.id)];
@@ -430,15 +430,40 @@ final class DialStudio {
     slotAction(rows,upload,f,revision,f.indexOf(pin));
    }
   }else{
-   int free=f.motionAddition();
+   int free=f.suggestedId();
    if(free>0){
-    a.txt(rows,"An empty slot is available. Your installed faces will stay in place.",15,a.paper);
-    a.button(rows,"Install animation in empty ID "+free,()->{
-     if(ready(upload,f,revision))upload.replace(f,-1);
-    });
+    A9504.Timing mode=A9504.timing(f.file);
+    a.txt(rows,(mode==A9504.Timing.COMPACT?"Compact copy · ":"")+mode.count+" frames · "+((f.file.length+1023)/1024)+" KiB",15,a.paper);
+    if(f.emptyMotionId(f.declinedId))
+     a.txt(rows,"The watch previously declined ID "+f.declinedId+". An empty ID does not guarantee space for an animation.",14,a.accent);
+    String warning=f.dynamicWarning();
+    if(!warning.isEmpty())a.txt(rows,warning,14,a.accent);
+    a.txt(rows,"Choosing an empty ID keeps all installed faces. Aura checks the ID again before sending.",14,a.gray);
+    emptyAction(rows,upload,f,revision,free);
+    for(int n=1;n<=f.slots;n++)if(n!=free&&f.emptyMotionId(n))emptyAction(rows,upload,f,revision,n);
+    int photo=f.flaggedPhotoId();
+    if(photo>0){
+     a.txt(rows,"Optional replacement",15,a.paper);
+     a.txt(rows,"Only if you can lose Photo ID "+photo+". This would delete it before installing.",14,a.accent);
+     a.button(rows,"Review Photo ID "+photo,()->{
+      if(!ready(upload,f,revision)||!a.foreground||f.flaggedPhotoId()!=photo)return;
+      AlertDialog confirm=new AlertDialog.Builder(a).setTitle("Replace Photo ID "+photo+"?")
+       .setMessage("This permanently deletes Photo ID "+photo+" first. Aura cannot restore it. The watch may still decline the animation. Empty ID "+free+" will stay empty.")
+       .setNegativeButton("Keep photo",null)
+       .setPositiveButton("Delete photo & install",(d,k)->{
+        if(ready(upload,f,revision)&&a.foreground)upload.replaceFlaggedPhoto(f,revision,photo);
+       }).show();
+      confirm.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
+     });
+    }
    }else a.txt(rows,"No verified slot. Cancel and check your watch faces.",14,a.gray);
   }
   a.button(rows,"Cancel",()->{if(ready(upload,f,revision))upload.stop("Cancelled • no changes made");});
+ }
+ void emptyAction(LinearLayout rows,DialUpload upload,DialFlow f,int revision,int id){
+  a.button(rows,(id==f.declinedId?"Retry empty ID ":"Install in empty ID ")+id,()->{
+   if(ready(upload,f,revision)&&a.foreground)upload.addMotion(f,revision,id);
+  });
  }
  void slotAction(LinearLayout rows,DialUpload upload,DialFlow f,int revision,int index){
   if(!f.removableMotionTarget(index))return;
@@ -462,6 +487,10 @@ final class DialStudio {
  }
  void progress(WatchLink link){progress(link,null);}
  void progress(WatchLink link,Bitmap art){
+  progress(link,art,null);
+ }
+ void progress(WatchLink link,Bitmap art,Runnable compact){
+  final int request=link.dial.request;
   ScrollView scroll=new ScrollView(a);
   LinearLayout panel=new LinearLayout(a);panel.setOrientation(LinearLayout.VERTICAL);
   panel.setPadding(a.dp(22),a.dp(12),a.dp(22),a.dp(8));scroll.addView(panel);
@@ -514,6 +543,14 @@ final class DialStudio {
     if(!live&&art==null&&(link.dial.status.contains("Animation •")||link.dial.status.contains("Motion · ")||link.dial.status.contains("Read only •"))){
      String details=link.dial.status;
      boolean listing=details.contains("Read only •");
+     if(!listing&&compact!=null&&link.dial.canReview(request)){
+      boolean smaller=!details.contains("\nCompact · ");
+      a.txt(rows,smaller?"Compact uses 10 frames with less detail. Your saved speed stays the same.":"Choose an empty ID only after two fresh checks.",14,a.gray);
+      a.button(rows,smaller?"Review slots with Compact":"Review empty slots",()->{
+       if(!p.isShowing()||!a.foreground)return;
+       p.dismiss();compact.run();
+      });
+     }
      if(!listing)a.button(rows,"Check watch faces · read only",()->{p.dismiss();inspect();});
      a.button(rows,listing?"Copy face list":"Copy transfer report",()->{
       a.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Aura Wear",details));

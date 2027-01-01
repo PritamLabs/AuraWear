@@ -39,7 +39,7 @@ public final class RepeatInstallTest {
   byte[] damaged=second.clone();damaged[14]=1;A9504.buffer(damaged).putInt(4,A9504.sum(damaged));
   try{new DialFlow(damaged,247);throw new AssertionError("Motion was downgraded to photo");}
   catch(IllegalArgumentException expected){}
-  assert new DialFlow(source,247).requestType()==3;
+  assert new DialFlow(source,247).requestType()==2;
  }
  public static void main(String[] args)throws Exception{
   if(args.length==0){

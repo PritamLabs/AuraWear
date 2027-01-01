@@ -36,14 +36,14 @@ public final class PhotoPanelTest {
   assert f.stage==DialFlow.Stage.CHOOSE&&f.next()==null&&f.photoTarget(4);
   assert !f.choosePhoto(4,true)&&!f.choosePhoto(2,false)&&!f.disposable(1)&&!f.disposable(5);
   assert f.choosePhoto(4,false);MotionTransferTest.inventory(f,base);
-  assert f.stage==DialFlow.Stage.OPEN&&!f.removeSent&&f.next()[7]==3;
+  assert f.stage==DialFlow.Stage.OPEN&&!f.removeSent&&f.next()[7]==2;
   f=read(photo);assert f.photoTarget(4)&&!f.photoTarget(3)&&!f.choosePhoto(1,false)&&!f.choose(4);
   assert f.choosePhoto(4,false)&&!f.choosePhoto(3,true);
   MotionTransferTest.inventory(f,active);assert f.ended()&&!f.removeSent;
   f=read(active);assert !f.choosePhoto(4,false)&&!f.choosePhoto(4,true)&&!f.choosePhoto(2,true);
   f=read(photo);assert f.choosePhoto(4,false);MotionTransferTest.inventory(f,reordered);
   remove(f,4);MotionTransferTest.inventory(f,base);
-  assert f.removed&&f.stage==DialFlow.Stage.OPEN&&f.next()[7]==3&&f.target==4;
+  assert f.removed&&f.stage==DialFlow.Stage.OPEN&&f.next()[7]==2&&f.target==4;
   f=read(photo);assert f.choosePhoto(4,true);MotionTransferTest.inventory(f,photo);
   remove(f,4);MotionTransferTest.inventory(f,base);
   assert f.removed&&f.stage==DialFlow.Stage.DONE&&f.next()==null&&f.offset==0;

@@ -60,7 +60,8 @@ final class MotionFixture {
    if(off!=start||b.getShort(p+off)!=0x4150||b.getShort(p+off+4)!=466||b.getShort(p+off+6)!=466)
     throw new AssertionError("Frame "+i);
    int stride=b.getShort(p+off+10);
-   if(stride!=(frames==10?198:frames==16?123:98))throw new AssertionError("Wrong frame width");
+   boolean compact=frames==10&&data.length-p==582744;
+   if(stride!=(compact?123:frames==10?198:frames==16?123:98))throw new AssertionError("Wrong frame width");
    start+=18+466*(2+stride);
    if(p+start>data.length)throw new AssertionError("Frame truncated");
    hashes.add(Arrays.hashCode(Arrays.copyOfRange(data,p+off,p+start)));

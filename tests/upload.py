@@ -36,7 +36,7 @@ import java.nio.*;
 import java.nio.file.*;
 import java.util.*;
 import android.bluetooth.*;
-final class Signature{static String[] names=new String[100];static{names[5]="Moonrise";names[51]="Voyager";names[52]="Apollo";}}
+final class Signature{static String[] names=new String[116];static{names[5]="Moonrise";names[51]="Voyager";names[52]="Apollo";names[114]="Prism Eyes";}}
 final class TgSession {
  boolean available(){return true;}
  int level=87;boolean fileSubscribed=true,locating;
@@ -173,16 +173,149 @@ class Simulate {
   assert u.choosing(f)&&f.photoTarget(4);
   u.selectPhoto(f,f.revision,4,false);reply(replacing?clean:vacant);
   if(replacing){assert f.stage==DialFlow.Stage.REMOVE;ok(1);reply(vacant);}
-  assert f.stage==DialFlow.Stage.OPEN&&f.target==4&&w.tg.last[7]==3;
+  assert f.stage==DialFlow.Stage.OPEN&&f.target==4&&w.tg.last[7]==2;
   int sent=stream(f,b,false);assert sent==b.length;
-  ok(1);w.fire(u.settle);reply(profile);reply(missing?vacant:clean);
+  ok(1);w.fire(u.settle);reply(profile);reply(missing?vacant:ActiveSlotTest.list(1,3,2,1,3,1,4,9));
   assert !u.active()&&!w.busy&&u.flow==null&&u.completed==null&&w.timers.isEmpty();
   assert (missing?"":"4.our-thumbnail").equals(w.syncPrefs.getString("lastPhoto",""));
+ }
+ static void refusedEmpty(byte[] normal,byte[] compact){
+  byte[] previous=ActiveSlotTest.list(4,1,1,3,5,1,2,13);
+  byte[] rotated=ActiveSlotTest.list(2,13,1,3,4,1,5,1);
+  byte[] afterPhoto=ActiveSlotTest.list(4,1,1,3,5,1);
+  byte[] finished=ActiveSlotTest.list(4,1,1,1,5,1,2,7);
+  String oldReport="OPEN • Watch declined empty ID 3 (code 6). No animation data sent. No face was removed.";
+  for(int trial=0;trial<8;trial++){
+   w=new WatchLink();u=new DialUpload(w);
+   w.syncPrefs.edit().putString("dialMotionReport",oldReport).apply();
+   u.start(normal,114);u.negotiated(185,0);reply(profile);reply(previous);
+   DialFlow choice=u.flow;
+   assert u.choosing(choice)&&choice.suggestedId()==3&&choice.flaggedPhotoId()==2;
+   assert !choice.confirmMotionReplacement(2)&&!choice.confirmFlaggedPhoto(1)&&!choice.chooseEmpty(2);
+   assert !choice.removeSent&&choice.next()==null;
+   int ops=w.tg.ops;
+   u.replaceFlaggedPhoto(choice,choice.revision-1,2);
+   assert u.choosing(choice)&&w.tg.ops==ops;
+   if(trial==0){u.stop("Keep photo");assert w.tg.ops==ops;continue;}
+   if(trial==1){
+    u.addMotion(choice,choice.revision,3);reply(rotated);ok(6);
+    assert !choice.removeSent&&choice.offset==0&&u.canReview(u.request);
+    u.start(compact,114,null,null,true);reply(profile);reply(previous);w.fire(u.settle);reply(rotated);
+    DialFlow review=u.flow;
+    assert review.reviewing&&review.flaggedPhotoId()==0&&!review.confirmFlaggedPhoto(2);
+    ops=w.tg.ops;u.replaceFlaggedPhoto(review,review.revision,2);
+    assert w.tg.ops==ops&&u.choosing(review);
+    u.addMotion(review,review.revision,3);reply(previous);ok(6);
+    assert !u.active()&&!review.removeSent&&review.offset==0;continue;
+   }
+   if(trial==2)w.tg.level=17;
+   u.replaceFlaggedPhoto(choice,choice.revision,2);
+   if(trial==2){assert !u.active()&&!choice.removeSent&&w.tg.ops==ops;continue;}
+   assert Arrays.equals(w.tg.last,new byte[]{14,2});
+   reply(trial==3?ActiveSlotTest.list(4,1,1,1,5,1,2,15):trial==4?ActiveSlotTest.list(4,1,1,3,5,1,2,9):rotated);
+   if(trial<=4){assert !u.active()&&!choice.removeSent;continue;}
+   assert Arrays.equals(w.tg.last,new byte[]{3,(byte)228,2,2,0,0,0});
+   ok(1);w.fire(u.settle);
+   reply(trial==5?ActiveSlotTest.list(4,1,1,3,2,13):afterPhoto);
+   if(trial==5){assert !u.active()&&choice.openCode<0;continue;}
+   assert choice.vacantTarget()&&choice.target==2&&choice.removed&&w.tg.last[2]==1&&w.tg.last[7]==1;
+   if(trial==6){ops=w.tg.ops;ok(6);assert !u.active()&&w.tg.ops==ops&&u.status.contains("ID 2 was removed");continue;}
+   assert stream(choice,normal,false)==normal.length;ok(1);w.fire(u.settle);reply(profile);
+   reply(finished);w.fire(u.settle);reply(finished);
+   assert u.status.contains("Same ID 2")&&u.status.contains("Confirmed photo ID 2");
+  }
+  for(int flag:new int[]{0,1,4,5,8,9,12,16,29}){
+   DialFlow f=MotionTransferTest.prepare(normal,ActiveSlotTest.list(4,1,1,3,5,1,2,flag),185);
+   f.declinedId=3;assert f.flaggedPhotoId()==0&&!f.confirmFlaggedPhoto(2);
+  }
+  System.out.println("Single vacancy, dynamic photo conflict, cancellation, permission, revalidation and confirmed replacement passed");
+  byte[] one=ActiveSlotTest.list(1,3,2,1,4,1,5,1);
+  w=new WatchLink();u=new DialUpload(w);
+  u.start(normal,114);u.negotiated(185,0);reply(profile);reply(one);
+  assert u.flow.suggestedId()==3&&u.flow.dynamicWarning().isEmpty();
+  u.addMotion(u.flow,u.flow.revision,3);reply(one);ok(6);
+  assert u.canReview(u.request)&&u.status.contains("No face was removed");
+  assert w.syncPrefs.getString("dialMotionReport","").contains("Prism Eyes");
+  u.start(compact,114,null,null,true);reply(profile);reply(one);w.fire(u.settle);reply(one);
+  DialFlow single=u.flow;
+  assert single.suggestedId()==3&&single.declinedId==3&&!single.removeSent;
+  u.addMotion(single,single.revision,3);reply(one);
+  assert single.target==3&&stream(single,compact,false)==compact.length;ok(1);
+  byte[] active=ActiveSlotTest.list(1,1,2,1,3,7,4,1,5,1);
+  w.fire(u.settle);reply(profile);reply(active);w.fire(u.settle);reply(active);
+  assert u.status.contains("ID 3 listed")&&!single.removeSent&&!u.canReview(u.request);
+  byte[] gaps=ActiveSlotTest.list(1,3,4,13,5,1);
+  byte[] reorder=ActiveSlotTest.list(5,1,1,3,4,13);
+  byte[] changed=ActiveSlotTest.list(1,3,2,1,4,13,5,1);
+  byte[] collision=ActiveSlotTest.list(1,3,2,5,4,13,5,1);
+  byte[] full=ActiveSlotTest.list(1,3,2,1,3,1,4,13,5,1);
+  DialFlow pinned=MotionTransferTest.prepare(compact,gaps,185);
+  assert pinned.chooseEmpty(3);
+  pinned.target=2;MotionTransferTest.inventory(pinned,gaps);
+  assert pinned.ended()&&pinned.next()==null&&!pinned.removeSent;
+  for(int scenario=0;scenario<10;scenario++){
+   w=new WatchLink();u=new DialUpload(w);
+   w.syncPrefs.edit().putString("motionVacancy","3").apply();
+   u.start(normal,52);u.negotiated(185,0);reply(profile);reply(gaps);
+   DialFlow first=u.flow;
+   assert first.suggestedId()==3&&first.dynamicWarning().contains("Photo ID 4");
+   u.addMotion(first,first.revision,3);reply(reorder);
+   assert !first.removeSent&&first.target==3&&w.tg.last[2]==1;
+   int ops=w.tg.ops;ok(6);
+   int token=u.request;
+   assert !u.active()&&u.canReview(token)&&first.offset==0&&w.tg.ops==ops&&w.timers.isEmpty();
+   assert u.status.contains("No face was removed")&&u.status.contains("animation flag");
+   assert DialUpload.priorRefusal(w.syncPrefs.getString("dialMotionReport",""))==3;
+   if(scenario==0){
+    u.disconnected();assert !u.canReview(token);u.start(compact,52,null,null,true);
+    assert !u.active()&&w.tg.ops==ops;continue;
+   }
+   if(scenario==1){
+    // The next ordinary install can read a v72 report, but cannot infer consent from it.
+    w.syncPrefs.edit().putString("motionDeclined",null).apply();
+    u.start(normal,52);reply(profile);reply(gaps);
+    assert u.flow.suggestedId()==2&&u.flow.emptyMotionId(3)&&!u.flow.confirmedChoice;
+    assert !u.canReview(token);u.stop("Cancel");continue;
+   }
+   u.start(compact,52,null,null,true);reply(profile);
+   byte[] firstList=scenario==2?full:scenario==3?collision:gaps;
+   reply(firstList);assert u.settle!=null&&w.lastDelay==3000;
+   DialFlow f=u.flow;
+   if(scenario==4){
+    Runnable stale=u.settle;int before=w.tg.ops;u.disconnected();stale.run();
+    assert !u.active()&&w.tg.ops==before;continue;
+   }
+   w.fire(u.settle);reply(scenario==5?changed:scenario<=3?firstList:reorder);
+   if(scenario<=5){assert !u.active()&&!f.removeSent&&f.openCode<0;continue;}
+   assert u.choosing(f)&&f.suggestedId()==2&&f.emptyMotionId(3)&&f.reviewing;
+   assert !f.confirmMotionReplacement(4)&&!f.add()&&!f.chooseEmpty(4)&&!f.chooseEmpty(0);
+   ops=w.tg.ops;
+   u.addMotion(first,first.revision,3);u.addMotion(f,f.revision-1,3);
+   assert w.tg.ops==ops&&u.choosing(f);
+   if(scenario==6){w.tg.level=29;u.addMotion(f,f.revision,2);assert !u.active()&&w.tg.ops==ops;continue;}
+   int target=scenario==8?3:2;
+   u.addMotion(f,f.revision,target);u.addMotion(f,f.revision,3);
+   assert w.tg.ops==ops+1&&Arrays.equals(w.tg.last,new byte[]{14,2});
+   reply(scenario==7?changed:gaps);
+   if(scenario==7){assert !u.active()&&!f.removeSent&&f.openCode<0;continue;}
+   assert f.target==target&&!f.removeSent&&w.tg.last[2]==1&&w.tg.last[7]==1;
+   assert A9504.buffer(w.tg.last).getInt(3)==target&&A9504.buffer(w.tg.last).getInt(8)==compact.length;
+   if(scenario==8){
+    ops=w.tg.ops;ok(6);assert f.offset==0&&w.tg.ops==ops&&!u.active()&&u.canReview(u.request);continue;
+   }
+   assert stream(f,compact,false)==compact.length;ok(1);w.fire(u.settle);reply(profile);
+   reply(collision);w.fire(u.settle);reply(collision);
+   assert !u.active()&&u.status.contains("ID 2 listed")&&!f.removeSent&&!w.busy;
+   assert w.syncPrefs.getString("motionDeclined","").equals("0");
+  }
+  System.out.println("OPEN 6 on empty ID 3, old report, fresh lists, compact retry, stale and occupied IDs passed");
  }
  public static void main(String[] args)throws Exception{
   A9504 p=args.length==0?null:new A9504(Files.readAllBytes(Paths.get(args[0])));
   byte[] first=A9504.motion((p==null?MotionFixture.still(true):p.faces[6]),RepeatInstallTest::pixels);
   byte[] next=A9504.motion((p==null?MotionFixture.still(false):p.faces[2]),k->RepeatInstallTest.pixels(9-k));
+  refusedEmpty(next,A9504.motion(MotionFixture.still(false),RepeatInstallTest::pixels,null,A9504.Timing.COMPACT));
+  w=new WatchLink();u=new DialUpload(w);
   u.start((p==null?MotionFixture.still(false):p.faces[2]),52);assert !w.busy&&w.tg.ops==0;
   u.start(first,2);assert !w.busy&&!u.active()&&w.tg.ops==0;
   byte[] crown=A9504.motion(A9504.clock(p==null?MotionFixture.withDigits(true):p.faces[6],-1,Regulator::pixels),RepeatInstallTest::pixels);

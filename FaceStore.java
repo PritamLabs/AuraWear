@@ -256,7 +256,7 @@ final class FaceStore {
   TextView mode=a.txt(body,"",15,a.accent);
   mode.setGravity(Gravity.CENTER);
   Runnable caption=()->mode.setText(crown?(face.four?"Four dials   ·   Built in":"Classic hands   ·   Phone preview"):
-    "Digital   ·   "+face.digital.timing.count+" animated frames");
+    "Digital   ·   "+(face.digital.timing==A9504.Timing.COMPACT?"Compact · ":"")+face.digital.timing.count+" animated frames");
   caption.run();
   if(crown){
    String guide="Top pair for hours, bottom pair for minutes. Count clockwise from 0 at the top. No file needed.";
@@ -306,7 +306,7 @@ final class FaceStore {
     face.invalidate();
    });
    options.addView(light,-1,a.dp(48));
-   a.txt(options,"Fluid requests 20 frames at 80 ms. Try Smooth or Original if the watch skips frames or loses detail. The preview simulates timing only. On the watch, light moves behind a fixed clock colour.",13,a.gray);
+   a.txt(options,"Fluid requests 20 frames at 80 ms. Compact sends a smaller animation with less detail at the Original pace. The preview simulates timing only. On the watch, light moves behind a fixed clock colour.",13,a.gray);
  }
  void controls(LinearLayout options,Live face,int id){controls(options,face,id,()->{});}
  void controls(LinearLayout options,Live face,int id,Runnable caption){

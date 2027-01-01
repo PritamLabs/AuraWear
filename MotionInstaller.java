@@ -14,6 +14,7 @@ final class MotionInstaller {
  int frame,layout,tint,designCrop,designSize;
  boolean ticks,lighting;
  A9504.Timing timing;
+ private int reviewToken;
  private CrownFace crown;
  // Keep a single action in the same dialog while a health read is finishing.
  void retry(int tag,String why,Runnable run){
@@ -38,12 +39,16 @@ final class MotionInstaller {
  }
  void open(DialStudio design,boolean four){open(design,four,null);}
  void open(DialStudio design,boolean four,CrownFace original){
+  open(design,four,original,0);
+ }
+ private void open(DialStudio design,boolean four,CrownFace original,int reviewRequest){
   if(design==null||design.gallery==null||(four&&original!=null)||(four||original!=null)!=(design.gallery.id<50)||design.analog)return;
   if(dialog!=null&&dialog.isShowing())return;
   WatchLink link=WatchLink.current;
   if(link!=null&&link.dial.active()){a.studio.note("A watch transfer is already running");return;}
-  crown=original;stopped=false;int tag=++generation;
-  timing=design.timing;frame=design.gallery.id;layout=design.layoutIndex;tint=design.clockTone;ticks=design.ticks;lighting=design.gallery.lighting;
+  crown=original;stopped=false;int tag=++generation;reviewToken=reviewRequest;
+  timing=reviewToken==0?design.timing:A9504.Timing.COMPACT;
+  frame=design.gallery.id;layout=design.layoutIndex;tint=design.clockTone;ticks=design.ticks;lighting=design.gallery.lighting;
   if(design.gallery.frames!=null){
    designCrop=design.gallery.frames.crop;designSize=design.gallery.frames.size;
   }
@@ -62,7 +67,8 @@ final class MotionInstaller {
  void build(int tag){
   if(!current(tag))return;
   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(android.view.View.GONE);
-  dialog.setMessage("Rendering "+timing.count+" frames on this phone…");
+  dialog.setMessage(reviewToken==0?"Rendering "+timing.count+" frames on this phone…":
+    "Preparing a Compact copy. Installed faces will stay in place. Choose an empty ID after both checks.");
   if(target!=WatchLink.current||target.gatt!=gatt||!target.compatible()){
    dialog.setMessage("Watch connection changed. Reconnect, then start a new install.");return;
   }
@@ -70,13 +76,7 @@ final class MotionInstaller {
   final int id=frame;
   final CrownFace donor=crown;
   final A9504 cached=a.studio.pack;
-  final DialStudio worker=new DialStudio(a);
-  worker.preset(new Signature(id));worker.backgroundOnly=true;worker.timing=timing;
-  worker.layoutIndex=layout;worker.clockTone=tint;worker.ticks=ticks;worker.gallery.lighting=lighting;
-  if(worker.gallery.frames!=null){
-   worker.gallery.frames.crop=designCrop;
-   worker.gallery.frames.size=designSize;
-  }
+  final DialStudio worker=snapshot(id);
   new Thread(()->{
    try{
     if(worker.gallery.frames!=null){
@@ -95,6 +95,16 @@ final class MotionInstaller {
     a.ui.post(()->{if(current(tag))dialog.setMessage("Animation could not be validated. No still image sent.");});
    }
   },"Aura-motion").start();
+ }
+ private DialStudio snapshot(int id){
+  // Do not retain the decoded artwork or write a temporary choice to preferences.
+  DialStudio copy=new DialStudio(a);
+  copy.preset(new Signature(id));copy.backgroundOnly=true;copy.timing=timing;
+  copy.layoutIndex=layout;copy.clockTone=tint;copy.ticks=ticks;copy.gallery.lighting=lighting;
+  if(copy.gallery.frames!=null){
+   copy.gallery.frames.crop=designCrop;copy.gallery.frames.size=designSize;
+  }
+  return copy;
  }
  void awaitIdle(int tag,int id,byte[] bytes,int tries){
   if(!current(tag))return;
@@ -116,9 +126,22 @@ final class MotionInstaller {
   String issue=target.dial.check();
   if(issue!=null){retry(tag,issue,()->awaitIdle(tag,id,bytes,0));return;}
   final WatchLink link=target;
-  link.dial.start(bytes,id,null,crown);
+  if(reviewToken!=0&&!link.dial.canReview(reviewToken)){
+   dialog.setMessage("Review expired. Open the animation again.");return;
+  }
+  link.dial.start(bytes,id,null,crown,reviewToken!=0);
   if(!link.dial.active()){retry(tag,link.dial.status,()->awaitIdle(tag,id,bytes,0));return;}
+  final int request=link.dial.request;
+  final BluetoothGatt connection=gatt;
+  final CrownFace original=crown;
+  final DialStudio options=snapshot(id);
   dialog.dismiss();
-  a.studio.progress(link);
+  a.studio.progress(link,null,()->{
+   if(WatchLink.current!=link||WatchLink.screen!=a||!a.foreground||link.gatt!=connection||
+       !link.compatible()||!link.dial.canReview(request)){
+    a.studio.note("Connection changed. Open the animation again.");return;
+   }
+   open(options,id<50&&original==null,original,request);
+  });
  }
 }

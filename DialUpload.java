@@ -30,6 +30,18 @@ final class DialUpload {
  DialFlow completed;
  int animation=-1;
  CrownFace crown;
+ int request,refused;
+ boolean review;
+ boolean canReview(int token){
+  return refused>0&&request==token&&!active()&&!reconnectRequired;
+ }
+ // Only a hint for displaying the last refused ID after a 0.1.72 upgrade.
+ // Never infer vacancy, replacement permission or a retry from a report.
+ static int priorRefusal(String report){
+  java.util.regex.Matcher match=java.util.regex.Pattern.compile(
+   "(?:^|\\n)OPEN • Watch declined empty ID ([1-9]|1[0-5]) \\(code 6\\)\\. No animation data sent\\.").matcher(report);
+  return match.find()?Integer.parseInt(match.group(1)):0;
+ }
  void record(String result,int id){
   if(link.syncPrefs==null)return;
   String report=java.time.LocalDateTime.now().withNano(0).toString().replace('T',' ')+
@@ -79,7 +91,14 @@ final class DialUpload {
  void start(byte[] data,int expectedAnimation){start(data,expectedAnimation,null);}
  void start(byte[] data,int expectedAnimation,String preview){start(data,expectedAnimation,preview,null);}
  void start(byte[] data,int expectedAnimation,String preview,CrownFace donor){
+  start(data,expectedAnimation,preview,donor,false);
+ }
+ void start(byte[] data,int expectedAnimation,String preview,CrownFace donor,boolean reviewSlots){
   if(active())return;
+  if(reviewSlots&&(refused==0||expectedAnimation<0||data==null||!A9504.isMotion(data)||
+      A9504.timing(data)!=A9504.Timing.COMPACT)){
+   status="Slot review expired. Open the animation again.";return;
+  }
   if(expectedAnimation< -1||expectedAnimation>=Signature.names.length||donor!=null&&(expectedAnimation<0||expectedAnimation>=50||preview!=null)||
      expectedAnimation>=0&&((expectedAnimation<50&&donor==null)!=Regulator.matches(data))||
      (expectedAnimation>=0)!=(data!=null&&A9504.isMotion(data))){
@@ -93,6 +112,8 @@ final class DialUpload {
   crown=donor;animation=expectedAnimation;
   String why=check(data==null);
   if(why!=null){if(!active())status=why;return;}
+  request++;review=reviewSlots;
+  if(!review)refused=0;
   thumbnail=preview;panel=preview!=null;abandoned=false;
   secondRead=false;inspecting=data==null;fileReady=false;link.busy=true;prepared=data;started=SystemClock.elapsedRealtime();
   status="Checking Bluetooth packet size…";
@@ -113,9 +134,14 @@ final class DialUpload {
    // Per watch. This is a preference among empty IDs only, never consent.
    try{flow.retryVacancy=Integer.parseInt(link.syncPrefs.getString("motionVacancy","0"));}
    catch(NumberFormatException ignored){flow.retryVacancy=0;}
+   String hint=link.syncPrefs.getString("motionDeclined",null);
+   if(hint==null)flow.declinedId=priorRefusal(link.syncPrefs.getString("dialMotionReport",""));
+   else try{flow.declinedId=Integer.parseInt(hint);}catch(NumberFormatException ignored){}
   }
-  flow.photoPanel=panel;flow.doubleCheck=inspecting;
-  flow.freeOnly=inspecting||prepared.length<8||prepared[0]!=87||prepared[1]!=70;
+  if(review)flow.declinedId=refused;
+  refused=0;
+  flow.photoPanel=panel;flow.reviewing=review;flow.doubleCheck=inspecting||review;
+  flow.freeOnly=inspecting||review||prepared.length<8||prepared[0]!=87||prepared[1]!=70;
   pump();
  }
  void arm(int ms){
@@ -153,6 +179,20 @@ final class DialUpload {
   if(!choosing(expected)||!expected.motion||expected.revision!=revision)return;
   if(!link.compatible()||link.tg.level<30||link.tg.level>100||!expected.confirmMotionReplacement(key)){
    stop("Selection or battery changed • no transfer");return;
+  }
+  pump();
+ }
+ void addMotion(DialFlow expected,int revision,int key){
+  if(!choosing(expected)||!expected.motion||expected.revision!=revision)return;
+  if(!link.compatible()||link.tg.level<30||link.tg.level>100||!expected.chooseEmpty(key)){
+   stop("Empty ID or battery changed • no transfer");return;
+  }
+  pump();
+ }
+ void replaceFlaggedPhoto(DialFlow expected,int revision,int key){
+  if(!choosing(expected)||expected.revision!=revision||!expected.motion||review)return;
+  if(!link.compatible()||link.tg.level<30||link.tg.level>100||!expected.confirmFlaggedPhoto(key)){
+   stop("Photo or battery changed • no transfer");return;
   }
   pump();
  }
@@ -210,7 +250,7 @@ final class DialUpload {
      result+="\nAfter • "+flow.slotTrace();
      if(link.syncPrefs!=null&&flow.error==null&&!flow.checkResult.startsWith("Changed")&&
         flow.validMotionList()&&flow.indexOf(completed.target)>=0)
-      link.syncPrefs.edit().putString("motionVacancy","0").apply();
+      link.syncPrefs.edit().putString("motionVacancy","0").putString("motionDeclined","0").apply();
     }
     stop(result);return;
    }
@@ -227,7 +267,13 @@ final class DialUpload {
    if(flow.error==null){checkInstall();return;}
    if(flow.checking33){stop(flow.error);return;}
    if(flow.error.startsWith("LIST •")&&!flow.removeSent){stop(flow.error+"\nNo changes made");return;}
-   if(flow.motion&&flow.openCode>=0&&flow.openCode!=1){stop(flow.error);return;}
+   if(flow.motion&&flow.openCode>=0&&flow.openCode!=1){
+    if(flow.openCode==6&&flow.offset==0&&flow.confirmed==0){
+     refused=flow.target;
+     if(link.syncPrefs!=null)link.syncPrefs.edit().putString("motionDeclined",Integer.toString(refused)).apply();
+    }
+    stop(flow.error);return;
+   }
    if(flow.motion&&flow.finishCode>=0){stop(flow.error+" • motion install declined. No retry.");return;}
    stop(flow.error+flow.detail()+" • MTU "+mtu+(flow.stage==DialFlow.Stage.FAILED&&flow.error.startsWith("OPEN • watch code")?" • request declined, no file data sent":" • reconnect before retrying"));return;
   }
@@ -280,7 +326,7 @@ final class DialUpload {
   if(flow.stage==DialFlow.Stage.OPEN&&flow.target>0){
    saveReport("Started • final result pending\n"+flow.receipt());
    if(flow.motion&&link.syncPrefs!=null)
-    link.syncPrefs.edit().putString("dialLastTarget","Animation ID "+flow.target+" • verified free").apply();
+    link.syncPrefs.edit().putString("dialLastTarget","Animation ID "+flow.target+" • absent from list").apply();
   }
   if(flow.stage==DialFlow.Stage.REMOVE&&flow.replacement>0&&link.syncPrefs!=null){
    saveReport("Removing ID "+flow.replacement+" • check faces before retrying"+(flow.motion?"\n"+flow.receipt():""));
@@ -332,5 +378,5 @@ final class DialUpload {
   releaseReady=false;thumbnail=null;panel=abandoned=false;
   inspecting=false;prepared=null;flow=null;animation=-1;link.busy=false;
  }
- void disconnected(){stop("Link lost • dial not confirmed");mtu=0;reconnectRequired=false;}
+ void disconnected(){stop("Link lost • dial not confirmed");mtu=0;reconnectRequired=false;refused=0;}
 }

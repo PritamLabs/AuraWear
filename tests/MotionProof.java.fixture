@@ -113,6 +113,15 @@ public class MotionProof extends android.app.Activity {
     if(Regulator.matches(wf)!=(id<50))throw new AssertionError("Wrong clock "+id);
     MotionFixture.read(wf);
     if(A9504.timing(wf)!=mode||wf.length>1200000)throw new AssertionError("Profile "+id);
+    if(id==114){
+     A9504.Timing small=A9504.Timing.COMPACT;
+     byte[] copy=A9504.motion(seed,k->renderer.render(art,k,layout,ink,false,false,small),null,small);
+     if(copy.length>=850000||A9504.timing(copy)!=small||!Arrays.equals(copy,15,seed.length,wf,15,seed.length))
+      throw new AssertionError("Prism Eyes clock or budget");
+     MotionFixture.read(copy);
+     for(int i=0;i<small.count;i++)MotionFixture.decode(copy,i,next);
+     report.println("Prism Eyes Compact · "+copy.length+" bytes · same clock");
+    }
     MotionFixture.decode(wf,0,reference);
     if(id>=Ember.NIGHT){
      for(int k=0;k<mode.count;k++){

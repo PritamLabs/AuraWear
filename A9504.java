@@ -114,10 +114,10 @@ final class A9504 {
  static final int FRAMES=10, INTERVAL=200, STRIDE=198;
  static final int FRAME_SIZE=18+466*(2+STRIDE);
  static final int TABLE=16+4*FRAMES, TRAILER=8+TABLE+FRAMES*FRAME_SIZE;
- // All profiles keep the original WF bank boundary, row grammar and relative pointers.
- // More samples share the same storage budget with fewer runs per scanline.
+ // Compact keeps Original's cadence but uses the shorter Smooth rows.
+ // Append choices so that saved indices from earlier versions stay valid.
  enum Timing {
-  ORIGINAL(FRAMES,INTERVAL,STRIDE), FLOW(16,100,123), FLUID(20,80,98);
+  ORIGINAL(FRAMES,INTERVAL,STRIDE), FLOW(16,100,123), FLUID(20,80,98), COMPACT(10,200,123);
   final int count,period,stride,bytes,first,length;
   Timing(int count,int period,int stride){
    this.count=count;this.period=period;this.stride=stride;
@@ -127,6 +127,7 @@ final class A9504 {
  static Timing timing(byte[] data){
   if(data==null||data.length<52)throw new IllegalArgumentException("Motion length");
   int n=data.length-buffer(data).getInt(48);
+  if(n==Timing.COMPACT.length)return Timing.COMPACT;
   if(n==Timing.FLUID.length)return Timing.FLUID;
   if(n==Timing.FLOW.length)return Timing.FLOW;
   if(n==Timing.ORIGINAL.length)return Timing.ORIGINAL;

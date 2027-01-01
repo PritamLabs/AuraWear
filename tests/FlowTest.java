@@ -45,7 +45,21 @@ public final class FlowTest {
    MotionTransferTest.invalid(fluid,b+8,(16<<15)|1);
    for(int mtu:new int[]{41,185,247})
     assert MotionTransferTest.send(fluid,list,mtu,0,1).receipt().contains("20 frames");
+   byte[] compact=A9504.motion(seed,RepeatInstallTest::pixels,null,A9504.Timing.COMPACT);
+   assert compact.length==b+582744&&compact.length<850000;
+   assert A9504.timing(compact)==A9504.Timing.COMPACT&&Regulator.matches(compact)==four;
+   assert Arrays.equals(seed,15,b,compact,15,b);
+   MotionFixture.read(compact);
+   int[] rgb=new int[466*466];
+   for(int i=0;i<10;i++)MotionFixture.decode(compact,i,rgb);
+   MotionTransferTest.invalid(compact,b+8,(16<<15)|1);
+   MotionTransferTest.invalid(compact,b+12,1500);
+   MotionTransferTest.invalid(compact,b+24,88);
+   for(int mtu:new int[]{41,185,247}){
+    DialFlow sent=MotionTransferTest.send(compact,list,mtu,0,1);
+    assert sent.receipt().contains("Compact")&&sent.requestType()==1;
+   }
   }
-  System.out.println("20, 16 and 10 frame tables, twelve transfers, size budget and corrupt pointers checked");
+  System.out.println("Four motion profiles, eighteen transfers, size budget and corrupt pointers checked");
  }
 }

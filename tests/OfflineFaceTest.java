@@ -42,7 +42,7 @@ public final class OfflineFaceTest {
    assert base.length==(i==6?254008:219730);
    A9504.check(base);
    byte[] before=base.clone();A9504.numbersOnly(base);assert Arrays.equals(before,base);
-   assert !A9504.isMotion(base)&&new DialFlow(base,247).requestType()==3;
+   assert !A9504.isMotion(base)&&new DialFlow(base,247).requestType()==2;
    if(saved!=null){
     byte[] traditional=saved.custom(i,art,thumb);A9504.numbersOnly(traditional);
     compare(before,A9504.clock(traditional,-1,raster));

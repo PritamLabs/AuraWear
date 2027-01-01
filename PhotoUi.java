@@ -55,6 +55,8 @@ class PhotoUi {
    c.save();c.translate(getWidth()/2f,getHeight()/2f);
    float u=Math.min(getWidth(),getHeight())/40f;c.scale(u,u);
    switch(kind){
+    case "face":c.drawCircle(0,0,12,p);line(c,0,-7,0,0,6,3);break;
+    case "motion":c.drawCircle(0,0,12,p);line(c,-3,-5,5,0,-3,5,-3,-5);break;
     case "camera":line(c,-12,-7,-7,-7,-5,-11,5,-11,7,-7,11,-7,13,-5,13,9,11,11,-11,11,-13,9,-13,-5,-12,-7);c.drawCircle(0,1,5,p);break;
     case "gallery":c.drawRoundRect(-10,-11,12,9,3,3,p);line(c,-13,-5,-13,10,-11,13,7,13);line(c,-10,5,-4,-1,0,3,5,-2,12,5);c.drawCircle(-3,-5,1.8f,p);break;
     case "edit":line(c,0,-9,-9,-9,-9,9,9,9,9,0);line(c,-3,3,-2,-1,8,-11,11,-8,1,2,-3,3);break;

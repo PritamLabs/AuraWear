@@ -5,13 +5,14 @@ import android.bluetooth.BluetoothGatt;
 import android.graphics.*;
 import android.view.*;
 import android.widget.*;
-import java.io.ByteArrayOutputStream;
+
 
 /** The preview owns only the selection. DialUpload owns a confirmed transfer. */
 final class PhotoSlots extends PhotoUi {
  final PhotoFaces editor;
  final Bitmap photo;
  final int layout,tint;
+ final DialFlow original;final int keyToReplace;
  LinearLayout rail;
  HorizontalScrollView carousel;
  TextView help,refresh,install;
@@ -23,7 +24,7 @@ final class PhotoSlots extends PhotoUi {
  String thumbnail;
  boolean committed;
  PhotoSlots(PhotoFaces ui){
-  super(ui.a);editor=ui;photo=ui.frame;layout=ui.index;tint=a.studio.inks[ui.tone];
+  super(ui.a);original=ui.replacing;keyToReplace=ui.replaceKey;editor=ui;photo=ui.frame;layout=ui.index;tint=a.studio.inks[ui.tone];
  }
  boolean current(int tag){
   return generation==tag&&editor.slots==this&&editor.sheet!=null&&editor.sheet.isShowing()&&editor.attached();
@@ -43,14 +44,14 @@ final class PhotoSlots extends PhotoUi {
   LinearLayout label=row();label.setPadding(d(18),d(8),d(18),d(8));body.addView(label,-1,-2);
   for(int i=0;i<2;i++){
    View line=new View(a);line.setBackgroundColor(LINE);label.addView(line,new LinearLayout.LayoutParams(0,d(1),1));
-   if(i==0)label.addView(text("   Replacing with   ",14,MUTED));
+   if(i==0)label.addView(text("   On your watch   ",14,MUTED));
   }
   carousel=new HorizontalScrollView(a);rail=row();carousel.addView(rail);body.addView(carousel,-1,-2);
   carousel.setHorizontalScrollBarEnabled(false);carousel.setClipToPadding(false);carousel.setPadding(d(12),0,d(12),0);
   help=text("",14,MUTED);help.setPadding(d(20),d(8),d(20),0);body.addView(help,-1,-2);
-  refresh=text("Refresh slots",15,WHITE);body.addView(refresh,-1,d(48));body.addView(new Space(a),fill());
+  refresh=text("Refresh watch faces",15,WHITE);body.addView(refresh,-1,d(48));body.addView(new Space(a),fill());
   LinearLayout footer=column();footer.setPadding(d(19),d(10),d(19),d(18));root.addView(footer,-1,-2);
-  install=pill("Install on Device",()->confirm(selected,false));footer.addView(install,-1,-2);
+  install=pill("Install on Device",()->confirm(selected));footer.addView(install,-1,-2);
   editor.display(root,BG,editor::preview);
   prepare();
  }
@@ -63,7 +64,7 @@ final class PhotoSlots extends PhotoUi {
   enable(false);rail.removeAllViews();list=null;selected=0;
  }
  void retry(String info){
-  clear();status(info,"Refresh slots",()->prepare());
+  clear();status(info,"Refresh watch faces",()->prepare());
  }
  void prepare(){
   cancel();clear();committed=false;
@@ -79,9 +80,8 @@ final class PhotoSlots extends PhotoUi {
     A9504.numbersOnly(file);
     byte[] out=tint==WHITE?file:A9504.clock(file,tint,null);
     A9504.check(out);if(A9504.isMotion(out))throw new IllegalArgumentException();
-    ByteArrayOutputStream jpeg=new ByteArrayOutputStream();
-    Bitmap.createScaledBitmap(small,132,132,true).compress(Bitmap.CompressFormat.JPEG,85,jpeg);
-    String preview=android.util.Base64.encodeToString(jpeg.toByteArray(),android.util.Base64.NO_WRAP);
+    String preview=InstalledFaces.encode(small);
+    if(small!=photo)small.recycle();
     a.ui.post(()->{
      if(!current(tag))return;
      a.studio.pack=pack;ready=out;thumbnail=preview;connect(tag);
@@ -102,14 +102,14 @@ final class PhotoSlots extends PhotoUi {
  void waitForWatch(int tag,int tries){
   if(!current(tag))return;
   if(!linked()){retry("Connection changed. Reconnect before checking slots.");return;}
-  if(!watch.tg.available()&&!watch.busy&&tries<40){
+  if(!watch.tg.available()&&(!watch.busy||watch.dial.inspecting&&watch.dial.completed==null)&&tries<40){
    status("Waiting for the current watch task…","",null);
    a.ui.postDelayed(()->waitForWatch(tag,tries+1),400);return;
   }
   String reason=watch.dial.check();
   if(reason!=null){retry(reason);return;}
   status("Reading watch faces…","",null);
-  watch.dial.start(ready,-1,thumbnail);poll(tag);
+  watch.dial.install(ready,-1,thumbnail,null,false,thumbnail,original,keyToReplace);poll(tag);
  }
  void poll(int tag){
   if(!current(tag)||committed)return;
@@ -124,39 +124,27 @@ final class PhotoSlots extends PhotoUi {
   }
   a.ui.postDelayed(()->poll(tag),300);
  }
- Bitmap cachedPhoto(int id){
-  if(watch.syncPrefs==null)return null;
-  String s=watch.syncPrefs.getString("lastPhoto",""),prefix=id+".";
-  if(!s.startsWith(prefix)||s.length()>80000)return null;
-  try{
-   byte[] raw=android.util.Base64.decode(s.substring(prefix.length()),android.util.Base64.NO_WRAP);
-   return BitmapFactory.decodeByteArray(raw,0,raw.length);
-  }catch(RuntimeException ignored){return null;}
- }
  void showList(){
   rail.removeAllViews();
+  if(!list.hasPhoto()&&!list.room())for(int id=1;id<=list.slots;id++)if(list.photoTarget(id)){selected=id;break;}
   for(int id=1;id<=list.slots;id++){
    int i=list.indexOf(id);
    final int key=id;
-   int flags=i<0?0:list.flags(i);
-   String kind=i<0?"Free":(flags&2)!=0?"Active":(flags&1)==0?"Locked":(flags&12)==12?"Photo":(flags&12)==4?"Motion":(flags&12)==8?"Custom":"Built-in";
+   int flags=i<0?-1:list.flags(i);
+   String kind=i<0?"Free space":(flags&2)!=0?"Active":(flags&1)==0?"Locked":(flags&8)!=0?"Photo":(flags&4)!=0?"Motion":"Watch face";
    LinearLayout card=column();card.setGravity(Gravity.CENTER_HORIZONTAL);
    rail.addView(card,d(104),-2);
    FrameLayout circle=new FrameLayout(a);card.addView(circle,d(90),d(90));
-   circle.setBackground(a.shape(Violet.BRIGHT,52));circle.setClipToOutline(true);
-   Bitmap local=i>=0&&i==list.photoIndex()?cachedPhoto(id):null;
+   circle.setBackground(a.shape(Violet.SURFACE,52));circle.setClipToOutline(true);
+   Bitmap local=InstalledFaces.preview(watch.syncPrefs,key,flags);
    if(local!=null){
-    ImageView v=new ImageView(a);v.setImageBitmap(local);circle.addView(v,-1,-1);kind+=" · local";
-   }else circle.addView(icon("gallery",null,0xff383449,null),new FrameLayout.LayoutParams(d(37),d(37),Gravity.CENTER));
-   TextView num=text(Integer.toString(id),15,WHITE);
-   num.setBackground(a.shape(0xb6292b32,16));circle.addView(num,new FrameLayout.LayoutParams(d(25),d(23),Gravity.CENTER_HORIZONTAL|Gravity.TOP));
-   circle.setContentDescription("ID "+id+", "+kind);
-   action(circle,()->{if(list!=null){selected=key;highlight();}});
-   card.addView(text(kind,12,MUTED),-1,d(24));
-   TextView del=text("Delete",15,ACCENT);card.addView(del,-1,d(45));
-   boolean allowed=list.disposable(key);del.setContentDescription("Delete ID "+key);
-   if(allowed)action(del,()->confirm(key,true));
-   else{del.setEnabled(false);del.setAlpha(.38f);}
+    circle.addView(InstalledFaces.round(a,local),-1,-1);kind+=" · local";
+   }else circle.addView(icon(i<0?"next":(flags&8)!=0?"gallery":(flags&4)!=0?"motion":"face",null,MUTED,null),new FrameLayout.LayoutParams(d(46),d(46),Gravity.CENTER));
+   circle.setContentDescription(kind);
+   boolean available=list.photoTarget(key)&&(original==null||keyToReplace==key);
+   if(available)action(circle,()->{if(list!=null){selected=key;highlight();}});
+   else circle.setAlpha(.55f);
+   card.addView(text(kind,12,MUTED),-1,d(28));
   }
   highlight();
   final int tag=generation;
@@ -170,38 +158,37 @@ final class PhotoSlots extends PhotoUi {
    if(n+1==selected)ring.setStroke(d(3),ACCENT);
    circle.setSelected(n+1==selected);circle.setForeground(ring);
   }
-  boolean ok=list.photoTarget(selected);enable(ok);
+  boolean ok=list.photoTarget(selected)&&(original==null||selected==keyToReplace);enable(ok);
+  install.setText(ok&&list.indexOf(selected)>=0?"Review replacement":"Install on Device");
   int i=list.indexOf(selected);
   String hint;
-  if(ok)hint=i<0?"Add to free ID "+selected+" • existing faces stay in place":"Replace ID "+selected+" • old face removed before upload";
-  else if(i>=0&&(list.flags(i)&2)!=0)hint="Active face. Switch to another face on the watch and refresh.";
-  else if(list.hasPhoto())hint="The watch already has a photo. Choose photo ID "+list.id(list.photoIndex())+" after switching away from it.";
-  else if(list.room())hint="Select free ID "+list.unusedId()+" to add this photo.";
-  else hint="Select a removable, inactive custom face.";
-  status(hint+(toneNotice()?"\nCustom clock colour is experimental.":""),"Refresh slots",()->prepare());
+  if(ok)hint=i<0?"Free space selected. All installed faces stay in place.":"Review the selected face before replacing it.";
+  else if(i>=0&&(list.flags(i)&2)!=0)hint="Switch away from the active photo on your watch, then refresh.";
+  else if(list.hasPhoto())hint="This photo is protected. Check your watch before continuing.";
+  else hint="No available space. Open My Watch faces to manage your watch.";
+  status(hint+(toneNotice()?"\nCustom clock colour is experimental.":""),"Refresh watch faces",()->prepare());
  }
  boolean toneNotice(){return tint!=WHITE;}
- void confirm(int key,boolean erase){
+ void confirm(int key){
   final DialFlow expected=list;
-  if(expected==null||(erase?!expected.disposable(key):!expected.photoTarget(key)))return;
-  boolean replace=expected.indexOf(key)>=0;
+  if(expected==null||!expected.photoTarget(key)||original!=null&&key!=keyToReplace)return;
+  int pos=expected.indexOf(key);
   final int rev=expected.revision,tag=generation;
-  String title=(erase?"Delete ID ":replace?"Replace ID ":"Install at ID ")+key+"?";
-  String msg=erase?"Permanently remove this watch face. No photo will be sent.":replace?
-   "The selected watch face is deleted first. If the transfer fails, it cannot be restored automatically.":
-   "This adds a photo without removing another face.";
-  new AlertDialog.Builder(a).setTitle(title).setMessage(msg)
-   .setNegativeButton("Cancel",null).setPositiveButton(erase?"Delete":replace?"Replace":"Install",(dialog,which)->{
-    if(!current(tag)||committed||!linked()||!a.foreground||list!=expected||rev!=expected.revision||
-       !watch.dial.choosing(expected)||watch.dial.prepared!=ready||(!erase&&key!=selected)){
-     editor.note("Selection expired. Refresh the watch list.");return;
-    }
-    committed=true;clear();
-    watch.dial.selectPhoto(expected,rev,key,erase);
-    WatchLink owner=watch;
-    if(erase){retry("Check the updated watch list before installing.");}
-    else editor.preview();
-    a.studio.progress(owner,photo);
-   }).show();
+  Runnable send=()->{
+   if(!current(tag)||committed||!linked()||!a.foreground||list!=expected||rev!=expected.revision||
+      !watch.dial.choosing(expected)||watch.dial.prepared!=ready||key!=selected){
+    editor.note("Selection expired. Refresh the watch list.");return;
+   }
+   committed=true;clear();WatchLink owner=watch;
+   owner.dial.selectPhoto(expected,rev,key,false);
+   if(editor.endSelection!=null)editor.endSelection.run();
+   editor.replacing=null;editor.replaceKey=0;
+   editor.preview();a.studio.progress(owner,photo);
+  };
+  if(pos<0){send.run();return;}
+  String who=FaceIndex.title(watch.syncPrefs,key,expected.flags(pos));
+  new AlertDialog.Builder(a).setTitle("Replace "+who+"?")
+   .setMessage("This permanently deletes the selected face before sending the photo. If the watch declines the upload, Aura cannot restore it.")
+   .setNegativeButton("Keep face",null).setPositiveButton("Delete & replace",(dialog,which)->send.run()).show();
  }
 }

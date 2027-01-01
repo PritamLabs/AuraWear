@@ -46,6 +46,10 @@ final class MotionFrames {
   if(!cancel.getAsBoolean())frames=decoded;
  }
  void clear(){if(!theme.procedural())frames=null;}
+ void preparePreview(){
+  Bitmap[] loop=frames;
+  if(loop!=null)for(Bitmap picture:loop)picture.prepareToDraw();
+ }
  void draw(Canvas c,int w,int h,float phase,int layout){draw(c,w,h,phase,layout,theme.ink);}
  void draw(Canvas c,int w,int h,float phase,int layout,int tint){
   Bitmap[] loop=frames;

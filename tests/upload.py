@@ -175,9 +175,104 @@ class Simulate {
   if(replacing){assert f.stage==DialFlow.Stage.REMOVE;ok(1);reply(vacant);}
   assert f.stage==DialFlow.Stage.OPEN&&f.target==4&&w.tg.last[7]==2;
   int sent=stream(f,b,false);assert sent==b.length;
-  ok(1);w.fire(u.settle);reply(profile);reply(missing?vacant:ActiveSlotTest.list(1,3,2,1,3,1,4,9));
+  ok(1);w.fire(u.settle);reply(profile);
+  byte[] finalList=missing?vacant:ActiveSlotTest.list(1,3,2,1,3,1,4,9);
+  reply(finalList);w.fire(u.settle);reply(finalList);
   assert !u.active()&&!w.busy&&u.flow==null&&u.completed==null&&w.timers.isEmpty();
   assert (missing?"":"4.our-thumbnail").equals(w.syncPrefs.getString("lastPhoto",""));
+ }
+ static DialFlow readFaces(byte[] first,byte[] second){
+  u.inspect();
+  if(u.mtu==0)u.negotiated(185,0);
+  reply(profile);reply(first);w.fire(u.settle);reply(second);
+  assert !w.busy&&!u.active()&&w.timers.isEmpty();
+  return u.lastRead;
+ }
+ static void manager(byte[] normal,byte[] compact){
+  byte[] list=ActiveSlotTest.list(4,1,1,3,5,1,2,13);
+  byte[] reorder=ActiveSlotTest.list(2,13,5,1,4,1,1,3);
+  byte[] other=ActiveSlotTest.list(4,1,1,1,5,1,2,15);
+  byte[] removed=ActiveSlotTest.list(4,1,1,3,5,1);
+  byte[] withMotion=ActiveSlotTest.list(4,1,1,3,5,1,2,13,3,5);
+  for(int trial=0;trial<10;trial++){
+   w=new WatchLink();u=new DialUpload(w);
+   w.syncPrefs.edit().putString("lastPhoto","2.legacy").apply();
+   DialFlow seen=readFaces(list,reorder);
+   FaceIndex current=FaceIndex.load(w.syncPrefs);
+   assert current.count==4&&current.slots==5&&current.flags(1)==3&&current.flags(3)==-1;
+   assert FaceIndex.image(w.syncPrefs,2,13).equals("legacy");
+   assert !seen.canManage(1)&&!seen.canManage(4)&&!seen.canManage(3)&&seen.canManage(2);
+   assert !u.deleteFace(seen,1)&&!u.deleteFace(seen,5)&&!u.deleteFace(seen,3);
+   assert !u.deleteFace(null,2);
+   if(trial==0){u.disconnected();assert !u.deleteFace(seen,2);continue;}
+   if(trial==1){assert readFaces(list,other)==null&&!u.deleteFace(seen,2);continue;}
+   if(trial==2){w.tg.level=25;assert !u.deleteFace(seen,2);continue;}
+   if(trial==3){assert readFaces(list,list)!=seen&&!u.deleteFace(seen,2);continue;}
+   assert u.deleteFace(seen,2)&&u.active()&&!u.deleteFace(seen,2);
+   DialFlow rm=u.flow;
+   assert rm.file==null&&rm.deleteOnly&&!rm.inspecting();
+   if(trial==4){
+    byte[] changed=profile.clone();changed[2]=6;reply(changed);
+    assert !u.active()&&!rm.removeSent;continue;
+   }
+   reply(profile);reply(trial==5?other:list);
+   if(trial==5){assert !u.active()&&!rm.removeSent;continue;}
+   assert rm.target==2&&rm.removeSent&&w.tg.last.length==7&&w.tg.last[2]==2;
+   if(trial==6){ok(6);assert !u.active()&&!rm.removed&&u.reconnectRequired;continue;}
+   ok(1);int ops=w.tg.ops;
+   if(trial==7){Runnable stale=u.settle;u.disconnected();stale.run();assert w.tg.ops==ops;continue;}
+   w.fire(u.settle);
+   if(trial==8){reply(ActiveSlotTest.list(1,3,5,1,2,13));assert !rm.removed&&!u.active();continue;}
+   reply(list);w.fire(u.settle);reply(removed);
+   assert rm.removed&&!u.active()&&rm.offset==0&&w.tg.ops==ops+2;
+   assert FaceIndex.image(w.syncPrefs,2,13).isEmpty();
+   assert readFaces(removed,removed)!=null&&FaceIndex.load(w.syncPrefs).count==3;
+  }
+  w=new WatchLink();u=new DialUpload(w);
+  DialFlow seen=readFaces(list,list);
+  byte[] still=MotionFixture.still();
+  u.install(still,-1,"photo",null,false,"photo",seen,2);
+  reply(profile);reply(removed);
+  assert !u.active()&&u.status.contains("changed");
+  seen=readFaces(list,list);
+  u.install(still,-1,"picture",null,false,"picture",seen,2);
+  reply(profile);reply(reorder);
+  DialFlow f=u.flow;
+  assert u.choosing(f)&&!f.removeSent&&!u.addIfFree(f,u.request);
+  u.selectPhoto(f,f.revision,2,false);reply(list);assert f.removeSent;ok(1);reply(removed);
+  assert f.target==2&&f.requestType()==2&&stream(f,still,false)==still.length;
+  byte[] fixed=ActiveSlotTest.list(4,1,1,3,5,1,2,9);
+  ok(1);w.fire(u.settle);reply(profile);reply(fixed);w.fire(u.settle);reply(fixed);
+  assert u.verifiedInstall&&FaceIndex.image(w.syncPrefs,2,9).equals("picture");
+  assert !u.deleteFace(seen,2);
+  assert !FaceIndex.matches(DialFlow.deletion(u.lastRead,2),u.lastRead);
+  readFaces(list,list);assert FaceIndex.image(w.syncPrefs,2,13).isEmpty();
+  w=new WatchLink();u=new DialUpload(w);
+  seen=readFaces(list,reorder);
+  u.install(normal,114,null,null,false,"eyes",null,0);reply(profile);reply(list);
+  f=u.flow;
+  assert !u.addIfFree(f,u.request-1)&&u.addIfFree(f,u.request)&&!u.addIfFree(f,u.request);
+  reply(reorder);assert f.target==3&&!f.removeSent;ok(6);
+  assert !u.active()&&f.offset==0&&u.canReview(u.request);
+  u.install(compact,114,null,null,true,"eyes",null,0);
+  reply(profile);reply(list);w.fire(u.settle);reply(reorder);
+  f=u.flow;assert u.addIfFree(f,u.request);reply(list);
+  assert f.target==3&&!f.removeSent&&stream(f,compact,false)==compact.length;
+  ok(1);w.fire(u.settle);reply(profile);reply(withMotion);w.fire(u.settle);reply(withMotion);
+  assert u.verifiedInstall&&FaceIndex.design(w.syncPrefs,3,5)==114;
+  assert FaceIndex.title(w.syncPrefs,3,5).equals("Prism Eyes")&&FaceIndex.image(w.syncPrefs,3,5).equals("eyes");
+  assert FaceIndex.image(new WatchLink().syncPrefs,3,5).isEmpty();
+  seen=u.lastRead;
+  u.install(normal,114,null,null,false,"another",seen,3);reply(profile);reply(withMotion);
+  assert !u.addIfFree(u.flow,u.request)&&u.choosing(u.flow)&&!u.flow.removeSent;u.stop("Cancel");
+  assert FaceIndex.image(w.syncPrefs,3,5).equals("eyes");
+  seen=readFaces(withMotion,withMotion);
+  u.install(normal,114,null,null,false,"another",seen,3);reply(profile);reply(list);
+  assert !u.active()&&u.status.contains("changed");
+  readFaces(list,list);assert FaceIndex.image(w.syncPrefs,3,5).isEmpty();
+  w.syncPrefs.edit().putString("faces.rows.1","malformed,4,2").apply();
+  assert FaceIndex.load(w.syncPrefs)==null;
+  System.out.println("Manager passed • independent delete, stale selections, preview isolation, photo replace, auto placement and Compact on the same 4/5 list");
  }
  static void refusedEmpty(byte[] normal,byte[] compact){
   byte[] previous=ActiveSlotTest.list(4,1,1,3,5,1,2,13);
@@ -314,6 +409,7 @@ class Simulate {
   A9504 p=args.length==0?null:new A9504(Files.readAllBytes(Paths.get(args[0])));
   byte[] first=A9504.motion((p==null?MotionFixture.still(true):p.faces[6]),RepeatInstallTest::pixels);
   byte[] next=A9504.motion((p==null?MotionFixture.still(false):p.faces[2]),k->RepeatInstallTest.pixels(9-k));
+  manager(next,A9504.motion(MotionFixture.still(false),RepeatInstallTest::pixels,null,A9504.Timing.COMPACT));
   refusedEmpty(next,A9504.motion(MotionFixture.still(false),RepeatInstallTest::pixels,null,A9504.Timing.COMPACT));
   w=new WatchLink();u=new DialUpload(w);
   u.start((p==null?MotionFixture.still(false):p.faces[2]),52);assert !w.busy&&w.tg.ops==0;
@@ -423,7 +519,7 @@ with TemporaryDirectory() as tmp:
         f = folder / name
         f.parent.mkdir(exist_ok=True, parents=True)
         f.write_text(source)
-    files = ["A9504.java", "CrownFace.java", "OfflineFace.java", "Regulator.java", "DialFlow.java", "DialUpload.java", "DialFile.java",
+    files = ["A9504.java", "CrownFace.java", "OfflineFace.java", "Regulator.java", "DialFlow.java", "DialUpload.java", "FaceIndex.java", "DialFile.java",
              "tests/MotionFixture.java", "tests/CrownFaceTest.java", "tests/MotionTransferTest.java", "tests/ActiveSlotTest.java",
              "tests/DialTest.java", "tests/RepeatInstallTest.java"]
     run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-encoding", "UTF-8", "-d", tmp,

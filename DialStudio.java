@@ -84,6 +84,10 @@ final class DialStudio {
   prefs.edit().putInt(key+"profile",index).putBoolean(key+"original",timing==A9504.Timing.ORIGINAL).apply();
  }
  // One preset for the gallery, both install modes, and the encoded WF banks.
+ DialFlow replacing;
+ int replaceKey;
+ boolean cacheArt;
+ String lastArt;
  void preset(Signature sig){
   gallery=sig;signature=prefs.getString("label",DialMark.AURA);
   analog=false;zoom=0;shade=12;
@@ -125,6 +129,7 @@ final class DialStudio {
    };
    int[] first=render.apply(0);
    Bitmap thumb=Bitmap.createScaledBitmap(renderer.frame,262,262,true);
+   if(cacheArt)lastArt=InstalledFaces.encode(thumb);
    try{return source.animate(first,pixels(thumb),render,timing);}finally{thumb.recycle();}
   }
  }
@@ -138,6 +143,7 @@ final class DialStudio {
    int tint=inks[clockTone];
    int[] first=renderer.render(sig,0,layoutIndex,tint,ticks,false,timing);
    Bitmap thumb=Bitmap.createScaledBitmap(renderer.frame,262,262,true);
+   if(cacheArt)lastArt=InstalledFaces.encode(thumb);
    byte[] base;
    try{base=source.custom(layoutIndex,first,pixels(thumb));}finally{thumb.recycle();}
    A9504.numbersOnly(base);
@@ -297,7 +303,7 @@ final class DialStudio {
   String why=link==null?"Connect your Optimus 2 Pro first":link.dial.check();
   TextView availability=a.txt(body,why==null?"":why,15,a.paper);
   AlertDialog prompt=new AlertDialog.Builder(a).setTitle("Install still image").setView(scroll)
-   .setPositiveButton("Check slot",null).setNegativeButton("Back",null).show();
+   .setPositiveButton("Install",null).setNegativeButton("Back",null).show();
   Button send=prompt.getButton(AlertDialog.BUTTON_POSITIVE);
   send.setEnabled(why==null);final boolean[] started={false};
   new Runnable(){
@@ -319,6 +325,7 @@ final class DialStudio {
      A9504.numbersOnly(data);
      if(styled)data=A9504.clock(data,tint,type==0?null:(d,w,h)->raster(type,d,w,h));
      final byte[] ready=data;
+     final String picture=InstalledFaces.encode(base);
      A9504.check(ready);
      if(A9504.isMotion(ready))throw new IllegalArgumentException("Face type mismatch");
      a.ui.post(()->{
@@ -330,7 +337,7 @@ final class DialStudio {
       if(link!=WatchLink.current||link.gatt!=original||WatchLink.screen!=a){note("Connection changed. Preview again.");return;}
       String error=link.dial.check();
       if(error!=null){note(error);return;}
-      link.dial.start(ready,-1);progress(link,base);
+      link.dial.install(ready,-1,null,null,false,picture,null,0);progress(link,base);
      });
     }catch(RuntimeException e){a.ui.post(()->{
      if(!prompt.isShowing()||a.isDestroyed())return;
@@ -368,40 +375,45 @@ final class DialStudio {
  void picker(LinearLayout rows,DialUpload upload,DialFlow snapshot){
   rows.removeAllViews();
   if(snapshot.motion){motionPicker(rows,upload,snapshot);return;}
-  a.txt(rows,"Choose a face within 90 seconds.",14,a.gray);
-  boolean photo=snapshot.photoReplacement();
-  if(photo)a.txt(rows,"Only the existing photo can be replaced. This deletes it first. Other faces are locked.",15,a.accent);
-  else if(!snapshot.room())a.txt(rows,"All slots used. Choose one removable face. Active and protected faces are locked.",15,a.accent);
-  if(!photo&&snapshot.room()){
-   a.txt(rows,"Aura will recheck the list and use the available ID for this experimental install. No replacement requested.",14,a.accent);
-   a.button(rows,"Add ID "+snapshot.unusedId()+" without replacing",()->{
-    if(!upload.choosing(snapshot))return;
-    if(WatchLink.current!=upload.link||WatchLink.screen!=a){upload.stop("Connection changed");return;}
-    upload.replace(snapshot,-1);
+  int rev=snapshot.revision;
+  if(snapshot.photoReplacement()){
+   int photo=snapshot.photoIndex();
+   a.txt(rows,"Your watch already has a custom photo. Review the old face before replacing it.",15,a.paper);
+   if(photo>=0&&snapshot.eligible(photo))stillReplacement(rows,upload,snapshot,photo);
+  }else if(snapshot.room()){
+   a.button(rows,"Install in free space",()->{
+    if(ready(upload,snapshot,rev)&&a.foreground)upload.replace(snapshot,-1);
    });
+  }else{
+   a.txt(rows,"The watch is full. Only an inactive custom face or animation can be replaced here.",15,a.paper);
+   for(int i=0;i<snapshot.installed;i++)if(snapshot.eligible(i)&&(snapshot.flags(i)&12)!=0)
+    stillReplacement(rows,upload,snapshot,i);
   }
-  for(int i=0;i<snapshot.installed;i++){
-   int slot=i;
-   String label=snapshot.slotLabel(i);
-   if(!snapshot.eligible(i)){if(!photo)a.txt(rows,label,14,a.gray);continue;}
-   a.button(rows,label,()->{
-    if(!upload.choosing(snapshot))return;
-    rows.removeAllViews();
-    a.txt(rows,label,18,a.paper);
-    a.txt(rows,photo?"Permanently delete Photo ID "+snapshot.id(slot)+" before uploading? Even with a free slot, this removes the old photo. If installation fails it cannot be restored by Aura. Cancel to keep it.":"Aura will delete this face first. It will be lost even if the new installation fails. Aura has no backup. Keep the watch nearby and connected.",15,a.accent);
-    a.button(rows,"Cancel and keep current face",()->{if(upload.choosing(snapshot))upload.stop("Cancelled • no changes made");});
-    a.button(rows,(photo?"Delete & replace Photo ID ":"Delete and replace ID ")+snapshot.id(slot),()->{
-     rows.removeAllViews();
-     if(WatchLink.current!=upload.link||WatchLink.screen!=a){
-      if(upload.choosing(snapshot))upload.stop("Connection changed");
-      return;
-     }
-     upload.replace(snapshot,slot);
-    });
-    a.button(rows,"Back to list",()->picker(rows,upload,snapshot));
-   });
-  }
-  a.button(rows,"Cancel transfer",()->{if(upload.choosing(snapshot))upload.stop("Cancelled • no file sent");});
+  a.button(rows,"Cancel transfer",()->{if(ready(upload,snapshot,rev))upload.stop("Cancelled • no changes made");});
+ }
+ void oldArt(LinearLayout rows,DialUpload u,DialFlow f,int key){
+  int at=f.indexOf(key);if(at<0)return;
+  Bitmap art=InstalledFaces.preview(u.link.syncPrefs,key,f.flags(at));
+  if(art==null)return;
+  ImageView image=new ImageView(a);image.setImageBitmap(art);
+  image.setBackground(a.shape(Color.BLACK,100));image.setClipToOutline(true);
+  image.setContentDescription("Last local preview");
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(a.dp(112),a.dp(112));
+  lp.gravity=Gravity.CENTER_HORIZONTAL;rows.addView(image,lp);
+  a.txt(rows,"Last preview saved on this phone",13,a.gray).setGravity(Gravity.CENTER);
+ }
+ void stillReplacement(LinearLayout rows,DialUpload u,DialFlow f,int i){
+  int key=f.id(i),revision=f.revision;
+  String name=FaceIndex.title(u.link.syncPrefs,key,f.flags(i));
+  oldArt(rows,u,f,key);
+  a.button(rows,"Replace "+name,()->{
+   if(!ready(u,f,revision)||!a.foreground)return;
+   new AlertDialog.Builder(a).setTitle("Replace "+name+"?")
+    .setMessage("This permanently removes the selected watch face before sending the new photo. Aura cannot undo this if the transfer fails.")
+    .setNegativeButton("Keep face",null).setPositiveButton("Delete & replace",(d,k)->{
+     if(ready(u,f,revision)&&a.foreground)u.replace(f,i);
+    }).show();
+  });
  }
  boolean ready(DialUpload upload,DialFlow f,int revision){
   if(!upload.choosing(f)||f.revision!=revision)return false;
@@ -413,7 +425,8 @@ final class DialStudio {
   if(pin>0){
    if(f.motionSwitch()){
     a.txt(rows,"On the watch, hold the clock and switch to a different face. Keep this screen open.",16,a.paper);
-    a.txt(rows,"Only ID "+pin+" can be replaced. Switching on your watch does not change this ID.",15,a.accent);
+    oldArt(rows,upload,f,pin);
+    a.txt(rows,"Only the face you switch away from can be replaced.",15,a.accent);
     a.txt(rows,revision<22?"Checking every 3 seconds. Nothing is deleted until you confirm.":"Automatic checks paused. Check again after switching.",14,a.gray);
     Runnable check=new Runnable(){
      public void run(){
@@ -425,8 +438,8 @@ final class DialStudio {
     if(revision<22)a.ui.postDelayed(check,3000);
     a.button(rows,"Check watch now",check);
    }else{
-    a.txt(rows,"Your watch is showing ID "+f.currentTarget()+". This will only replace ID "+pin+".",16,a.paper);
-    a.txt(rows,"The old face will be deleted first. If the watch declines the upload, ID "+pin+" can stay empty.",14,a.accent);
+    oldArt(rows,upload,f,pin);
+    a.txt(rows,"The old face will be deleted first. If installation fails, the space can stay empty.",14,a.accent);
     slotAction(rows,upload,f,revision,f.indexOf(pin));
    }
   }else{
@@ -434,21 +447,21 @@ final class DialStudio {
    if(free>0){
     A9504.Timing mode=A9504.timing(f.file);
     a.txt(rows,(mode==A9504.Timing.COMPACT?"Compact copy · ":"")+mode.count+" frames · "+((f.file.length+1023)/1024)+" KiB",15,a.paper);
-    if(f.emptyMotionId(f.declinedId))
-     a.txt(rows,"The watch previously declined ID "+f.declinedId+". An empty ID does not guarantee space for an animation.",14,a.accent);
-    String warning=f.dynamicWarning();
-    if(!warning.isEmpty())a.txt(rows,warning,14,a.accent);
-    a.txt(rows,"Choosing an empty ID keeps all installed faces. Aura checks the ID again before sending.",14,a.gray);
-    emptyAction(rows,upload,f,revision,free);
-    for(int n=1;n<=f.slots;n++)if(n!=free&&f.emptyMotionId(n))emptyAction(rows,upload,f,revision,n);
+    boolean retry=free==f.declinedId;
+    if(retry)a.txt(rows,"Your watch previously declined this free space. No face will be removed if you retry.",14,a.accent);
+    if(!f.dynamicWarning().isEmpty())a.txt(rows,"An existing photo carries an animation flag. The watch may limit animations.",14,a.accent);
+    a.button(rows,retry?"Retry in free space":"Install in free space",()->{
+     if(ready(upload,f,revision)&&a.foreground)upload.addMotion(f,revision,free);
+    });
     int photo=f.flaggedPhotoId();
     if(photo>0){
      a.txt(rows,"Optional replacement",15,a.paper);
-     a.txt(rows,"Only if you can lose Photo ID "+photo+". This would delete it before installing.",14,a.accent);
-     a.button(rows,"Review Photo ID "+photo,()->{
+     oldArt(rows,upload,f,photo);
+     a.txt(rows,"Only if you can lose your custom photo. This would delete it before installing.",14,a.accent);
+     a.button(rows,"Review photo replacement",()->{
       if(!ready(upload,f,revision)||!a.foreground||f.flaggedPhotoId()!=photo)return;
-      AlertDialog confirm=new AlertDialog.Builder(a).setTitle("Replace Photo ID "+photo+"?")
-       .setMessage("This permanently deletes Photo ID "+photo+" first. Aura cannot restore it. The watch may still decline the animation. Empty ID "+free+" will stay empty.")
+      AlertDialog confirm=new AlertDialog.Builder(a).setTitle("Replace custom photo?")
+       .setMessage("This permanently deletes the custom photo first. Aura cannot restore it. The watch may still decline the animation.")
        .setNegativeButton("Keep photo",null)
        .setPositiveButton("Delete photo & install",(d,k)->{
         if(ready(upload,f,revision)&&a.foreground)upload.replaceFlaggedPhoto(f,revision,photo);
@@ -460,19 +473,14 @@ final class DialStudio {
   }
   a.button(rows,"Cancel",()->{if(ready(upload,f,revision))upload.stop("Cancelled • no changes made");});
  }
- void emptyAction(LinearLayout rows,DialUpload upload,DialFlow f,int revision,int id){
-  a.button(rows,(id==f.declinedId?"Retry empty ID ":"Install in empty ID ")+id,()->{
-   if(ready(upload,f,revision)&&a.foreground)upload.addMotion(f,revision,id);
-  });
- }
  void slotAction(LinearLayout rows,DialUpload upload,DialFlow f,int revision,int index){
   if(!f.removableMotionTarget(index))return;
   int id=f.id(index);
-  String kind=f.kind(index).toLowerCase(Locale.ROOT);
-  Button replace=a.button(rows,"Replace "+kind+" · ID "+id,()->{
+  String kind=FaceIndex.title(upload.link.syncPrefs,id,f.flags(index));
+  Button replace=a.button(rows,"Replace "+kind,()->{
    if(!ready(upload,f,revision))return;
-   new AlertDialog.Builder(a).setTitle("Replace ID "+id+"?")
-    .setMessage("This permanently deletes the "+kind+" in ID "+id+" before installing the animation. If the upload fails, that slot can stay empty. There is no backup.")
+   new AlertDialog.Builder(a).setTitle("Replace "+kind+"?")
+    .setMessage("This permanently deletes the selected face before installing the animation. If the upload fails, there is no backup.")
     .setNegativeButton("Keep face",null)
     .setPositiveButton("Delete & install",(d,k)->{
      if(ready(upload,f,revision)&&a.foreground)upload.replaceMotion(f,revision,id);
@@ -505,6 +513,7 @@ final class DialStudio {
    DialFlow selection,waiting;int revision=-1;
    public void run(){
     if(!p.isShowing()||a.isDestroyed())return;
+    if(link.dial.request!=request){p.dismiss();return;}
     boolean live=link.dial.active();
     p.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(live?View.GONE:View.VISIBLE);
     DialFlow current=link.dial.flow;
@@ -519,6 +528,10 @@ final class DialStudio {
       a.button(rows,"Cancel",()->{if(link.dial.flow==current&&current.waiting())link.dial.stop("Cancelled • no changes made");});
      }
     }else if(link.dial.choosing(current)){
+     if(link.dial.automatic&&a.foreground&&ready(link.dial,current,current.revision)
+        &&link.dial.addIfFree(current,request)){
+      a.ui.postDelayed(this,100);return;
+     }
      waiting=null;
      if(selection!=current||revision!=current.revision){
       selection=current;revision=current.revision;picker(rows,link.dial,current);scroll.scrollTo(0,0);
@@ -533,20 +546,25 @@ final class DialStudio {
     int technical=status.indexOf("\nMotion · ");
     if(technical<0)technical=status.indexOf("\nAnimation • ");
     if(technical>0&&status.contains("\nAfter • "))technical=Math.min(technical,status.indexOf("\nAfter • "));
-    if(!live&&technical>0){
-     status=status.substring(0,technical);
+    if(!live&&(technical>0||link.dial.verifiedInstall)){
+     if(technical>0)status=status.substring(0,technical);
      a.txt(a.disclosure(panel,"Transfer details"),link.dial.status,13,a.gray);
-    }else if(!live&&status.contains("listed again")&&status.endsWith("FINISH 1")){
-     status="Transfer complete. Check the new face on your watch.";
-     a.txt(a.disclosure(panel,"Transfer details"),link.dial.status,13,a.gray);
+    }
+    if(!live&&link.dial.verifiedInstall){
+     status="Your watch lists the new face. Check the artwork on your wrist. Manage it in My Watch faces.";
+    }else if(!live&&link.dial.canReview(request)&&status.contains("code 6")){
+     boolean removed=link.dial.status.contains("Removal confirmed");
+     status="The watch declined the animation before receiving data (code 6). "+
+      (removed?"The old face was removed. Do not delete another face.":"No face was removed.")+
+      (status.contains("animation flag")?" A photo may already use the animation allowance.":" Free space alone does not guarantee acceptance.");
     }
     if(!live&&art==null&&(link.dial.status.contains("Animation •")||link.dial.status.contains("Motion · ")||link.dial.status.contains("Read only •"))){
      String details=link.dial.status;
      boolean listing=details.contains("Read only •");
      if(!listing&&compact!=null&&link.dial.canReview(request)){
       boolean smaller=!details.contains("\nCompact · ");
-      a.txt(rows,smaller?"Compact uses 10 frames with less detail. Your saved speed stays the same.":"Choose an empty ID only after two fresh checks.",14,a.gray);
-      a.button(rows,smaller?"Review slots with Compact":"Review empty slots",()->{
+      a.txt(rows,smaller?"Send a smaller copy with 10 frames after two checks. Your saved speed stays the same.":"Retry only after two fresh checks. No face will be deleted.",14,a.gray);
+      a.button(rows,smaller?"Try Compact in free space":"Retry in free space",()->{
        if(!p.isShowing()||!a.foreground)return;
        p.dismiss();compact.run();
       });

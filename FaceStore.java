@@ -42,8 +42,26 @@ final class FaceStore {
  ArrayList<String> recent=new ArrayList<>();
  TextView[] tabs=new TextView[3];
  View[] bars=new View[3];
- LinearLayout catalogue,kinds;
+ LinearLayout catalogue,kinds,collections,controls,changing;
+ InstalledFaces installed;
+ TextView onWatch,bookmarks,changeTitle;
+ ScrollView results;
+ DialFlow replacing;
+ int replaceKey;
  ScrollView custom;
+ boolean scrolling;
+ final Runnable resumeTiles=()->{scrolling=false;invalidateTiles();};
+ void invalidateTiles(){
+  for(int i=0;i<grid.getChildCount();i++){
+   View v=grid.getChildAt(i);
+   if(!(v instanceof LinearLayout))continue;
+   LinearLayout r=(LinearLayout)v;
+   for(int j=0;j<r.getChildCount();j++)if(r.getChildAt(j) instanceof LinearLayout){
+    View live=((LinearLayout)r.getChildAt(j)).getChildAt(0);
+    if(live instanceof Live)live.invalidate();
+   }
+  }
+ }
  void open(){
   PhotoFaces ui=a.photos;
   LinearLayout root=ui.column();root.setBackgroundColor(PhotoUi.BG);
@@ -57,6 +75,9 @@ final class FaceStore {
    bars[i]=new View(a);tab.addView(bars[i],-1,a.dp(2));
    ui.action(tabs[i],()->select(k));
   }
+  changing=ui.row();root.addView(changing,-1,-2);changing.setPadding(a.dp(16),0,a.dp(8),0);
+  changing.setBackgroundColor(Violet.RAISED);changeTitle=ui.text("",14,a.paper);changing.addView(changeTitle,ui.weight());
+  TextView cancel=ui.text("Cancel",15,a.accent);changing.addView(cancel,a.dp(74),a.dp(48));ui.action(cancel,()->select(1));
   catalogue=ui.column();catalogue.setPadding(a.dp(16),a.dp(10),a.dp(16),a.dp(12));
   root.addView(catalogue,ui.fill());
   custom=ui.customPage(()->dialog.isShowing());root.addView(custom,ui.fill());
@@ -68,6 +89,14 @@ final class FaceStore {
    ui.action(label,()->{digital=label==dig;page=0;searchReset();});
   }
   mine=tabs[1];
+  installed=new InstalledFaces(this);
+  collections=ui.row();catalogue.addView(collections,-1,-2);
+  onWatch=ui.text("On watch",15,a.paper);bookmarks=ui.text("Saved & recent",15,a.paper);
+  for(TextView label:new TextView[]{onWatch,bookmarks}){
+   collections.addView(label,new LinearLayout.LayoutParams(0,a.dp(46),1));
+   ui.action(label,()->collection(label==onWatch));
+  }
+  catalogue.addView(installed.page,ui.fill());
   search=new EditText(a);search.setSingleLine();search.setHint("Search by name or colour");search.setTextSize(15);
   search.setBackground(a.shape(Violet.SURFACE,16));search.setPadding(a.dp(15),0,a.dp(10),0);catalogue.addView(search,-1,a.dp(48));
   search.addTextChangedListener(new android.text.TextWatcher(){
@@ -75,27 +104,45 @@ final class FaceStore {
    public void onTextChanged(CharSequence t,int s,int b,int c){page=0;query=t.toString().toLowerCase(Locale.ROOT).trim();refresh();}
    public void afterTextChanged(android.text.Editable e){}
   });
-  ScrollView scroll=new ScrollView(a);
+  ScrollView scroll=results=new ScrollView(a);
   grid=new LinearLayout(a);grid.setOrientation(1);scroll.addView(grid);
   scroll.setOnScrollChangeListener((view,x,y,ox,oy)->{
-   for(int i=0;i<grid.getChildCount();i++){
-    View v=grid.getChildAt(i);
-    if(!(v instanceof LinearLayout))continue;
-    LinearLayout r=(LinearLayout)v;
-    for(int j=0;j<r.getChildCount();j++)if(r.getChildAt(j) instanceof LinearLayout){
-     View live=((LinearLayout)r.getChildAt(j)).getChildAt(0);
-     if(live instanceof Live)live.invalidate();
-    }
-   }
+   // Keep the last rendered tile while scrolling. Do not start a decode
+   // for every card that briefly crosses the viewport during a fling.
+   scrolling=true;
+   scroll.removeCallbacks(resumeTiles);scroll.postDelayed(resumeTiles,90);
   });
   catalogue.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-  LinearLayout controls=a.horizontal(catalogue);
+  controls=a.horizontal(catalogue);
   previous=a.button(controls,"Previous",()->{if(page>0){page--;refresh();}});
   next=a.button(controls,"Next",()->{page++;refresh();});a.split(controls);
   select(0);dialog=ui.page(root,PhotoUi.BG);
-  dialog.setOnDismissListener(x->ui.leaveStore(custom));
+  dialog.setOnDismissListener(x->{scroll.removeCallbacks(resumeTiles);scrolling=false;installed.hide();clearChange();ui.leaveStore(custom);});
+ }
+ void clearChange(){
+  replacing=null;replaceKey=0;changing.setVisibility(View.GONE);a.photos.replacing=null;a.photos.replaceKey=0;
+  a.photos.endSelection=null;
+ }
+ void changeFace(DialFlow seen,int key,boolean photo){
+  select(photo?2:0);
+  changing.setVisibility(View.VISIBLE);
+  changeTitle.setText(photo?"Choose a replacement photo":"Choose a replacement animation");
+  if(photo){a.photos.replacing=seen;a.photos.replaceKey=key;a.photos.endSelection=this::clearChange;}
+  else{replacing=seen;replaceKey=key;}
+ }
+ void collection(boolean live){
+  for(TextView label:new TextView[]{onWatch,bookmarks}){
+   boolean selected=live==(label==onWatch);
+   label.setSelected(selected);label.setTextColor(selected?Violet.BRIGHT:a.gray);
+   label.setBackground(selected?a.shape(Violet.RAISED,22):null);
+  }
+  search.setVisibility(live?View.GONE:View.VISIBLE);results.setVisibility(live?View.GONE:View.VISIBLE);
+  controls.setVisibility(live?View.GONE:View.VISIBLE);
+  if(live){search.clearFocus();grid.removeAllViews();installed.show();}
+  else{installed.hide();page=0;searchReset();}
  }
  void select(int chosen){
+  clearChange();installed.hide();
   for(int i=0;i<3;i++){
    tabs[i].setSelected(i==chosen);tabs[i].setTextColor(i==chosen?PhotoUi.WHITE:PhotoUi.MUTED);
    bars[i].setBackgroundColor(i==chosen?PhotoUi.ACCENT:PhotoUi.LINE);
@@ -104,11 +151,13 @@ final class FaceStore {
   catalogue.setVisibility(chosen==2?View.GONE:View.VISIBLE);
   kinds.setVisibility(chosen==0?View.VISIBLE:View.GONE);
   if(chosen==2){search.clearFocus();grid.removeAllViews();return;}
-  library=chosen==1;page=0;searchReset();
+  library=chosen==1;collections.setVisibility(library?View.VISIBLE:View.GONE);
+  collection(library);
  }
  EditText search;
  void searchReset(){if(search.length()==0)refresh();else search.setText("");}
  void refresh(){
+  if(library&&installed.visible)return;
   for(TextView tab:new TextView[]{explore,dig}){
    boolean chosen=tab==(library?mine:digital?dig:explore);
    tab.setTextColor(chosen?Violet.BRIGHT:a.gray);tab.setSelected(chosen);
@@ -193,7 +242,10 @@ final class FaceStore {
     if(job!=loadId)return;
     ThumbLoop result=null;
     try{
-     if(big)face.frames.load(a.getAssets(),1,()->job!=loadId);
+     if(big){
+      face.frames.load(a.getAssets(),1,()->job!=loadId);
+      if(job==loadId)face.frames.preparePreview();
+     }
      else result=ThumbLoop.build(face.id,layout,tint,marks,glow,crop,size,animate,a.getAssets()::open,()->job!=loadId);
     }catch(java.io.IOException|OutOfMemoryError error){
      android.util.Log.w("AuraFaces","Unable to prepare "+Signature.names[face.id]);
@@ -215,13 +267,14 @@ final class FaceStore {
    boolean animate=a.motion();
    if(!big&&thumbnails!=null&&animate!=(thumbnails.count()>1))stop();
    if(big?face.frames!=null&&!face.frames.ready():thumbnails==null){
-    if(hasWindowFocus())prepare(animate);
+    if(hasWindowFocus()&&(big||!scrolling))prepare(animate);
     face.pen(0xff1f192e,0);c.drawCircle(getWidth()*.5f,getHeight()*.5f,Math.min(getWidth(),getHeight())*.49f,face.p);
     face.text(c,failed?"Unavailable":"…",getWidth()*.5f,getHeight()*.52f,a.dp(14),a.gray);return;
    }
    long ms=System.currentTimeMillis(),frame=getDrawingTime();
    boolean classic=face.id<50&&!four,simulate=stepped&&!classic;
-   clock.setTimeInMillis(animate?ms:ms/1000*1000);
+   if(big&&classic)clock.setTimeInMillis(animate?ms:ms/1000*1000);
+   else if(clock.getTimeInMillis()/60000!=ms/60000)clock.setTimeInMillis(ms);
    float phase=animate?MotionTheme.phase(frame,digital.timing,simulate):0;
    int w=getWidth(),h=getHeight();
    if(!big){
@@ -229,7 +282,7 @@ final class FaceStore {
     face.clockLight.time(face,c,w,h,digital.layoutIndex,digital.inks[digital.clockTone],clock,format24,phase,animate);
    }else if(classic)face.draw(c,w,h,phase,clock,format24);
    else digital.liveDigital(c,w,h,phase,clock,format24,animate&&!simulate);
-   if(!hasWindowFocus())return;
+   if(!hasWindowFocus()||!big&&scrolling)return;
    if(!animate)postInvalidateDelayed(classic?1000-ms%1000:60000-ms%60000);
    else if(simulate)postInvalidateDelayed(digital.timing.period-frame%digital.timing.period);
    else if(big)postInvalidateOnAnimation();
@@ -251,6 +304,7 @@ final class FaceStore {
   boolean crown=id<50;
   LinearLayout body=new LinearLayout(a);body.setOrientation(1);int pad=a.dp(18);body.setPadding(pad,a.dp(4),pad,0);
   Live face=new Live(id,true);
+  face.digital.replacing=replacing;face.digital.replaceKey=replaceKey;
   face.setContentDescription(crown?"Four live pointers":"Live digital time");
   body.addView(face,-1,a.dp(Math.min(268,a.getResources().getConfiguration().screenHeightDp/3)));
   TextView mode=a.txt(body,"",15,a.accent);
@@ -289,7 +343,12 @@ final class FaceStore {
   }
   ScrollView scroll=new ScrollView(a);scroll.addView(body);
   new AlertDialog.Builder(a).setTitle(Signature.names[id]).setView(scroll).setPositiveButton("Done",null)
-   .setOnDismissListener(d->{if(library)refresh();}).show();
+   .setOnDismissListener(d->{
+    if(dialog==null||!dialog.isShowing())return;
+    if(replacing!=null&&face.digital.replacing==replacing&&
+       (WatchLink.current==null||WatchLink.current.dial.lastRead!=replacing))select(1);
+    else if(library)refresh();
+   }).show();
  }
  void playback(LinearLayout options,Live face,Runnable caption){
    DialStudio model=face.digital;

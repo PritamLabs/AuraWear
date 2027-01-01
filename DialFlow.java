@@ -268,14 +268,32 @@ final class DialFlow {
   return tag+((flags&2)==0?" • inactive. Select this face on the watch":" • active")+
    " • check playback and verify the artwork on your wrist.";
  }
- boolean inspecting(){return file==null;}
+ // Delete is an independent operation with no upload buffer. A read-only
+ // flow itself can never reach REMOVE, even when its list is still fresh.
+ private int deletionCapacity;
+ boolean inspecting(){return file==null&&deletionCapacity==0;}
+ boolean canManage(int key){
+  if(!inspecting()||!doubleCheck||stage!=Stage.DONE||!validMotionList()||
+     !(checkResult.equals("Both reads match")||checkResult.equals("Same IDs and status • order changed"))||
+     photoIndex()==-2)return false;
+  int i=indexOf(key);
+  return i>=0&&(flags(i)==5||flags(i)==9||flags(i)==13);
+ }
+ static DialFlow deletion(DialFlow prior,int key){
+  if(prior==null||!prior.canManage(key))throw new IllegalArgumentException("No removable face");
+  DialFlow f=new DialFlow();
+  f.photoPanel=f.deleteOnly=f.confirmedChoice=true;
+  f.deletionCapacity=f.slots=prior.slots;f.installed=prior.installed;
+  f.inventory=prior.inventory.clone();f.replacement=f.target=key;
+  return f;
+ }
  DialFlow(){motion=false;file=null;md5=null;chunk=0;}
  boolean room(){return installed>=0&&slots>installed;}
  // Protocol 801 marks both static and dynamic custom faces with bit 3.
  // Older non-WF files have only the original combined photo marker.
  int photoIndex(){
   int found=-1;
-  for(int i=0;i<installed;i++)if(dynamicPhoto(i)||((flags(i)&12)==8&&(inspecting()||motion||requestType()==2))){
+  for(int i=0;i<installed;i++)if(dynamicPhoto(i)||((flags(i)&12)==8&&(inspecting()||motion||deleteOnly||requestType()==2))){
    if(found!=-1)return -2;
    found=i;
   }
@@ -398,7 +416,7 @@ final class DialFlow {
    }
    // A busy watch can still report the old list after acknowledging removal.
    // Only read again when the complete inventory is unchanged. Never re-delete.
-   if(motion&&removeCode==1&&!removed&&count==installed&&difference(fresh,count)==null){
+   if((motion||deletionCapacity!=0)&&removeCode==1&&!removed&&count==installed&&difference(fresh,count)==null){
     if(++unchangedReads<3){stage=Stage.LIST;return;}
     stillListed=true;fail("ID "+target+" is still listed. Upload stopped. No other face will be removed.");return;
    }
@@ -413,6 +431,7 @@ final class DialFlow {
    }
    removed=true;
    if(deleteOnly){
+    if(removeCode!=1||checking33){fail("Delete not confirmed. Refresh your faces.");return;}
     installed=count;inventory=fresh;revision++;
     if(!validMotionList()||indexOf(target)>=0){fail("Unexpected delete result • inspect watch");return;}
     stage=Stage.DONE;return;
@@ -509,7 +528,7 @@ final class DialFlow {
   fail(report()+"\nNo eligible removable face. Switch to a built-in face on the watch before checking again.");
  }
  String detail(){
-  return inspecting()||installed<0?"":" • "+(motion?"motion 16":extended?"photo 16":"short 7")+(replacement==0?"":" • replace ID "+replacement)+" • listed "+installed+" • slot field "+slots+" • "+file.length+" B";
+  return file==null||installed<0?"":" • "+(motion?"motion 16":extended?"photo 16":"short 7")+(replacement==0?"":" • replace ID "+replacement)+" • listed "+installed+" • slot field "+slots+" • "+file.length+" B";
  }
  final byte[] file,md5;
  int chunk;
@@ -624,6 +643,9 @@ final class DialFlow {
     if(b.length<13){fail("Incomplete capability reply");break;}
     extended=(b[12]&128)!=0;
     slots=status&15;
+    if(deletionCapacity!=0&&(!extended||slots!=deletionCapacity)){
+     fail("Watch capacity changed. Refresh your faces.");break;
+    }
     if(motion&&!extended){fail("Watch did not report extended dial support • nothing sent");break;}
     stage=Stage.LIST;
     break;

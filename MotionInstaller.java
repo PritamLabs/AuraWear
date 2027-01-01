@@ -15,6 +15,9 @@ final class MotionInstaller {
  boolean ticks,lighting;
  A9504.Timing timing;
  private int reviewToken;
+ private DialFlow replacing;
+ private int replaceKey;
+ private String preview;
  private CrownFace crown;
  // Keep a single action in the same dialog while a health read is finishing.
  void retry(int tag,String why,Runnable run){
@@ -45,8 +48,9 @@ final class MotionInstaller {
   if(design==null||design.gallery==null||(four&&original!=null)||(four||original!=null)!=(design.gallery.id<50)||design.analog)return;
   if(dialog!=null&&dialog.isShowing())return;
   WatchLink link=WatchLink.current;
-  if(link!=null&&link.dial.active()){a.studio.note("A watch transfer is already running");return;}
+  if(link!=null&&link.dial.active()&&!(link.dial.inspecting&&link.dial.completed==null)){a.studio.note("A watch transfer is already running");return;}
   crown=original;stopped=false;int tag=++generation;reviewToken=reviewRequest;
+  replacing=reviewRequest==0?design.replacing:null;replaceKey=design.replaceKey;preview=null;
   timing=reviewToken==0?design.timing:A9504.Timing.COMPACT;
   frame=design.gallery.id;layout=design.layoutIndex;tint=design.clockTone;ticks=design.ticks;lighting=design.gallery.lighting;
   if(design.gallery.frames!=null){
@@ -68,7 +72,7 @@ final class MotionInstaller {
   if(!current(tag))return;
   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(android.view.View.GONE);
   dialog.setMessage(reviewToken==0?"Rendering "+timing.count+" frames on this phone…":
-    "Preparing a Compact copy. Installed faces will stay in place. Choose an empty ID after both checks.");
+    "Preparing a Compact copy. Installed faces will stay in place. Aura will check for free space twice.");
   if(target!=WatchLink.current||target.gatt!=gatt||!target.compatible()){
    dialog.setMessage("Watch connection changed. Reconnect, then start a new install.");return;
   }
@@ -76,7 +80,7 @@ final class MotionInstaller {
   final int id=frame;
   final CrownFace donor=crown;
   final A9504 cached=a.studio.pack;
-  final DialStudio worker=snapshot(id);
+  final DialStudio worker=snapshot(id);worker.cacheArt=true;
   new Thread(()->{
    try{
     if(worker.gallery.frames!=null){
@@ -88,6 +92,7 @@ final class MotionInstaller {
       :worker.classic(donor,()->stopped||generation!=tag);
     a.ui.post(()->{
      if(!current(tag))return;
+     preview=worker.lastArt;
      if(donor==null)a.studio.pack=pack;awaitIdle(tag,id,bytes,0);
     });
    }catch(CancellationException ignored){}
@@ -117,10 +122,14 @@ final class MotionInstaller {
    return;
   }
   target.tg.editing();
+  if(target.dial.active()&&target.dial.inspecting&&target.dial.completed==null&&tries<60){
+   dialog.setMessage("Waiting for the watch face list…");
+   a.ui.postDelayed(()->awaitIdle(tag,id,bytes,tries+1),500);return;
+  }
   if(target.dial.active()){retry(tag,"A watch transfer is running. Wait for it to finish.",()->awaitIdle(tag,id,bytes,0));return;}
   if(!target.tg.available()||target.tg.locating||target.probe!=null){
    if(tries>=300){retry(tag,"The watch is still busy. Your animation is ready.",()->awaitIdle(tag,id,bytes,0));return;}
-   if(tries%2==0)dialog.setMessage((target.tg.syncing?"Finishing sync":"Waiting for the watch")+"  ·  "+(tries/2)+" s\nYour animation is ready. Slot selection opens automatically.");
+   if(tries%2==0)dialog.setMessage((target.tg.syncing?"Finishing sync":"Waiting for the watch")+"  ·  "+(tries/2)+" s\nYour animation is ready. Aura will check the watch for space.");
    a.ui.postDelayed(()->awaitIdle(tag,id,bytes,tries+1),500);return;
   }
   String issue=target.dial.check();
@@ -129,7 +138,7 @@ final class MotionInstaller {
   if(reviewToken!=0&&!link.dial.canReview(reviewToken)){
    dialog.setMessage("Review expired. Open the animation again.");return;
   }
-  link.dial.start(bytes,id,null,crown,reviewToken!=0);
+  link.dial.install(bytes,id,null,crown,reviewToken!=0,preview,replacing,replaceKey);
   if(!link.dial.active()){retry(tag,link.dial.status,()->awaitIdle(tag,id,bytes,0));return;}
   final int request=link.dial.request;
   final BluetoothGatt connection=gatt;

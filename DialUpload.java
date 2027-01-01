@@ -25,13 +25,66 @@ final class DialUpload {
  byte[] prepared;
  String status="No transfer yet";
  int mtu,tx;
- long started;
+ long started,readAt;
  boolean inspecting,secondRead;
  DialFlow completed;
  int animation=-1;
  CrownFace crown;
  int request,refused;
- boolean review;
+ boolean review,removing,automatic,verifiedInstall;
+ DialFlow lastRead,selectedFrom;
+ int selectedKey;
+ String artwork;
+ // This reference is live for one connection only. Never restore it from disk.
+ void acceptList(DialFlow result){
+  lastRead=FaceIndex.checked(result)?result:null;
+  readAt=lastRead==null?0:SystemClock.elapsedRealtime();
+  if(lastRead!=null)FaceIndex.save(link.syncPrefs,lastRead);
+ }
+ boolean deleteFace(DialFlow prior,int key){
+  if(prior==null||prior!=lastRead||!prior.canManage(key)||check()!=null||mtu<41)return false;
+  flow=DialFlow.deletion(prior,key);
+  request++;automatic=verifiedInstall=false;refused=0;review=panel=abandoned=inspecting=secondRead=fileReady=false;
+  lastRead=selectedFrom=null;selectedKey=0;thumbnail=artwork=null;animation=-1;
+  started=SystemClock.elapsedRealtime();removing=link.busy=true;
+  pump();return true;
+ }
+ // A gallery replacement is pinned to the row the user saw. Even the first
+ // list must still agree before a replacement can be offered for confirmation.
+ void install(byte[] data,int id,String photo,CrownFace donor,boolean compact,
+              String preview,DialFlow selected,int key){
+  if(active())return;
+  if(selected!=null&&(compact||selected!=lastRead||!selected.canManage(key))){
+   status="Selection expired. Refresh My Watch faces.";return;
+  }
+  start(data,id,photo,donor,compact);
+  if(active()){
+   artwork=preview;selectedFrom=selected;selectedKey=key;automatic=selected==null&&photo==null;
+  }
+ }
+ // Only the foreground install action may consume this once, after LIST.
+ // This routine has no way to select an occupied face or issue REMOVE.
+ boolean addIfFree(DialFlow f,int token){
+  if(!automatic||token!=request||!choosing(f)||selectedFrom!=null||panel||
+     f.confirmedChoice||f.waiting()||f.removeSent||!f.validMotionList())return false;
+  automatic=false;
+  if(f.motion){
+   int free=f.suggestedId();
+   if(free==0||!f.emptyMotionId(free)||(!review&&free==f.declinedId))return false;
+   addMotion(f,f.revision,free);
+  }else{
+   if(f.hasPhoto()||!f.room()||f.unusedId()==0)return false;
+   replace(f,-1);
+  }
+  return true;
+ }
+ boolean matchesSelection(DialFlow next){
+  if(selectedFrom==null)return true;
+  return next.slots==selectedFrom.slots&&next.validMotionList()&&
+    selectedFrom.difference(next.inventory,next.installed)==null&&
+    (next.motion?next.motionPin==selectedKey&&next.removableMotionTarget(next.indexOf(selectedKey)):
+     next.photoPanel&&next.photoTarget(selectedKey));
+ }
  boolean canReview(int token){
   return refused>0&&request==token&&!active()&&!reconnectRequired;
  }
@@ -63,11 +116,11 @@ final class DialUpload {
    if(!link.compatible()){stop("Connection changed • installation unconfirmed");return;}
    inspecting=true;flow=new DialFlow();
    // Recheck a motion listing after the watch has had time to unpack it.
-   flow.doubleCheck=expected.motion;secondRead=false;pump();
+   flow.doubleCheck=true;secondRead=false;pump();
   };
   link.h.postDelayed(settle,12000);
  }
- boolean active(){return inspecting||prepared!=null;}
+ boolean active(){return inspecting||removing||prepared!=null;}
  DialUpload(WatchLink owner){link=owner;}
  String check(){return check(false);}
  String check(boolean readOnly){
@@ -112,6 +165,7 @@ final class DialUpload {
   crown=donor;animation=expectedAnimation;
   String why=check(data==null);
   if(why!=null){if(!active())status=why;return;}
+  automatic=verifiedInstall=false;lastRead=selectedFrom=null;selectedKey=0;artwork=preview;
   request++;review=reviewSlots;
   if(!review)refused=0;
   thumbnail=preview;panel=preview!=null;abandoned=false;
@@ -201,12 +255,12 @@ final class DialUpload {
  static final int RELEASE_WAIT_MS=3000;
  boolean releaseReady;
  boolean waitForRelease(){
-  if(!flow.motion||flow.stage!=DialFlow.Stage.LIST||!flow.removeSent||flow.removeCode!=1)return false;
+  if((!flow.motion&&!removing)||flow.stage!=DialFlow.Stage.LIST||!flow.removeSent||flow.removeCode!=1)return false;
   if(releaseReady){releaseReady=false;return false;}
   if(settle!=null)return true;
   link.h.removeCallbacks(timeout);
   DialFlow expected=flow;
-  status="Waiting for ID "+expected.target+" to become free…";
+  status="Checking the watch after removal…";
   settle=()->{
    if(flow!=expected||expected.stage!=DialFlow.Stage.LIST)return;
    settle=null;
@@ -219,11 +273,14 @@ final class DialUpload {
  void pump(){
   if(flow==null)return;
   if(abandoned&&!flow.writing&&!flow.waitReply){stop("Selection cancelled • watch unchanged");return;}
+  if(choosing(flow)&&!matchesSelection(flow)){
+   stop("That face changed. Refresh My Watch faces. Nothing removed.");return;
+  }
   if(choosing(flow)&&flow.waiting()){
    link.h.removeCallbacks(timeout);
    if(settle!=null)return;
    DialFlow expected=flow;
-   status="Photo ID "+flow.awaitingPhoto+" is still active • check "+flow.checks+"/20";
+   status="Photo still active • check "+flow.checks+"/20";
    if(flow.checks>=20){stop("Photo still active after 20 checks. Use Save for Fastrack in the preview. No changes made.");return;}
    settle=()->{
     if(flow!=expected)return;
@@ -234,33 +291,35 @@ final class DialUpload {
    link.h.postDelayed(settle,3000);return;
   }
   if(choosing(flow)){
-   status="Watch faces · "+flow.installed+" / "+flow.slots+"\n"+flow.summary();
+   status="Watch faces · "+flow.installed+" / "+flow.slots;
    arm(90000);return;
   }
   if(flow.ended()){
    if(completed!=null){
     if(flow==completed)return;
-    // A thumbnail is a local hint only. Associate it only with an observed photo ID.
-    if(panel&&flow.error==null&&flow.validMotionList()&&flow.photoIndex()>=0&&
-       flow.id(flow.photoIndex())==completed.target&&flow.slots==completed.slots&&
-       flow.installed==completed.installed+(completed.replacement==0?1:0)&&link.syncPrefs!=null)
-     link.syncPrefs.edit().putString("lastPhoto",completed.target+"."+thumbnail).apply();
+    acceptList(flow);
+    boolean verified=verifiedInstall=FaceIndex.matches(completed,flow);
+    if(verified)FaceIndex.installed(link.syncPrefs,completed,flow,animation,artwork);
     String result=flow.error==null?flow.compare(completed):"List unavailable • installation unconfirmed";
+    if(!verified&&flow.error==null&&!completed.motion)
+     result="Photo not confirmed. Refresh My Watch faces and check the watch.";
     if(completed.motion&&flow.inventory!=null){
      result+="\nAfter • "+flow.slotTrace();
-     if(link.syncPrefs!=null&&flow.error==null&&!flow.checkResult.startsWith("Changed")&&
-        flow.validMotionList()&&flow.indexOf(completed.target)>=0)
+     if(link.syncPrefs!=null&&verified)
       link.syncPrefs.edit().putString("motionVacancy","0").putString("motionDeclined","0").apply();
     }
     stop(result);return;
    }
    if(inspecting){
+    acceptList(flow);
     String previous=link.syncPrefs==null?"":link.syncPrefs.getString("dialLastTarget","");
     stop(flow.error!=null?flow.error:flow.checkResult+"\n"+flow.report()+"\n"+flow.slotTrace()+
        (previous.isEmpty()?"":"\n\nPrevious request · "+previous)+"\n\nRead only • no faces changed");
     return;
    }
-   if(flow.error==null&&flow.deleteOnly){stop("ID "+flow.target+" removed • checked on watch • no upload");return;}
+   if(flow.error==null&&flow.deleteOnly){
+    stop("Face removed • checked on watch • no upload");return;
+   }
    if(flow.error==null&&flow.motion&&(flow.confirmed!=flow.file.length||flow.verifyCode!=0||flow.finishCode!=1)){
     stop("Incomplete animation • installation not confirmed");return;
    }
@@ -286,7 +345,7 @@ final class DialUpload {
 
    link.h.removeCallbacks(timeout);
    DialFlow expected=flow;
-   status=completed!=null?"Confirming motion slot • second check in 3 seconds…":"First list received • checking again in 3 seconds…";
+   status=completed!=null?"Confirming the installed face…":"First list received • checking again in 3 seconds…";
    settle=()->{
     if(flow!=expected)return;
     settle=null;
@@ -309,7 +368,7 @@ final class DialUpload {
    link.h.postDelayed(settle,900);
    return;
   }
-  if(flow.stage==DialFlow.Stage.REMOVE||flow.stage==DialFlow.Stage.OPEN&&flow.motion){
+  if(flow.stage==DialFlow.Stage.REMOVE||flow.stage==DialFlow.Stage.OPEN){
    if(flow.motion&&flow.removed&&flow.vacantTarget()&&link.syncPrefs!=null)
     link.syncPrefs.edit().putString("motionVacancy",Integer.toString(flow.target)).apply();
    if(link.tg.level<30||link.tg.level>100){stop("Check battery • replacement cancelled");return;}
@@ -318,6 +377,7 @@ final class DialUpload {
     stop("Call or communication audio active. Transfer stopped. Wait for the call to end.");return;
    }
   }
+  if(flow.stage==DialFlow.Stage.REMOVE||flow.stage==DialFlow.Stage.OPEN)FaceIndex.forget(link.syncPrefs,flow.target);
   if(link.syncPrefs!=null&&((flow.stage==DialFlow.Stage.REMOVE&&flow.photoIndex()>=0&&flow.id(flow.photoIndex())==flow.target)||
      (flow.stage==DialFlow.Stage.OPEN&&!flow.motion)))link.syncPrefs.edit().putString("lastPhoto","").apply();
   tx=flow.fileChannel()?0x27f6:0x27f1;
@@ -333,9 +393,9 @@ final class DialUpload {
    for(int i=0;i<flow.installed;i++)if(flow.id(i)==flow.replacement)
     link.syncPrefs.edit().putString("dialLastTarget",flow.slotLabel(i)).apply();
   }
-  status=inspecting?"Reading watch faces…":flow.stage+"  ·  "+(100*flow.confirmed/prepared.length)+"% confirmed";
+  status=inspecting||removing?"Reading watch faces…":flow.stage+"  ·  "+(100*flow.confirmed/prepared.length)+"% confirmed";
   if(flow.waiting())status="Reading active face…";
-  if(flow.stage==DialFlow.Stage.REMOVE)status="Removing ID "+flow.replacement+"…";
+  if(flow.stage==DialFlow.Stage.REMOVE)status="Removing the selected face…";
   if(flow.stage==DialFlow.Stage.LIST&&flow.removeSent)status=flow.checking33?"REMOVE 33 • checking watch faces…":"Checking the freed slot…";
   if(flow.stage==DialFlow.Stage.FINISH)status="File verified • waiting for install reply";
   if(flow.stage==DialFlow.Stage.FILE)status="FILE • waiting for watch acknowledgement";
@@ -357,13 +417,17 @@ final class DialUpload {
   if(settle!=null){link.h.removeCallbacks(settle);settle=null;}
   if(flow!=null&&((flow.removeSent&&!flow.removed)||flow.fileChannel()||flow.stage==DialFlow.Stage.FINISH||flow.stage==DialFlow.Stage.FAILED&&fileReady))
    reconnectRequired=true;
-  if(completed==null&&flow!=null&&flow.motion&&flow.finishCode!=1){
+  if(completed==null&&flow!=null&&!removing&&flow.finishCode!=1){
    if(flow.removed&&(flow.openCode<0||flow.openCode==1))
     reason+="\nID "+flow.target+" was removed. The slot may be empty. Check the watch before retrying.";
    else if(flow.removeSent&&!flow.removed&&!flow.stillListed)
     reason+="\nRemoval of ID "+flow.target+" is unconfirmed. Check the watch before retrying.";
   }
-  if(completed!=null){
+  if(removing){
+   if(flow!=null&&flow.removeSent&&!flow.removed&&!flow.stillListed)
+    reason+="\nRemoval unconfirmed. Refresh your watch faces before trying again.";
+   status=reason;record(status,-1);
+  }else if(completed!=null){
    if(completed.motion&&reason.startsWith("Link lost"))reason="Link lost • motion installation unconfirmed. Check the watch before retrying.";
    status=reason+"\n"+completed.receipt()+" · MTU "+mtu;
    saveReport(status);completed=null;
@@ -375,8 +439,8 @@ final class DialUpload {
    status=reason+(inspecting||flow==null?"":" • "+flow.confirmed+" B confirmed");
    if(!inspecting)saveReport(status);
   }
-  releaseReady=false;thumbnail=null;panel=abandoned=false;
+  releaseReady=removing=automatic=false;selectedFrom=null;selectedKey=0;thumbnail=artwork=null;panel=abandoned=false;
   inspecting=false;prepared=null;flow=null;animation=-1;link.busy=false;
  }
- void disconnected(){stop("Link lost • dial not confirmed");mtu=0;reconnectRequired=false;refused=0;}
+ void disconnected(){stop("Link lost • dial not confirmed");mtu=0;reconnectRequired=false;refused=0;lastRead=null;}
 }

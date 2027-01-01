@@ -1,7 +1,7 @@
 name: Verify
 on:
   push:
-    branches: [main, integrate-0.1.25, fix/selected-face-59, fix/repeat-motion-60, feature/photo-watchface-61, fix/motion-gallery-62, fix/optimus-motion-63, fix/optimus-slots-64, fix/animation-lock-65, ui/aura-violet-66, feature/crown-67, feature/offline-68, feature/motion-69, feature/crown-70, feature/pulse-71, feature/glow-72, fix/open-6-73]
+    branches: [main, integrate-0.1.25, fix/selected-face-59, fix/repeat-motion-60, feature/photo-watchface-61, fix/motion-gallery-62, fix/optimus-motion-63, fix/optimus-slots-64, fix/animation-lock-65, ui/aura-violet-66, feature/crown-67, feature/offline-68, feature/motion-69, feature/crown-70, feature/pulse-71, feature/glow-72, fix/open-6-73, feature/face-manager-74]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -56,11 +56,11 @@ jobs:
           set -eu
           if AURA_KEYSTORE=out/test.p12 AURA_STORE_PASS=android bash build.sh update > out/rejection.log 2>&1; then exit 1; fi
           grep -F 'Signer mismatch' out/rejection.log
-          test ! -e out/AuraWear-0.1.73.apk
-      - name: Check out 0.1.72 for the isolated upgrade test
+          test ! -e out/AuraWear-0.1.74.apk
+      - name: Check out 0.1.73 for the isolated upgrade test
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: bc3310bd03f70aef26ede6ee67bae492abdea806
+          ref: df818da4ddcdf829fce1c543267be0d14f25970d
           path: baseline
           persist-credentials: false
       - name: Build both versions with the same disposable identity
@@ -159,7 +159,7 @@ jobs:
           adb shell am force-stop in.aurawear.lab
           adb install -r out/emulator-only.apk
           test "$before" = "$(adb shell pm list packages -U in.aurawear.lab)"
-          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=78 '
+          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=79 '
           adb shell am start -W -n in.aurawear.lab/.Main
           sleep 3
           mkdir -p out/screens
@@ -408,6 +408,10 @@ jobs:
           tap_label 'Settings'
           tap_label 'Face store'
           tap_label 'My Watch faces'
+          read_ui
+          grep -q 'On watch' "$RUNNER_TEMP/photo.xml"
+          grep -q 'Saved .*recent' "$RUNNER_TEMP/photo.xml"
+          adb exec-out screencap -p > out/screens/Manager.png
           tap_label 'Custom'
           read_ui
           grep -q 'Choose a photo' "$RUNNER_TEMP/photo.xml"
@@ -431,7 +435,7 @@ jobs:
           adb exec-out screencap -p > out/screens/Photo.png
           tap_label 'Next'
           read_ui
-          grep -q 'Replacing with' "$RUNNER_TEMP/photo.xml"
+          grep -q 'On your watch' "$RUNNER_TEMP/photo.xml"
           grep -q 'Connect your paired Optimus 2 Pro to read its faces' "$RUNNER_TEMP/photo.xml"
           if grep -Ei 'Choose (template )?ZIP|custom_FT_A9504|One-time setup' "$RUNNER_TEMP/photo.xml"; then exit 1; fi
           python3 -c 'import sys,xml.etree.ElementTree as ET; assert any(n.get("text")=="Install on Device" and n.get("enabled")=="false" for n in ET.parse(sys.argv[1]).iter())' "$RUNNER_TEMP/photo.xml"

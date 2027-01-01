@@ -176,6 +176,8 @@ public final class WatchLink extends Service {
    alarms.arm();if(wrist.reminder==0)wrist.reset();setupFailures=0;remembered=true;requireBond=true;
    getSharedPreferences("link",0).edit().putString("device",watch.getAddress()).apply();
    trackVisible(screen!=null&&screen.foreground);
+   h.removeCallbacks(readFaces);faceChecks=0;
+   h.postDelayed(readFaces,3500);
    return;
   }
   if(!AutoTarget.retrySetup(setupFailures,s.pair,s.afterBind,s.blocked))return;
@@ -187,6 +189,19 @@ public final class WatchLink extends Service {
    s.cancel();tg=null;setup(s.g);
   },1500);
  }
+ // One read-only inventory per connection. Pairing and health tasks go first.
+ int faceChecks;
+ final Runnable readFaces=new Runnable(){
+  public void run(){
+   if(current!=WatchLink.this||token!=generation||!compatible()||dial.lastRead!=null||
+      dial.active()||dial.reconnectRequired)return;
+   if(!tg.available()||tg.locating||probe!=null||pendingReminder!=null||SystemClock.elapsedRealtime()<tg.manualUntil){
+    if(++faceChecks<20)h.postDelayed(this,3000);
+    return;
+   }
+   if(dial.check(true)==null)dial.inspect();
+  }
+ };
  final Runnable retryConnect=this::connect;
  void radioReady(){
   if(current==this&&gatt==null&&token==generation&&watch!=null){

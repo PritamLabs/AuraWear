@@ -25,6 +25,7 @@ final class PhotoFaces extends PhotoUi {
  CropTransform transform;
  int index,tone,generation;
  PhotoSlots slots;
+ DialFlow replacing;int replaceKey;Runnable endSelection;
  PhotoFaces(Main main){super(main);}
  boolean attached(){return !a.isFinishing()&&!a.isDestroyed()&&store!=null&&store.isAttachedToWindow();}
  void note(String message){if(attached())Toast.makeText(a,message,Toast.LENGTH_SHORT).show();}

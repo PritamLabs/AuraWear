@@ -5,7 +5,7 @@
 **An Android companion for the Fastrack Optimus 2 Pro**
 
 [![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml)
-[![Pre-release](https://img.shields.io/badge/pre--release-0.1.73-BE9DFB)](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.73)
+[![Pre-release](https://img.shields.io/badge/pre--release-0.1.74-BE9DFB)](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.74)
 ![Android 12 and newer](https://img.shields.io/badge/Android-12%2B-8AE9BD)
 [![GPL version 3 only](https://img.shields.io/badge/license-GPL--3.0--only-9984CE)](LICENSE)
 
@@ -16,14 +16,14 @@
   <img src="docs/motion/PetalMoon.webp" width="23%" alt="Petal Moon, cherry blossoms and birds in flight">
 </p>
 
-[**Download the signed APK**](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.73/AuraWear-0.1.73.apk) · [Release notes](docs/0.1.73.md) · [Set up your watch](#connect-your-watch) · [Build and test](#build-and-test)
+[**Download the signed APK**](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.74/AuraWear-0.1.74.apk) · [Release notes](docs/0.1.74.md) · [Set up your watch](#connect-your-watch) · [Build and test](#build-and-test)
 
 </div>
 
 Explore 106 watch faces, put your own photos on the dial and keep activity history on your phone. Aura Wear connects over Bluetooth Low Energy and works offline. The four loops above show decoded Fluid frames with a sample clock. Actual playback depends on the watch firmware.
 
 > [!IMPORTANT]
-> **0.1.73 is an experimental release.** The only supported watch is the Fastrack Optimus 2 Pro. The built-in Crown option uses four pointers. Single-centre Classic hands remain a phone preview on a clean install. The faster watch timing still needs hardware testing.
+> **0.1.74 is an experimental release.** The only supported watch is the Fastrack Optimus 2 Pro. The built-in Crown option uses four pointers. Single-centre Classic hands remain a phone preview on a clean install. The faster watch timing still needs hardware testing.
 
 ## Choose a face
 
@@ -33,7 +33,7 @@ Explore 106 watch faces, put your own photos on the dial and keep activity histo
   <img src="docs/screens/FourDials.png" width="31%" alt="Moonrise with four pointers and the Install animation action">
 </p>
 
-Go to **Settings → Face store**. The gallery has 56 Digital and 50 Crown designs. A star saves a favourite in **My Watch faces**. Existing bookmarks still open the ten designs retired from Explore.
+Go to **Settings → Face store**. The gallery has 56 Digital and 50 Crown designs. A star saves a favourite in **My Watch faces → Saved & recent**. Existing bookmarks still open the ten designs retired from Explore.
 
 | Design | What you can change | What you need |
 | --- | --- | --- |
@@ -55,15 +55,27 @@ Go to **Settings → Face store**. The gallery has 56 Digital and 50 Crown desig
 
 **Four dials** shows two hour digits above two minute digits. Each pointer moves clockwise from zero at the top. Choose **Preview classic hands** to see the phone version with three hands. [How Crown works](docs/classic.md).
 
-**Before a transfer**, check the selected slot ID. Prefer an empty slot. Confirming a replacement removes the previous face first, so an interrupted transfer can leave the slot empty.
+## Manage installed faces
 
-### If the watch declines an empty ID with code 6
+Open **Settings → Face store → My Watch faces → On watch**. Look for the active face, how many spaces are free and when Aura last checked the watch. Tap **Refresh** if you just changed faces on the watch or in another app.
 
-Tap **Review slots with Compact**. Aura prepares a smaller copy on your phone and reads the face list twice. Choose an empty ID only if both checks agree. Aura checks it once more before sending. This review cannot delete a face. It leaves your saved playback speed alone.
+<p align="center">
+  <img src="docs/manager/Space.png" width="31%" alt="Four of five spaces in use with a manageable photo">
+  <img src="docs/manager/Full.png" width="31%" alt="Full watch with a custom photo and Prism Eyes">
+  <img src="docs/manager/Offline.png" width="31%" alt="Last synced list with editing disabled while offline">
+</p>
 
-If you already closed the message, open the face and choose **Playback speed → Compact** in the editor. This choice stays saved for that design. Tap **Install animation** and use the empty ID button.
+*Android 14 previews with simulated watch lists and sample artwork.* Pictures come from this phone. A clock symbol means Aura has no image for that face. Changes made elsewhere can leave an old picture in place. Check the artwork on your watch before deleting it.
 
-An empty ID tells you which number is available. The watch can still refuse an animation. Older photos can carry an animation flag. To keep the photo, skip the separate replacement option. If the watch declines again, stop and use **Copy transfer report**. [More about code 6](docs/0.1.73.md).
+- **Add an animation.** Tap **Install animation**. Aura chooses free space automatically when the watch reports a suitable opening. An existing animation or a previous refusal can require a separate decision.
+- **Change a face.** Tap a card marked **Manage**. Choose **Replace** to pick new artwork or **Delete** to remove just that face. Both operations require confirmation. Switch away from the active face on the watch first and refresh the list.
+- **Keep a face.** Cancel the confirmation. Replacing a face deletes the old copy first. If the upload fails, Aura cannot restore it. The offline list is read only.
+
+### If the watch declines an animation with code 6
+
+Tap **Try Compact in free space**. Aura builds a smaller copy and checks the list twice. This action preserves your saved speed and cannot remove another face. If you closed the message, select **Playback speed → Compact** in the editor and tap **Install animation**. A previous refusal may show **Retry in free space**.
+
+A free space can still be refused. A custom photo may also carry the animation flag. The watch gives no specific reason with code 6. If the smaller copy also fails, keep your photo and use **Copy transfer report** to review the result. See [the manager notes](docs/0.1.74.md).
 
 ## Connect your watch
 
@@ -73,7 +85,7 @@ An empty ID tells you which number is available. The watch can still refuse an a
   <img src="docs/screens/Connect.png" width="31%" alt="Watch search and Bluetooth diagnostics">
 </p>
 
-1. Download **AuraWear-0.1.73.apk** from the [release assets](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.73). Install the APK from your Android file manager. Builds signed with the release key since 0.1.25 can update in place. If Android reports a signature conflict, preserve the installed app and its data. [Check the signing identity](docs/release.md).
+1. Download **AuraWear-0.1.74.apk** from the [release assets](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.74). Install the APK from your Android file manager. Builds signed with the release key since 0.1.25 can update in place. If Android reports a signature conflict, preserve the installed app and its data. [Check the signing identity](docs/release.md).
 2. Open **Connect** and scan for your own Optimus 2 Pro. Confirm the device before pairing. Bluetooth calling uses a separate connection.
 3. Open **Fitness → Sync health** for saved activity, heart rate, oxygen and stress readings. Sleep duration has its own read command. History compares successive saves on the same watch and retains the last valid values after a failed read.
 4. Open **Device** to choose optional app alerts, quick replies and weather alerts. All three start off. Connecting and installing faces work without notification access.

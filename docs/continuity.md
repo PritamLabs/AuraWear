@@ -4,7 +4,7 @@
 
 The new signing certificate SHA-256 is `0e0626183455f10bc34eddafbdbb48c922022d9fee25c52787535b56a9818a11`. The package remains in.aurawear.lab. Starting in 0.1.66, Device offers optional Android notification access. All three features start off. No access is required to connect or install faces. It cannot update the old test installation in place. Uninstalling erases private data. Keep release credentials outside the repository and CI. The test certificate below applies only to archived builds.
 
-Target family FT_A9504 / FT_38153. Tested phone family Realme 9 Pro+, Android 14. The model and protocol gates are 564 and 801. Preserve them. Package in.aurawear.lab, min SDK 31, target 34, version code 78 for 0.1.73 (0.1.25 used 30 and 0.1.24 used 25). Increase version code before each update.
+Target family FT_A9504 / FT_38153. Tested phone family Realme 9 Pro+, Android 14. The model and protocol gates are 564 and 801. Preserve them. Package in.aurawear.lab, min SDK 31, target 34, version code 79 for 0.1.74 (0.1.25 used 30 and 0.1.24 used 25). Increase version code before each update.
 
 See [current release checks](release.md) and [Classic layout requirements](classic.md).
 
@@ -12,6 +12,16 @@ Archived 0.1.24 test certificate SHA-256
 ```
 8ebd96e6075e051db3368db5d29e80cba25f3c54bb7fe1d927d9fd8a8850388e
 ```
+
+## Watch face manager in 0.1.74
+
+Use the current [face manager notes](0.1.74.md) for the user interface. In this version the Compact action can pick a verified vacancy itself. It preserves the saved per-face timing. A normal retry of a previously declined vacancy requires a tap. No automatic path may issue REMOVE.
+
+- WatchLink schedules one read-only inventory after pairing when idle. A matching pair of lists can populate FaceIndex for that watch. Offline rows and cached previews never authorize a write. On reopening, a live result older than 30 seconds requires a new check.
+- InstalledFaces distinguishes local thumbnails from missing artwork. The protocol can report the same identifiers and flags after another app changes a picture. Keep the local preview warning. Only eligible inactive photos and animations are manageable from this gallery.
+- Standalone deletion uses a separate DialFlow with no upload payload. Confirm the exact live selection, recheck capacity and all rows, then verify disappearance and the remaining faces. Stop after a disconnect or uncertain result. Never retry deletion in the background.
+- After an upload, wait for the watch to process the file. Only record a new local thumbnail after the device confirms the transfer and two matching inventories establish the expected target and type. Playback and the actual artwork still need a visual check.
+- Run the manager cases in tests/upload.py. On hardware, start with a read-only refresh and a free space. Use only disposable artwork for replacement or removal tests.
 
 ## Motion in 0.1.73
 

@@ -5,7 +5,7 @@
 **An Android companion for the Fastrack Optimus 2 Pro**
 
 [![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml)
-[![Pre-release](https://img.shields.io/badge/pre--release-0.1.72-BE9DFB)](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.72)
+[![Pre-release](https://img.shields.io/badge/pre--release-0.1.73-BE9DFB)](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.73)
 ![Android 12 and newer](https://img.shields.io/badge/Android-12%2B-8AE9BD)
 [![GPL version 3 only](https://img.shields.io/badge/license-GPL--3.0--only-9984CE)](LICENSE)
 
@@ -16,14 +16,14 @@
   <img src="docs/motion/PetalMoon.webp" width="23%" alt="Petal Moon, cherry blossoms and birds in flight">
 </p>
 
-[**Download the signed APK**](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.72/AuraWear-0.1.72.apk) · [Release notes](docs/0.1.72.md) · [Set up your watch](#connect-your-watch) · [Build and test](#build-and-test)
+[**Download the signed APK**](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.73/AuraWear-0.1.73.apk) · [Release notes](docs/0.1.73.md) · [Set up your watch](#connect-your-watch) · [Build and test](#build-and-test)
 
 </div>
 
 Explore 106 watch faces, put your own photos on the dial and keep activity history on your phone. Aura Wear connects over Bluetooth Low Energy and works offline. The four loops above show decoded Fluid frames with a sample clock. Actual playback depends on the watch firmware.
 
 > [!IMPORTANT]
-> **0.1.72 is an experimental release.** The only supported watch is the Fastrack Optimus 2 Pro. The built-in Crown option uses four pointers. Single-centre Classic hands remain a phone preview on a clean install. The faster watch timing still needs hardware testing.
+> **0.1.73 is an experimental release.** The only supported watch is the Fastrack Optimus 2 Pro. The built-in Crown option uses four pointers. Single-centre Classic hands remain a phone preview on a clean install. The faster watch timing still needs hardware testing.
 
 ## Choose a face
 
@@ -50,11 +50,20 @@ Go to **Settings → Face store**. The gallery has 56 Digital and 50 Crown desig
 | --- | ---: | ---: | --- |
 | Smooth | 16 | 100 ms | Start here for a balance of motion and detail |
 | Fluid | 20 | 80 ms | Try a smoother loop if the watch can keep up |
-| Original | 10 | 200 ms | Try this if you see skips, lost detail or a rejected transfer |
+| Original | 10 | 200 ms | Try this if you see skips or lost detail |
+| Compact | 10 | 200 ms | Send less data at the cost of some detail |
 
 **Four dials** shows two hour digits above two minute digits. Each pointer moves clockwise from zero at the top. Choose **Preview classic hands** to see the phone version with three hands. [How Crown works](docs/classic.md).
 
 **Before a transfer**, check the selected slot ID. Prefer an empty slot. Confirming a replacement removes the previous face first, so an interrupted transfer can leave the slot empty.
+
+### If the watch declines an empty ID with code 6
+
+Tap **Review slots with Compact**. Aura prepares a smaller copy on your phone and reads the face list twice. Choose an empty ID only if both checks agree. Aura checks it once more before sending. This review cannot delete a face. It leaves your saved playback speed alone.
+
+If you already closed the message, open the face and choose **Playback speed → Compact** in the editor. This choice stays saved for that design. Tap **Install animation** and use the empty ID button.
+
+An empty ID tells you which number is available. The watch can still refuse an animation. Older photos can carry an animation flag. To keep the photo, skip the separate replacement option. If the watch declines again, stop and use **Copy transfer report**. [More about code 6](docs/0.1.73.md).
 
 ## Connect your watch
 
@@ -64,7 +73,7 @@ Go to **Settings → Face store**. The gallery has 56 Digital and 50 Crown desig
   <img src="docs/screens/Connect.png" width="31%" alt="Watch search and Bluetooth diagnostics">
 </p>
 
-1. Download **AuraWear-0.1.72.apk** from the [release assets](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.72). Install the APK from your Android file manager. Builds signed with the release key since 0.1.25 can update in place. If Android reports a signature conflict, preserve the installed app and its data. [Check the signing identity](docs/release.md).
+1. Download **AuraWear-0.1.73.apk** from the [release assets](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.73). Install the APK from your Android file manager. Builds signed with the release key since 0.1.25 can update in place. If Android reports a signature conflict, preserve the installed app and its data. [Check the signing identity](docs/release.md).
 2. Open **Connect** and scan for your own Optimus 2 Pro. Confirm the device before pairing. Bluetooth calling uses a separate connection.
 3. Open **Fitness → Sync health** for saved activity, heart rate, oxygen and stress readings. Sleep duration has its own read command. History compares successive saves on the same watch and retains the last valid values after a failed read.
 4. Open **Device** to choose optional app alerts, quick replies and weather alerts. All three start off. Connecting and installing faces work without notification access.

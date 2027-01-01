@@ -13,6 +13,7 @@ final class MotionInstaller {
  volatile boolean stopped;
  int frame,layout,tint,designCrop,designSize;
  boolean ticks;
+ private CrownFace crown;
  // Keep a single action in the same dialog while a health read is finishing.
  void retry(int tag,String why,Runnable run){
   if(!current(tag))return;
@@ -29,25 +30,26 @@ final class MotionInstaller {
  void cancel(){
   generation++;stopped=true;
   if(dialog!=null)dialog.dismiss();
-  dialog=null;target=null;gatt=null;
+  dialog=null;target=null;gatt=null;crown=null;
  }
  boolean current(int tag){
   return tag==generation&&!stopped&&dialog!=null&&dialog.isShowing()&&!a.isDestroyed()&&!a.isFinishing();
  }
- void open(DialStudio design,boolean four){
-  if(design==null||design.gallery==null||four!=(design.gallery.id<50)||design.analog)return;
+ void open(DialStudio design,boolean four){open(design,four,null);}
+ void open(DialStudio design,boolean four,CrownFace original){
+  if(design==null||design.gallery==null||(four&&original!=null)||(four||original!=null)!=(design.gallery.id<50)||design.analog)return;
   if(dialog!=null&&dialog.isShowing())return;
   WatchLink link=WatchLink.current;
   if(link!=null&&link.dial.active()){a.studio.note("A watch transfer is already running");return;}
-  stopped=false;int tag=++generation;
+  crown=original;stopped=false;int tag=++generation;
   frame=design.gallery.id;layout=design.layoutIndex;tint=design.clockTone;ticks=design.ticks;
   if(design.gallery.frames!=null){
    designCrop=design.gallery.frames.crop;designSize=design.gallery.frames.size;
   }
-  dialog=new AlertDialog.Builder(a).setTitle(Signature.names[frame]+(four?" · Four dials":" · Animation"))
+  dialog=new AlertDialog.Builder(a).setTitle(Signature.names[frame]+(four?" · Four dials":crown!=null?" · Classic hands":" · Animation"))
    .setMessage("Preparing ten animation frames…").setNegativeButton("Cancel",null)
    .setPositiveButton("Try again",null).create();
-  dialog.setOnDismissListener(d->{if(tag==generation){generation++;stopped=true;dialog=null;target=null;gatt=null;}});
+  dialog.setOnDismissListener(d->{if(tag==generation){generation++;stopped=true;dialog=null;target=null;gatt=null;crown=null;}});
   dialog.show();
   Button pick=dialog.getButton(AlertDialog.BUTTON_POSITIVE);pick.setVisibility(android.view.View.GONE);
   if(link==null||!link.compatible()){dialog.setMessage("Connect your paired Optimus 2 Pro first. No photo or animation sent.");return;}
@@ -65,6 +67,7 @@ final class MotionInstaller {
   }
   target.tg.editing();
   final int id=frame;
+  final CrownFace donor=crown;
   final A9504 cached=a.studio.pack;
   final DialStudio worker=new DialStudio(a);
   worker.preset(new Signature(id));worker.backgroundOnly=true;
@@ -79,11 +82,12 @@ final class MotionInstaller {
      worker.gallery.frames.load(a.getAssets(),1,()->stopped||generation!=tag);
      if(stopped||generation!=tag)return;
     }
-    A9504 pack=cached!=null?cached:a.studio.readPack(null);
-    byte[] bytes=worker.animation(pack,()->stopped||generation!=tag);
+    A9504 pack=donor!=null||cached!=null?cached:a.studio.readPack(null);
+    byte[] bytes=donor==null?worker.animation(pack,()->stopped||generation!=tag)
+      :worker.classic(donor,()->stopped||generation!=tag);
     a.ui.post(()->{
      if(!current(tag))return;
-     a.studio.pack=pack;awaitIdle(tag,id,bytes,0);
+     if(donor==null)a.studio.pack=pack;awaitIdle(tag,id,bytes,0);
     });
    }catch(CancellationException ignored){}
    catch(Exception|OutOfMemoryError e){
@@ -111,7 +115,7 @@ final class MotionInstaller {
   String issue=target.dial.check();
   if(issue!=null){retry(tag,issue,()->awaitIdle(tag,id,bytes,0));return;}
   final WatchLink link=target;
-  link.dial.start(bytes,id);
+  link.dial.start(bytes,id,null,crown);
   if(!link.dial.active()){retry(tag,link.dial.status,()->awaitIdle(tag,id,bytes,0));return;}
   dialog.dismiss();
   a.studio.progress(link);

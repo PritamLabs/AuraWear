@@ -89,6 +89,9 @@ final class Signature {
  }
  // Shared artwork for the Watch preview and every encoded frame.
  void background(Canvas c,int w,int h,float phase,int layout,int ink,boolean ticks){
+  background(c,w,h,phase,layout,ink,ticks,false);
+ }
+ void background(Canvas c,int w,int h,float phase,int layout,int ink,boolean ticks,boolean classic){
   if(frames!=null)frames.draw(c,w,h,phase,layout);
   else{
    art.offset=layout==6?0:layout%2==0?93:-93;
@@ -97,8 +100,8 @@ final class Signature {
   if(id>=50){if(ticks)overlay(c,w,h,layout,ink,true,null,true);return;}
   c.save();c.translate(w*.5f,h*.5f);float k=min(w,h)/480f;c.scale(k,k);
   c.clipPath(mask);
-  pen(0x50030710,0);c.drawCircle(0,0,240,p);
-  crownScale(c,-1,false);
+  pen(classic?0x44040710:0x50030710,0);c.drawCircle(0,0,240,p);
+  crownScale(c,-1,classic);
   c.restore();
  }
  private Bitmap[] gauges;
@@ -208,7 +211,7 @@ final class Signature {
   c.restore();
   if(mode==0||mode==2)art.arc(c,193,-90,360,alpha(a,155),1.4f);
   if(!classic)return;
-  if(f==4||f==9)art.arc(c,230,-90,6*sec,art.glint,4);
+  if(sec>=0&&(f==4||f==9))art.arc(c,230,-90,6*sec,art.glint,4);
   for(int i=0;i<12;i++){
    float t=i*TAU/12,x=174*s(t),y=-174*q(t);
    if(mode==1&&i%3!=0||mode==4&&i%2!=0)continue;

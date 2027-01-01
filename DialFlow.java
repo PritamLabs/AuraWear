@@ -469,10 +469,12 @@ final class DialFlow {
  boolean writing,waitReply;
  byte[] early;
  String error;
- DialFlow(byte[] file,int mtu){
+ DialFlow(byte[] file,int mtu){this(file,mtu,null);}
+ DialFlow(byte[] file,int mtu,CrownFace crown){
   if(mtu<41||file.length==0||file.length>1200000)throw new IllegalArgumentException();
   motion=A9504.isMotion(file);
-  if(file.length>=2&&file[0]==87&&file[1]==70)A9504.check(file);
+  if(crown!=null&&!motion)throw new IllegalArgumentException("No Crown stills");
+  if(file.length>=2&&file[0]==87&&file[1]==70)A9504.check(file,crown);
   this.file=file;chunk=Math.min(mtu,247)-6;
   try{md5=MessageDigest.getInstance("MD5").digest(file);}
   catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}

@@ -232,18 +232,23 @@ final class FaceStore {
   TextView mode=a.txt(body,crown?"Analog   ·   Live preview":"Digital   ·   10 animated frames",15,a.accent);
   mode.setGravity(Gravity.CENTER);
   if(crown){
-   TextView help=a.txt(body,"Classic hands are phone-only on this watch. Preview Four dials to see the watch version.",14,a.gray);
-   help.setGravity(Gravity.CENTER);
-   Button action=a.button(body,"Preview Four dials",()->{});
-   action.setTextColor(Violet.INK);action.setBackground(a.shape(a.accent,26));
-   // Explicitly preview the different reading system before allowing an install.
-   action.setOnClickListener(v->{
-    if(face.four){a.motionInstall.open(face.digital,true);return;}
-    face.four=true;face.setContentDescription("Four live pointers");face.invalidate();
-    mode.setText("Four dials   ·   Experimental");
-    help.setText("Hours above, minutes below. Each pointer shows one digit, from 0 at the top to 9 clockwise. Check on your watch.");
-    action.setText("Install animation");
+   mode.setText("Classic hands   ·   Live preview");
+   String info="Needs a tested three-hand layout for this watch. The original hands may differ from the preview.";
+   TextView help=a.txt(body,info,14,a.gray);help.setGravity(Gravity.CENTER);
+   Button install=a.button(body,"Install animation",()->{
+    if(face.four)a.motionInstall.open(face.digital,true);
+    else a.classic.open(face.digital);
    });
+   install.setTextColor(Violet.INK);install.setBackground(a.shape(a.accent,26));
+   Button action=a.button(body,"Preview Four dials",()->{});
+   action.setOnClickListener(v->{
+    face.four=!face.four;
+    face.setContentDescription(face.four?"Four live pointers":"Live analog hands");face.invalidate();
+    mode.setText(face.four?"Four dials   ·   Experimental":"Classic hands   ·   Live preview");
+    help.setText(face.four?"Hours above, minutes below. Each pointer shows one digit, clockwise from 0. This separate layout needs no file.":info);
+    action.setText(face.four?"Back to classic hands":"Preview Four dials");
+   });
+   if(a.classic.saved())a.button(body,"Forget saved layout",a.classic::forget);
   }
   else{
    LinearLayout options=a.disclosure(body,face.face.frames==null?"Clock & markers":"Edit face");

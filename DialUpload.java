@@ -29,10 +29,11 @@ final class DialUpload {
  boolean inspecting,secondRead;
  DialFlow completed;
  int animation=-1;
+ CrownFace crown;
  void record(String result,int id){
   if(link.syncPrefs==null)return;
   String report=java.time.LocalDateTime.now().withNano(0).toString().replace('T',' ')+
-   (id>=0?" · "+Signature.names[id]+(id<50?" · Four dials":""):"")+"\n"+result;
+   (id>=0?" · "+Signature.names[id]+(id<50?(crown!=null?" · Classic":" · Four dials"):""):"")+"\n"+result;
   android.content.SharedPreferences.Editor edit=link.syncPrefs.edit().putString("dialReport",report);
   if(id>=0)edit.putString("dialMotionReport",report);
   edit.apply();
@@ -76,16 +77,20 @@ final class DialUpload {
  boolean panel,abandoned;
  String thumbnail;
  void start(byte[] data,int expectedAnimation){start(data,expectedAnimation,null);}
- void start(byte[] data,int expectedAnimation,String preview){
+ void start(byte[] data,int expectedAnimation,String preview){start(data,expectedAnimation,preview,null);}
+ void start(byte[] data,int expectedAnimation,String preview,CrownFace donor){
   if(active())return;
-  if(expectedAnimation< -1||expectedAnimation>=Signature.names.length||expectedAnimation>=0&&(expectedAnimation<50)!=Regulator.matches(data)||
+  if(expectedAnimation< -1||expectedAnimation>=Signature.names.length||donor!=null&&(expectedAnimation<0||expectedAnimation>=50||preview!=null)||
+     expectedAnimation>=0&&((expectedAnimation<50&&donor==null)!=Regulator.matches(data))||
      (expectedAnimation>=0)!=(data!=null&&A9504.isMotion(data))){
    status="Wrong face type • nothing sent";return;
   }
   if(preview!=null&&(expectedAnimation!=-1||data==null||data.length<8||data[0]!=87||data[1]!=70)){
    status="Invalid custom photo";return;
   }
-  animation=expectedAnimation;
+  if(donor!=null)try{A9504.check(data,donor);}
+  catch(IllegalArgumentException invalid){status="Classic layers changed • nothing sent";return;}
+  crown=donor;animation=expectedAnimation;
   String why=check(data==null);
   if(why!=null){if(!active())status=why;return;}
   thumbnail=preview;panel=preview!=null;abandoned=false;
@@ -102,7 +107,7 @@ final class DialUpload {
   mtu=size;begin();
  }
  void begin(){
-  try{flow=inspecting?new DialFlow():new DialFlow(prepared,mtu);}
+  try{flow=inspecting?new DialFlow():new DialFlow(prepared,mtu,crown);}
   catch(IllegalArgumentException e){stop("Invalid face package • nothing sent");return;}
   if(flow.motion&&link.syncPrefs!=null){
    // Per watch. This is a preference among empty IDs only, never consent.

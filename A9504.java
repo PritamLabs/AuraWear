@@ -59,9 +59,11 @@ final class A9504 {
  static boolean isMotion(byte[] data){
   return data.length>=52&&buffer(data).getInt(0)==0x02e84657&&(data[14]&2)!=0;
  }
- static void check(byte[] data){
+ static void check(byte[] data){check(data,null);}
+ static void check(byte[] data,CrownFace crown){
   if(data==null||data.length<52||(data[14]!=1&&data[14]!=3))throw new IllegalArgumentException("WF type");
-  if(isMotion(data))checkMotion(data,buffer(data).getInt(48));
+  if(isMotion(data))checkMotion(data,buffer(data).getInt(48),crown);
+  else if(crown!=null){if(buffer(data).getInt(4)!=sum(data))throw new IllegalArgumentException("Checksum");crown.verify(data,data.length);}
   else checkBanks(data,data.length);
  }
  // Byte 48 ends the base resource banks. Only a still WF ends there.
@@ -88,10 +90,13 @@ final class A9504 {
   }
  }
  static void checkImage(byte[] data,ByteBuffer b,int p,int end,int w){
-   if(p<0||end>data.length||p>end-18-2*w)throw new IllegalArgumentException("Image bounds");
-   if(b.getShort(p)!=0x4150||b.getShort(p+4)!=w||b.getShort(p+6)!=w)throw new IllegalArgumentException("Bad image");
-   int stride=b.getShort(p+10),base=p+18+2*w,cursor=base;
-   for(int y=0;y<w;y++){
+   checkImage(data,b,p,end,w,w);
+ }
+ static void checkImage(byte[] data,ByteBuffer b,int p,int end,int w,int h){
+   if(p<0||end>data.length||p>end-18-2*h)throw new IllegalArgumentException("Image bounds");
+   if(b.getShort(p)!=0x4150||b.getShort(p+4)!=w||b.getShort(p+6)!=h)throw new IllegalArgumentException("Bad image");
+   int stride=b.getShort(p+10),base=p+18+2*h,cursor=base;
+   for(int y=0;y<h;y++){
     if(cursor!=base+y*stride+b.getShort(p+16+2*y))throw new IllegalArgumentException("Bad row");
     int x=0;
     while(x<w){
@@ -104,14 +109,17 @@ final class A9504 {
     }
     if(x!=w||cursor>end)throw new IllegalArgumentException("Bad width");
    }
-   if(cursor!=end||end!=base+w*stride+b.getShort(p+16+2*w))throw new IllegalArgumentException("Bad image length");
+   if(cursor!=end||end!=base+h*stride+b.getShort(p+16+2*h))throw new IllegalArgumentException("Bad image length");
  }
  static final int FRAMES=10, INTERVAL=200, STRIDE=198;
  static final int FRAME_SIZE=18+466*(2+STRIDE);
  static final int TABLE=16+4*FRAMES, TRAILER=8+TABLE+FRAMES*FRAME_SIZE;
  // A9504 motion section. Frame pointers are relative to the length word.
  static byte[] motion(byte[] still,java.util.function.IntFunction<int[]> render){
-  check(still);
+  return motion(still,render,null);
+ }
+ static byte[] motion(byte[] still,java.util.function.IntFunction<int[]> render,CrownFace crown){
+  check(still,crown);
   int base=still.length,total=base+TRAILER;
   if(total>1200000||total>(buffer(still).getShort(8)&65535)*1024||still[14]!=1)
    throw new IllegalArgumentException("Motion budget");
@@ -131,17 +139,22 @@ final class A9504 {
    b.putShort(pos+10,(short)STRIDE);
    paint(b,pos,pos+FRAME_SIZE,render.apply(k));
   }
-  b.putInt(4,sum(data));checkMotion(data,base);
+  b.putInt(4,sum(data));checkMotion(data,base,crown);
   return data;
  }
  static boolean samePixels(byte[] data,int start,int end,int gap){
   for(int i=start;i<end;i++)if(data[i]!=data[i-gap])return false;
   return true;
  }
- static void checkMotion(byte[] data,int base){
+ static void checkMotion(byte[] data,int base){checkMotion(data,base,null);}
+ static void checkMotion(byte[] data,int base,CrownFace crown){
   if(base<112||base!=data.length-TRAILER||data.length>1200000)
    throw new IllegalArgumentException("Motion bounds");
-  checkBanks(data,base);
+  if(crown==null)checkBanks(data,base);
+  else{
+   if(buffer(data).getInt(4)!=sum(data))throw new IllegalArgumentException("Crown checksum");
+   crown.verify(data,base);
+  }
   ByteBuffer b=buffer(data);
   if(data[14]!=3||data.length>(b.getShort(8)&65535)*1024||b.getInt(base+8)!=((FRAMES<<15)|1)
    ||b.getInt(base+12)!=(FRAMES-1)*INTERVAL||b.getLong(base+16)!=0

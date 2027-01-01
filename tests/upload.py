@@ -278,7 +278,7 @@ with TemporaryDirectory() as tmp:
         f = folder / name
         f.parent.mkdir(exist_ok=True, parents=True)
         f.write_text(source)
-    files = ["A9504.java", "OfflineFace.java", "Regulator.java", "DialFlow.java", "DialUpload.java", "DialFile.java",
+    files = ["A9504.java", "CrownFace.java", "OfflineFace.java", "Regulator.java", "DialFlow.java", "DialUpload.java", "DialFile.java",
              "tests/MotionFixture.java", "tests/MotionTransferTest.java", "tests/ActiveSlotTest.java",
              "tests/DialTest.java", "tests/RepeatInstallTest.java"]
     run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-encoding", "UTF-8", "-d", tmp,

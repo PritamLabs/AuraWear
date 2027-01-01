@@ -110,6 +110,20 @@ final class DialStudio {
   if(gallery.id<50)gallery.indicators(c,w,h,galleryTime,format24);
   else gallery.overlay(c,w,h,layoutIndex,inks[clockTone],false,galleryTime,format24);
  }
+ // Only the ring, numerals and animated art are rendered into these frames.
+ // Live hands must come from the owner's original clock records.
+ byte[] classic(CrownFace source,java.util.function.BooleanSupplier cancelled){
+  if(source==null||gallery==null||gallery.id>=50||analog||!backgroundOnly)throw new IllegalArgumentException("Classic only");
+  try(MotionCanvas renderer=new MotionCanvas()){
+   java.util.function.IntFunction<int[]> render=k->{
+    if(cancelled.getAsBoolean())throw new java.util.concurrent.CancellationException();
+    return renderer.render(gallery,k,6,Color.WHITE,false,true);
+   };
+   int[] first=render.apply(0);
+   Bitmap thumb=Bitmap.createScaledBitmap(renderer.frame,262,262,true);
+   try{return source.animate(first,pixels(thumb),render);}finally{thumb.recycle();}
+  }
+ }
  byte[] animation(A9504 source,java.util.function.BooleanSupplier cancelled){
   if(gallery==null||analog||!backgroundOnly)throw new IllegalArgumentException("Choose a watch design");
   Signature sig=gallery;

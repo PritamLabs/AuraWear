@@ -175,52 +175,73 @@ final class FaceStore {
    setContentDescription(Signature.names[id]+" live "+(id<50?"Crown":"Digital"));
   }
   volatile int loadId;
-  boolean loading,failed;
-  void prepare(){
-   if(loading||failed||face.frames.ready()||!isAttachedToWindow()||!isShown()||!getLocalVisibleRect(visible))return;
+  boolean loading,failed,stepped;
+  ThumbLoop thumbnails;
+  int options(){
+   int key=(digital.layoutIndex*11+digital.clockTone)*2+(digital.ticks?1:0);
+   key=key*2+(face.lighting?1:0);
+   return face.frames==null?key:key*16+face.frames.crop*4+face.frames.size;
+  }
+  void prepare(boolean animate){
+   if(loading||failed||!isAttachedToWindow()||!isShown()||!getLocalVisibleRect(visible))return;
    loading=true;
    int job=++loadId;
+   int layout=digital.layoutIndex,tint=digital.inks[digital.clockTone];
+   boolean marks=digital.ticks,glow=face.lighting;
+   int crop=face.frames==null?0:face.frames.crop,size=face.frames==null?0:face.frames.size;
    DECODER.execute(()->{
     if(job!=loadId)return;
-    try{face.frames.load(a.getAssets(),big?1:2,()->job!=loadId);}
-    catch(java.io.IOException|OutOfMemoryError error){
-     android.util.Log.w("AuraFaces","Unable to load "+face.frames.theme.name);
+    ThumbLoop result=null;
+    try{
+     if(big)face.frames.load(a.getAssets(),1,()->job!=loadId);
+     else result=ThumbLoop.build(face.id,layout,tint,marks,glow,crop,size,animate,a.getAssets()::open,()->job!=loadId);
+    }catch(java.io.IOException|OutOfMemoryError error){
+     android.util.Log.w("AuraFaces","Unable to prepare "+Signature.names[face.id]);
     }
+    ThumbLoop ready=result;
     a.ui.post(()->{
      if(job!=loadId)return;
-     loading=false;failed=!face.frames.ready();invalidate();
+     thumbnails=ready;loading=false;failed=big?!face.frames.ready():ready==null;invalidate();
     });
    });
   }
   void stop(){
-   loadId++;loading=failed=false;
+   loadId++;loading=failed=false;thumbnails=null;
    if(face.frames!=null)face.frames.clear();
   }
   protected void onDetachedFromWindow(){stop();super.onDetachedFromWindow();}
   protected void onDraw(Canvas c){
-   if(face.frames!=null&&!face.frames.ready()){
-    prepare();
+   if(!isShown()||!getLocalVisibleRect(visible))return;
+   boolean animate=a.motion();
+   if(!big&&thumbnails!=null&&animate!=(thumbnails.count()>1))stop();
+   if(big?face.frames!=null&&!face.frames.ready():thumbnails==null){
+    if(hasWindowFocus())prepare(animate);
     face.pen(0xff1f192e,0);c.drawCircle(getWidth()*.5f,getHeight()*.5f,Math.min(getWidth(),getHeight())*.49f,face.p);
-    face.text(c,failed?"Unavailable":"…",getWidth()*.5f,getHeight()*.52f,a.dp(14),a.gray);
-    return;
+    face.text(c,failed?"Unavailable":"…",getWidth()*.5f,getHeight()*.52f,a.dp(14),a.gray);return;
    }
-   boolean animate=a.motion();long ms=System.currentTimeMillis();
+   long ms=System.currentTimeMillis(),frame=getDrawingTime();
+   boolean classic=face.id<50&&!four,simulate=stepped&&!classic;
    clock.setTimeInMillis(animate?ms:ms/1000*1000);
-   int period=digital.timing.count*digital.timing.period;
-   long playback=android.os.SystemClock.uptimeMillis();
-   float phase=animate?(playback%period)/(float)period:0;
-   if(face.id>=50||four)digital.liveDigital(c,getWidth(),getHeight(),phase,clock,format24,animate);
-   else face.draw(c,getWidth(),getHeight(),phase,clock,format24);
-   if(isShown()&&hasWindowFocus()&&getLocalVisibleRect(visible)){
-    if(!animate)postInvalidateDelayed(1000-ms%1000);
-    else if(big)postInvalidateOnAnimation();
-    else postInvalidateDelayed(32);
-   }
+   float phase=animate?MotionTheme.phase(frame,digital.timing,simulate):0;
+   int w=getWidth(),h=getHeight();
+   if(!big){
+    thumbnails.draw(c,w,h,phase);
+    face.clockLight.time(face,c,w,h,digital.layoutIndex,digital.inks[digital.clockTone],clock,format24,phase,animate);
+   }else if(classic)face.draw(c,w,h,phase,clock,format24);
+   else digital.liveDigital(c,w,h,phase,clock,format24,animate&&!simulate);
+   if(!hasWindowFocus())return;
+   if(!animate)postInvalidateDelayed(classic?1000-ms%1000:60000-ms%60000);
+   else if(simulate)postInvalidateDelayed(digital.timing.period-frame%digital.timing.period);
+   else if(big)postInvalidateOnAnimation();
+   else postInvalidateDelayed(32);
   }
   public void onVisibilityAggregated(boolean visible){super.onVisibilityAggregated(visible);if(visible)invalidate();else stop();}
   public void onWindowFocusChanged(boolean focus){
    super.onWindowFocusChanged(focus);
-   if(focus){if(!big)digital.preset(face);invalidate();}
+   if(focus){
+    if(!big){int before=options();digital.preset(face);if(options()!=before)stop();}
+    invalidate();
+   }else if(loading)stop();
   }
  }
  void showLive(int id){
@@ -271,13 +292,21 @@ final class FaceStore {
    .setOnDismissListener(d->{if(library)refresh();}).show();
  }
  void playback(LinearLayout options,Live face,Runnable caption){
-   Switch original=a.toggle();original.setText("Original playback");
-   original.setChecked(face.digital.timing==A9504.Timing.ORIGINAL);
-   original.setOnCheckedChangeListener((v,enabled)->{
-    face.digital.timing(enabled);caption.run();face.invalidate();
+   DialStudio model=face.digital;
+   model.option(options,"Playback speed",DialStudio.SPEEDS,model.timing.ordinal(),n->{
+    model.timing(n);caption.run();face.invalidate();
    });
-   options.addView(original,-1,a.dp(48));
-   a.txt(options,"Smooth uses 16 frames and is experimental. If the watch skips or rejects it, use the original 10 frames.",13,a.gray);
+   Switch simulate=a.toggle();simulate.setText("Preview watch timing");simulate.setChecked(face.stepped);
+   simulate.setOnCheckedChangeListener((v,on)->{face.stepped=on;face.invalidate();});
+   options.addView(simulate,-1,a.dp(48));
+   Switch light=a.toggle();light.setText("Clock light");light.setChecked(face.face.lighting);
+   light.setOnCheckedChangeListener((v,on)->{
+    face.face.lighting=on;
+    model.prefs.edit().putBoolean("face."+face.face.id+".light",on).apply();
+    face.invalidate();
+   });
+   options.addView(light,-1,a.dp(48));
+   a.txt(options,"Fluid requests 20 frames at 80 ms. Try Smooth or Original if the watch skips frames or loses detail. The preview simulates timing only. On the watch, light moves behind a fixed clock colour.",13,a.gray);
  }
  void controls(LinearLayout options,Live face,int id){controls(options,face,id,()->{});}
  void controls(LinearLayout options,Live face,int id,Runnable caption){
@@ -303,10 +332,10 @@ final class FaceStore {
    marks.setOnCheckedChangeListener((v,on)->{design.ticks=on;design.prefs.edit().putBoolean(configKey+"ticks",on).apply();face.invalidate();});
    options.addView(marks,-1,a.dp(48));
    playback(options,face,caption);
-   if(art!=null)a.button(options,"Restore matched settings",()->{
+   a.button(options,"Restore matched settings",()->{
     SharedPreferences.Editor edit=design.prefs.edit();
-    for(String field:new String[]{"layout","size","ink","crop","ticks","original"})edit.remove(configKey+field);
-    edit.apply();design.preset(face.face);face.invalidate();
+    for(String field:new String[]{"layout","size","ink","crop","ticks","original","profile","light"})edit.remove(configKey+field);
+    edit.apply();face.stepped=false;design.preset(face.face);face.invalidate();
     caption.run();options.removeAllViews();controls(options,face,id,caption);
    });
  }

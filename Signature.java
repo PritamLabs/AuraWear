@@ -31,6 +31,8 @@ final class Signature {
  static final int[] LAYOUT={0,6,3,4,1,5,2,0,6,3,4,1,6,5,2,3,4,0,5,6,6,2,4,1,3,0,5,6,2,1,4,3,0,6,5,2,6,1,3,4,5,0,2,3,6,1,4,6,5,2};
  final Ember ember;
  final MotionFrames frames;
+ final ClockLight clockLight=new ClockLight();
+ boolean lighting=true;
  boolean horizontalOnly(){return frames!=null||eyes();}
  int layout(){return frames!=null?frames.theme.layout:id>=Ember.NIGHT?2:LAYOUT[id%50];}
  boolean eyes(){return id==Ember.NIGHT||id==Ember.BLAZE;}
@@ -39,6 +41,7 @@ final class Signature {
  final Shader beam;
  final Typeface type;
  final String[] number=new String[60];
+ static final String[] NUMBERS="12 1 2 3 4 5 6 7 8 9 10 11".split(" ");
  static final String[] roman={"XII","I","II","III","IV","V","VI","VII","VIII","IX","X","XI"};
  static final float TAU=(float)(2*PI);
  Signature(int index){
@@ -97,20 +100,27 @@ final class Signature {
    art.offset=layout==6?0:layout%2==0?93:-93;
    draw(c,w,h,phase,null,true);
   }
-  if(id>=50){if(ticks)overlay(c,w,h,layout,ink,true,null,true);return;}
+  if(id>=50){
+   if(lighting)clockLight.glow(c,w,h,layout,ink,phase);
+   if(ticks)overlay(c,w,h,layout,ink,true,null,true);
+   return;
+  }
   c.save();c.translate(w*.5f,h*.5f);float k=min(w,h)/480f;c.scale(k,k);
   c.clipPath(mask);
   pen(classic?0x44040710:0x50030710,0);c.drawCircle(0,0,240,p);
   crownScale(c,-1,classic);
   if(!classic){
-   // Behind the native indicators only. No reading is baked into this layer.
+   // Only time-independent details belong in these backgrounds.
    float t=phase*TAU;
-   art.arc(c,194,t*360/TAU-27,32,alpha(ink,174),3.1f);
-   art.arc(c,194,t*360/TAU+153,32,alpha(ink,174),3.1f);
-   pen(0x92080516,0);c.drawRoundRect(-85,-133,85,84,38,38,p);
+   float drift=21*s(t);
+   art.arc(c,194,drift-16,32,alpha(ink,184),3.1f);
+   art.arc(c,194,drift+164,32,alpha(ink,184),3.1f);
+   pen(0xc2080516,0);c.drawRoundRect(-87,-132,87,82,39,39,p);
+   pen(alpha(ink,100),1.45f);c.drawRoundRect(-87,-132,87,82,39,39,p);
    pen(alpha(ink,112),1.6f);c.drawLine(-26,-24,26,-24,p);
   }
   c.restore();
+  if(lighting&&!classic)clockLight.glow(c,w,h,layout,ink,phase);
  }
  private Bitmap[] gauges;
  void indicators(Canvas c,int w,int h,Calendar now,boolean format24){indicators(c,w,h,now,format24,Color.WHITE);}
@@ -228,7 +238,7 @@ final class Signature {
   for(int i=0;i<12;i++){
    float t=i*TAU/12,x=174*s(t),y=-174*q(t);
    if(mode==1&&i%3!=0||mode==4&&i%2!=0)continue;
-   String str=mode==2?roman[i]:mode==3?number[i*5]:i==0?"12":number[i].substring(1-(i/10));
+   String str=mode==2?roman[i]:mode==3?number[i*5]:NUMBERS[i];
    pen(i%3==0?a:-1,0);p.setTypeface(lettering.dial);p.setTextSize(mode==2?20:mode==1?34:24);
    c.drawText(str,x,y+8,p);
   }
@@ -240,10 +250,11 @@ final class Signature {
    c.save();c.rotate(i==0?hr*30+min*.5f+sec/120:i==1?min*6+sec*.1f:sec*6);
    float end=i==0?107+v*3:i==1?162+v:197,width=i==2?2.8f:i==0?10+mode*2:6+mode;
    pen(0xd3090716,width+5);c.drawLine(0,22,0,-end,p);
-   pen(i==2?art.glint:i==0&&mode==3?a:-1,width);c.drawLine(0,22,0,-end,p);
+   int metal=WatchArt.mix(a,-1,i==0?.35f:.85f);
+   pen(i==2?art.glint:metal,width);c.drawLine(0,22,0,-end,p);
    if(i<2&&mode>=2){pen(b,width*.42f);c.drawLine(0,-34,0,12-end,p);}
    if(i<2&&mode==1){pen(a,0);c.drawCircle(0,-end+16,12,p);pen(b,0);c.drawCircle(0,-end+16,6,p);}
-   if(i<2&&mode==0){path.rewind();path.moveTo(-11,-end+17);path.lineTo(0,-end-10);path.lineTo(11,-end+17);path.close();pen(-1,0);c.drawPath(path,p);}
+   if(i<2&&mode==0){path.rewind();path.moveTo(-11,-end+17);path.lineTo(0,-end-10);path.lineTo(11,-end+17);path.close();pen(metal,0);c.drawPath(path,p);}
    if(i==2){pen(art.glint,0);c.drawCircle(0,31,6,p);}c.restore();
   }
   pen(a,0);c.drawCircle(0,0,12,p);pen(0xff141220,0);c.drawCircle(0,0,6,p);

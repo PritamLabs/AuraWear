@@ -153,12 +153,17 @@ final class WatchArt {
   pen(0xffb51122,6);c.drawLine(-18,37,12,35,p);
   drift(c,phase,true);
  }
- void blossom(Canvas c,float phase){
-  float u=TAU*phase;
-  for(int i=0;i<25;i++){
-   float a=i*2.4f,r=11+i*2.45f;
-   dot(c,r*q(a),49+r*s(a),2+i%7,0x30b66d87);
+ private static final class Trees {
+  static final Bitmap ink=draw();
+  static Bitmap draw(){
+   Bitmap b=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
+   b.setDensity(Bitmap.DENSITY_NONE);
+   Canvas c=new Canvas(b);c.translate(233,233);
+   new WatchArt(MotionTheme.ALL[12]).branches(c);
+   return b;
   }
+ }
+ private void branches(Canvas c){
   for(int side=-1;side<=1;side+=2){
    c.save();c.scale(side,1);
    for(int j=0;j<3;j++){
@@ -176,6 +181,15 @@ final class WatchArt {
    }
    c.restore();
   }
+ }
+ void blossom(Canvas c,float phase){
+  float u=TAU*phase;
+  for(int i=0;i<25;i++){
+   float a=i*2.4f,r=11+i*2.45f;
+   dot(c,r*q(a),49+r*s(a),2+i%7,0x30b66d87);
+  }
+  // Branches and blossoms do not move. Cache their hundreds of paths once.
+  pen(-1,0);c.drawBitmap(Trees.ink,-233,-233,p);
   for(int i=0;i<4;i++){
    float t=(phase+i*.083f)%1,x=t*400-200,y=62-i*10+6*s(u+i),wing=9*q(u*3+i*.6f);
    path.rewind();path.moveTo(x-13,y-wing);path.quadTo(x-4,y-5,x,y+3);path.quadTo(x+4,y-5,x+13,y-wing);

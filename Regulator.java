@@ -33,6 +33,10 @@ final class Regulator {
    double f=Math.max(-.16,Math.min(1,(u*hx+v*hy)/sq));
    double a=u-hx*f,b=v-hy*f;
    double ink=Math.max(4.2-Math.sqrt(u*u+v*v),2.75-1.25*f-Math.sqrt(a*a+b*b));
+   // A faint track and a wider north marker separate the pointer from the scale.
+   double track=Math.abs(Math.hypot(u/rx,v/ry)-1)*Math.min(rx,ry);
+   ink=Math.max(ink,Math.min(-.11,1.2-track));
+   if(v<-ry+1&&v>-ry-6)ink=Math.max(ink,1.6-Math.abs(u));
    for(int k=0;k<10;k++){
     a=u-xs[k];b=v-ys[k];
     if(Math.abs(a)>4||Math.abs(b)>4)continue;

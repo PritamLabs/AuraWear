@@ -114,10 +114,10 @@ final class A9504 {
  static final int FRAMES=10, INTERVAL=200, STRIDE=198;
  static final int FRAME_SIZE=18+466*(2+STRIDE);
  static final int TABLE=16+4*FRAMES, TRAILER=8+TABLE+FRAMES*FRAME_SIZE;
- // Both profiles use the same row grammar, absolute bank boundary and relative
- // frame pointers. An extra six frames cost 132 bytes in the whole package.
+ // All profiles keep the original WF bank boundary, row grammar and relative pointers.
+ // More samples share the same storage budget with fewer runs per scanline.
  enum Timing {
-  ORIGINAL(FRAMES,INTERVAL,STRIDE), FLOW(16,100,123);
+  ORIGINAL(FRAMES,INTERVAL,STRIDE), FLOW(16,100,123), FLUID(20,80,98);
   final int count,period,stride,bytes,first,length;
   Timing(int count,int period,int stride){
    this.count=count;this.period=period;this.stride=stride;
@@ -127,6 +127,7 @@ final class A9504 {
  static Timing timing(byte[] data){
   if(data==null||data.length<52)throw new IllegalArgumentException("Motion length");
   int n=data.length-buffer(data).getInt(48);
+  if(n==Timing.FLUID.length)return Timing.FLUID;
   if(n==Timing.FLOW.length)return Timing.FLOW;
   if(n==Timing.ORIGINAL.length)return Timing.ORIGINAL;
   throw new IllegalArgumentException("Unknown sample table");
@@ -272,7 +273,7 @@ final class A9504 {
  }
  static int rgb(int p){return ((p>>>8)&0xf800)|((p>>>5)&0x7e0)|((p>>>3)&31);}
  // Allocate image bytes where there is detail. No change to the PA size,
- // the declared stride, or the 10-frame table. All row deltas fit int16.
+ // the declared stride, or the selected frame table. All row deltas fit int16.
  private static int contrast(int a,int b){
   int r=Math.abs((a>>16&255)-(b>>16&255)),g=Math.abs((a>>8&255)-(b>>8&255)),v=Math.abs((a&255)-(b&255));
   return r+2*g+v;

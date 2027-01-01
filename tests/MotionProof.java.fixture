@@ -44,17 +44,45 @@ public class MotionProof extends android.app.Activity {
    try(FileOutputStream out=new FileOutputStream(new File(dir,"face"+(100+i)+".png"))){a.compress(Bitmap.CompressFormat.PNG,100,out);}
   }
   System.out.println("116 unique moving faces passed");
+  // The phone can cache the clock for one minute but must invalidate the
+  // reading at rollover. No time belongs in any of the background tiles.
+  for(int i=0;i<Signature.names.length;i++){
+   Signature art=new Signature(i);
+   int layout=i<50?6:art.layout();
+   int colour=art.frames==null?art.a:art.frames.theme.ink;
+   cal.set(2026,6,18,23,59,59);
+   a.eraseColor(0);b.eraseColor(0);
+   art.clockLight.time(art,new Canvas(a),256,256,layout,colour,cal,true,.03f,true);
+   art.clockLight.time(art,new Canvas(b),256,256,layout,colour,cal,true,.26f,true);
+   if(a.sameAs(b))throw new AssertionError("Clock light "+i);
+   cal.add(Calendar.SECOND,1);a.eraseColor(0);
+   art.clockLight.time(art,new Canvas(a),256,256,layout,colour,cal,true,.26f,true);
+   if(a.sameAs(b))throw new AssertionError("Stale clock "+i);
+   art.lighting=false;a.eraseColor(0);b.eraseColor(0);
+   art.clockLight.time(art,new Canvas(a),256,256,layout,colour,cal,true,.03f,true);
+   art.clockLight.time(art,new Canvas(b),256,256,layout,colour,cal,true,.26f,true);
+   if(!a.sameAs(b))throw new AssertionError("Disabled light "+i);
+  }
+  cal.set(2026,6,18,10,8,25);
+  for(int id:new int[]{0,51,103,115}){
+   ThumbLoop loop=ThumbLoop.build(id,id==0?6:2,-1,false,true,0,0,true,source,()->false);
+   if(loop.count()!=8||ThumbLoop.build(id,2,-1,false,true,0,0,false,source,()->false).count()!=1||
+     ThumbLoop.build(id,2,-1,false,true,0,0,true,source,()->true)!=null)throw new AssertionError("Grid "+id);
+   a.eraseColor(0);b.eraseColor(0);
+   loop.draw(new Canvas(a),256,256,0);loop.draw(new Canvas(b),256,256,1);
+   if(!a.sameAs(b))throw new AssertionError("Grid seam "+id);
+  }
   // Use generated banks from a clean install. No Bluetooth or physical playback.
   Bitmap frame=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
   int[] rgb=new int[466*466];
   Canvas canvas=new Canvas(frame);
-  A9504.Timing mode=A9504.Timing.FLOW;
+  A9504.Timing mode=A9504.Timing.FLUID;
   A9504 fresh=A9504.local(null,new Signature(50)::glyph);
   int[] thumb=new int[262*262];
   try(MotionCanvas renderer=new MotionCanvas();PrintWriter report=new PrintWriter(new File(dir,"voyager.txt"))){
    int[] reference=new int[rgb.length],next=new int[rgb.length];
    int minPixels=rgb.length;
-   report.println("812 transparent overlays passed");
+   report.println("812 transparent overlays, 116 clock lights and midnight rollovers, grid caching and cancellation passed");
    for(int id=0;id<Signature.names.length;id++){
     Signature art=new Signature(id);
     if(art.frames!=null)art.frames.load(source,1,()->false);
@@ -138,7 +166,7 @@ public class MotionProof extends android.app.Activity {
    }
    report.println("Digit banks "+fonts.size()+" • least peak pixel change "+minPixels);
    try(FileOutputStream out=new FileOutputStream(new File(dir,"DigitalGallery.png"))){review.compress(Bitmap.CompressFormat.PNG,100,out);}
-   report.println("116 motion packages • 16 samples each • no phone clock in the frame data");
+   report.println("116 motion packages • "+mode.count+" samples each • no phone clock in the frame data");
   }
   if(Ember.open(.5f)!=0||Ember.open(0)!=1||Ember.open(1)!=1)throw new AssertionError("Blink");
   LoopVideo.encode(51,new File(dir,"voyager.mp4"),true,n->{});

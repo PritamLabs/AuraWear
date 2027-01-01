@@ -52,7 +52,7 @@ final class MotionFixture {
   if(p<112||p>data.length-64||b.getInt(4)!=sum||b.getInt(p)!=data.length-p||b.getInt(p+4)!=0x2468)
    throw new AssertionError("Missing animation at declared WF boundary");
   int flags=b.getInt(p+8),frames=(flags>>>15)&65535;
-  if((frames!=10&&frames!=16)||(flags&32767)!=1||b.getInt(p+12)!=(frames==10?1800:1500))throw new AssertionError("Frame metadata");
+  if((frames!=10&&frames!=16&&frames!=20)||(flags&32767)!=1||b.getInt(p+12)!=(frames==10?1800:frames==16?1500:1520))throw new AssertionError("Frame metadata");
   int start=24+4*frames;
   Set<Integer> hashes=new HashSet<>();
   for(int i=0;i<frames;i++){
@@ -60,7 +60,7 @@ final class MotionFixture {
    if(off!=start||b.getShort(p+off)!=0x4150||b.getShort(p+off+4)!=466||b.getShort(p+off+6)!=466)
     throw new AssertionError("Frame "+i);
    int stride=b.getShort(p+off+10);
-   if(stride!=(frames==10?198:123))throw new AssertionError("Wrong frame width");
+   if(stride!=(frames==10?198:frames==16?123:98))throw new AssertionError("Wrong frame width");
    start+=18+466*(2+stride);
    if(p+start>data.length)throw new AssertionError("Frame truncated");
    hashes.add(Arrays.hashCode(Arrays.copyOfRange(data,p+off,p+start)));

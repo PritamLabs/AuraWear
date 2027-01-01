@@ -54,11 +54,15 @@ final class MotionFrames {
   boolean upper=layout%2==0;
   float r=crop==0?233:crop==3?275:255;
   float y=crop==1?-22:crop==2?22:0;
-  if(!upper&&crop==0){r=270;y=-37;}
-  dest.set(-r,y-r,r,y+r);
+  float x=0;
+  if(crop==0){
+   x=theme.shiftX(layout);y=theme.shiftY(layout,size);
+   r+=Math.max(Math.abs(x),Math.abs(y));
+  }
+  dest.set(x-r,y-r,x+r,y+r);
   c.save();
   if(loop.length==0){
-   c.translate(0,y);c.scale(r/233,r/233);
+   c.translate(x,y);c.scale(r/233,r/233);
    art.scene(c,phase);
   }else{
    float pos=MotionTheme.sample(phase,loop.length);
@@ -67,7 +71,7 @@ final class MotionFrames {
    if(alpha>0&&i+1<loop.length){
     sample.setAlpha(alpha);c.drawBitmap(loop[i+1],null,dest,sample);sample.setAlpha(255);
    }
-   c.translate(0,y);c.scale(r/233,r/233);
+   c.translate(x,y);c.scale(r/233,r/233);
    art.detail(c,phase);
   }
   c.restore();

@@ -1,7 +1,7 @@
 name: Verify
 on:
   push:
-    branches: [main, integrate-0.1.25, fix/selected-face-59, fix/repeat-motion-60, feature/photo-watchface-61, fix/motion-gallery-62, fix/optimus-motion-63, fix/optimus-slots-64, fix/animation-lock-65, ui/aura-violet-66, feature/crown-67, feature/offline-68, feature/motion-69, feature/crown-70, feature/pulse-71]
+    branches: [main, integrate-0.1.25, fix/selected-face-59, fix/repeat-motion-60, feature/photo-watchface-61, fix/motion-gallery-62, fix/optimus-motion-63, fix/optimus-slots-64, fix/animation-lock-65, ui/aura-violet-66, feature/crown-67, feature/offline-68, feature/motion-69, feature/crown-70, feature/pulse-71, feature/glow-72]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -56,11 +56,11 @@ jobs:
           set -eu
           if AURA_KEYSTORE=out/test.p12 AURA_STORE_PASS=android bash build.sh update > out/rejection.log 2>&1; then exit 1; fi
           grep -F 'Signer mismatch' out/rejection.log
-          test ! -e out/AuraWear-0.1.71.apk
-      - name: Check out 0.1.70 for the isolated upgrade test
+          test ! -e out/AuraWear-0.1.72.apk
+      - name: Check out 0.1.71 for the isolated upgrade test
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: c2a32e9500cd327752ffc2e96177c97bccd22dac
+          ref: f39600a0aa358f6c26e190b99b85580200213057
           path: baseline
           persist-credentials: false
       - name: Build both versions with the same disposable identity
@@ -115,7 +115,7 @@ jobs:
           mkdir -p out/proof out/screens
           cp tests/MotionProof.java.fixture out/MotionProof.java
           jar="$ANDROID_HOME/platforms/android-35/android.jar"
-          javac -source 11 -target 11 -d out/proof -cp "$jar" out/MotionProof.java MotionTheme.java WatchArt.java MotionFrames.java MotionCanvas.java Ember.java Regulator.java DialMark.java Signature.java KineticArt.java DialLettering.java LoopVideo.java A9504.java CrownFace.java OfflineFace.java tests/MotionFixture.java
+          javac -source 11 -target 11 -d out/proof -cp "$jar" out/MotionProof.java MotionTheme.java ClockLight.java ThumbLoop.java WatchArt.java MotionFrames.java MotionCanvas.java Ember.java Regulator.java DialMark.java Signature.java KineticArt.java DialLettering.java LoopVideo.java A9504.java CrownFace.java OfflineFace.java tests/MotionFixture.java
           "$ANDROID_HOME/build-tools/35.0.0/d8" --lib "$jar" --min-api 31 --output out/proof.zip out/proof/in/aurawear/lab/*.class
           bt="$ANDROID_HOME/build-tools/35.0.0"
           echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="in.aurawear.motionproof"><uses-sdk android:minSdkVersion="31" android:targetSdkVersion="34"/><application android:debuggable="true"><activity android:name="in.aurawear.lab.MotionProof" android:exported="true"/></application></manifest>' > out/AndroidManifest.xml
@@ -138,7 +138,8 @@ jobs:
           test -s out/motion/demo.mp4
           test -s out/motion/analog.mp4
           test -s out/motion/voyager.mp4
-          grep -F "116 motion packages" out/motion/voyager.txt
+          grep -F "116 motion packages • 20 samples each" out/motion/voyager.txt
+          grep -F "116 clock lights and midnight rollovers" out/motion/voyager.txt
           cat out/motion/voyager.txt
       - name: Store motion review
         if: always() && hashFiles('out/motion/*') != ''
@@ -158,7 +159,7 @@ jobs:
           adb shell am force-stop in.aurawear.lab
           adb install -r out/emulator-only.apk
           test "$before" = "$(adb shell pm list packages -U in.aurawear.lab)"
-          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=76 '
+          adb shell dumpsys package in.aurawear.lab | grep 'versionCode=77 '
           adb shell am start -W -n in.aurawear.lab/.Main
           sleep 3
           mkdir -p out/screens

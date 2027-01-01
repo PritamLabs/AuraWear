@@ -77,27 +77,29 @@ final class DialStudio {
 
  Signature gallery;
  A9504.Timing timing=A9504.Timing.FLOW;
- void timing(boolean original){
-  timing=original?A9504.Timing.ORIGINAL:A9504.Timing.FLOW;
-  prefs.edit().putBoolean("face."+gallery.id+".original",original).apply();
+ static final String[] SPEEDS={"Original · 10 frames","Smooth · 16 frames","Fluid · 20 frames"};
+ void timing(int index){
+  timing=A9504.Timing.values()[index];
+  String key="face."+gallery.id+".";
+  prefs.edit().putInt(key+"profile",index).putBoolean(key+"original",timing==A9504.Timing.ORIGINAL).apply();
  }
  // One preset for the gallery, both install modes, and the encoded WF banks.
  void preset(Signature sig){
   gallery=sig;signature=prefs.getString("label",DialMark.AURA);
   analog=false;zoom=0;shade=12;
-  timing=prefs.getBoolean("face."+sig.id+".original",false)?A9504.Timing.ORIGINAL:A9504.Timing.FLOW;
+  String key="face."+sig.id+".";
+  int choice=prefs.getInt(key+"profile",prefs.getBoolean(key+"original",false)?0:1);
+  timing=choice==0?A9504.Timing.ORIGINAL:choice==2?A9504.Timing.FLUID:A9504.Timing.FLOW;
+  sig.lighting=prefs.getBoolean(key+"light",true);
   if(sig.id<50){layoutIndex=6;clockTone=0;ticks=false;inks=new int[]{WatchArt.mix(sig.a,Color.WHITE,.22f)};return;}
   color=new int[]{0,2,1,3,4,1,2,0,4,3}[Signature.hue(sig.id)];
   ticks=false;
   layoutIndex=sig.layout();
   faceFont=new int[]{1,1,2,1,3}[sig.v];
-  clockTone=sig.ember!=null?0:color+1;
-  String key="face."+sig.id+".";
-  inks=STANDARD_INKS;
+  clockTone=STANDARD_INKS.length;
+  inks=Arrays.copyOf(STANDARD_INKS,clockTone+1);
+  inks[clockTone]=sig.frames!=null?sig.frames.theme.ink:WatchArt.mix(sig.a,Color.WHITE,.14f);
   if(sig.frames!=null){
-   clockTone=STANDARD_INKS.length;
-   inks=Arrays.copyOf(STANDARD_INKS,clockTone+1);
-   inks[clockTone]=sig.frames.theme.ink;
    sig.frames.size=MotionTheme.valid(prefs.getInt(key+"size",0),MotionTheme.SIZES);
    sig.frames.crop=MotionTheme.valid(prefs.getInt(key+"crop",0),MotionTheme.CROPS);
   }
@@ -110,10 +112,7 @@ final class DialStudio {
  void liveDigital(Canvas c,int w,int h,float phase,Calendar galleryTime,boolean format24,boolean animate){
   if(w<=0||h<=0)return;
   gallery.background(c,w,h,phase,layoutIndex,inks[clockTone],ticks);
-  int ink=inks[clockTone];
-  if(animate&&(gallery.id<50||gallery.frames==null||clockTone==STANDARD_INKS.length))ink=WatchArt.breathing(ink,phase);
-  if(gallery.id<50)gallery.indicators(c,w,h,galleryTime,format24,ink);
-  else gallery.overlay(c,w,h,layoutIndex,ink,false,galleryTime,format24);
+  gallery.clockLight.time(gallery,c,w,h,layoutIndex,inks[clockTone],galleryTime,format24,phase,animate);
  }
  // Only the ring, numerals and animated art are rendered into these frames.
  // Live hands must come from the owner's original clock records.

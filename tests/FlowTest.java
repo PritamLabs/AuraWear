@@ -32,7 +32,20 @@ public final class FlowTest {
    byte[] legacy=A9504.motion(seed,RepeatInstallTest::pixels);
    assert A9504.timing(legacy)==A9504.Timing.ORIGINAL;
    assert wf.length-legacy.length==132;
+   byte[] fluid=A9504.motion(seed,RepeatInstallTest::pixels,null,A9504.Timing.FLUID);
+   A9504.check(fluid);MotionFixture.read(fluid);
+   assert fluid.length==b+932464&&fluid.length<1200000;
+   assert A9504.timing(fluid)==A9504.Timing.FLUID&&Regulator.matches(fluid)==four;
+   assert Arrays.equals(seed,15,b,fluid,15,b);
+   for(int i=0;i<20;i++){
+    MotionFixture.decode(fluid,i,new int[466*466]);
+    MotionTransferTest.invalid(fluid,b+24+i*4,64);
+   }
+   MotionTransferTest.invalid(fluid,b+12,1500);
+   MotionTransferTest.invalid(fluid,b+8,(16<<15)|1);
+   for(int mtu:new int[]{41,185,247})
+    assert MotionTransferTest.send(fluid,list,mtu,0,1).receipt().contains("20 frames");
   }
-  System.out.println("16-frame and 10-frame packet tables, six transfers, size budget and corrupt pointers checked");
+  System.out.println("20, 16 and 10 frame tables, twelve transfers, size budget and corrupt pointers checked");
  }
 }

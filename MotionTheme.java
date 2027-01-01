@@ -51,10 +51,37 @@ final class MotionTheme {
   for(int i=0;i<ALL.length;i++)names[FIRST+i]=ALL[i].name;
   return names;
  }
- // One continuous excursion through a single gesture. Both turnarounds
- // have zero velocity, including the join from the last frame to the first.
+ // Reach a steady speed after 1/8 of each stroke. Both turnarounds
+ // have zero velocity. The old cosine skipped nearly two poses at its peak.
  static float sample(float phase,int count){
-  return (float)(.5-.5*Math.cos(phase*2*Math.PI))*(count-1);
+  float x=1-Math.abs(2*phase-1),r=.125f;
+  float d=x<r?x*x/(2*r):x>1-r?1-r-(1-x)*(1-x)/(2*r):x-r*.5f;
+  return Math.max(0,Math.min(1,d/(1-r)))*(count-1);
+ }
+ // Measured subject centres in the original round crops relative to the
+ // panel centre. Keep a clear band below or above the selected clock.
+ private static final int[] FOCUS_X={23,0,0,17,0,-13,6,-3,0,0,0,0,0};
+ private static final int[] FOCUS_Y={64,5,63,50,17,57,2,61,35,19,49,39,49};
+ private static final int[] HALF={53,59,53,62,61,55,57,66,68,64,87,49,82};
+ float shiftX(int layout){
+  int x=FOCUS_X[scene];
+  int lead=layout<2?9:layout>=4?-9:0;
+  return Math.max(-15,Math.min(15,lead-x*.45f));
+ }
+ float shiftY(int layout,int size){
+  // Solve shift + centre * (233 + abs(shift)) / 233 = target.
+  // Expanding the square at least as far as the pan avoids exposed borders.
+  int direction=layout%2==0?1:-1;
+  float clear=76-(size==2?5:size==1?-5:0),cy=FOCUS_Y[scene];
+  float target=direction*Math.max(HALF[scene]-clear,31+HALF[scene]*.28f);
+  float delta=target-cy;
+  return Math.max(-60,Math.min(42,delta/(1+Math.copySign(1,delta)*cy/233)));
+ }
+ static float phase(long frameTime,A9504.Timing profile,boolean stepped){
+  int period=profile.count*profile.period;
+  long ms=frameTime%period;
+  if(stepped)ms-=ms%profile.period;
+  return ms/(float)period;
  }
  static final String[] SIZES={"Matched","Compact","Large"};
  static final String[] CROPS={"Fitted","Higher","Lower","Close-up"};

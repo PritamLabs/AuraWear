@@ -12,7 +12,7 @@ final class MotionInstaller {
  volatile int generation;
  volatile boolean stopped;
  int frame,layout,tint,designCrop,designSize;
- boolean ticks;
+ boolean ticks,lighting;
  A9504.Timing timing;
  private CrownFace crown;
  // Keep a single action in the same dialog while a health read is finishing.
@@ -43,7 +43,7 @@ final class MotionInstaller {
   WatchLink link=WatchLink.current;
   if(link!=null&&link.dial.active()){a.studio.note("A watch transfer is already running");return;}
   crown=original;stopped=false;int tag=++generation;
-  timing=design.timing;frame=design.gallery.id;layout=design.layoutIndex;tint=design.clockTone;ticks=design.ticks;
+  timing=design.timing;frame=design.gallery.id;layout=design.layoutIndex;tint=design.clockTone;ticks=design.ticks;lighting=design.gallery.lighting;
   if(design.gallery.frames!=null){
    designCrop=design.gallery.frames.crop;designSize=design.gallery.frames.size;
   }
@@ -72,7 +72,7 @@ final class MotionInstaller {
   final A9504 cached=a.studio.pack;
   final DialStudio worker=new DialStudio(a);
   worker.preset(new Signature(id));worker.backgroundOnly=true;worker.timing=timing;
-  worker.layoutIndex=layout;worker.clockTone=tint;worker.ticks=ticks;
+  worker.layoutIndex=layout;worker.clockTone=tint;worker.ticks=ticks;worker.gallery.lighting=lighting;
   if(worker.gallery.frames!=null){
    worker.gallery.frames.crop=designCrop;
    worker.gallery.frames.size=designSize;

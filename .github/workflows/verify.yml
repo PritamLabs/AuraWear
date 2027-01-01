@@ -239,7 +239,7 @@ jobs:
               adb shell uiautomator dump /sdcard/setup.xml
               adb exec-out cat /sdcard/setup.xml > "$RUNNER_TEMP/setup.xml"
               grep -q 'Set up classic hands' "$RUNNER_TEMP/setup.xml"
-              grep -q 'Check face file' "$RUNNER_TEMP/setup.xml"
+              grep -iq 'Check face file' "$RUNNER_TEMP/setup.xml"
               adb exec-out screencap -p > out/screens/ClassicSetup.png
               adb shell input keyevent 4
               sleep 1

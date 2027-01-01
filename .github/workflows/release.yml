@@ -9,9 +9,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     env:
-      APK: AuraWear-0.1.71.apk
-      TAG: v0.1.71
-      EXPECTED: 8d42bf9d6c4221b5e4de4b6966ffbba33d218c9980e77ec17e57979ca31cbf70
+      APK: AuraWear-0.1.72.apk
+      TAG: v0.1.72
+      EXPECTED: 9c36a044474621c3e154b4d522c37f081d58fd98a17e85789e66b149444b2b58
     steps:
       - name: Read release files from the public repository
         env:
@@ -34,4 +34,4 @@ jobs:
           grep -Fx 'Number of signers: 1' signers.txt
           grep -Fx 'Signer #1 certificate SHA-256 digest: 0e0626183455f10bc34eddafbdbb48c922022d9fee25c52787535b56a9818a11' signers.txt
           "$bt/aapt2" dump badging "$APK" > manifest.txt
-          grep -F "package: name='in.aurawear.lab' versionCode='76' versionName='0.1.71'" manifest.txt
+          grep -F "package: name='in.aurawear.lab' versionCode='77' versionName='0.1.72'" manifest.txt

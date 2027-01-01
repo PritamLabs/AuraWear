@@ -4,7 +4,7 @@
 
 Open **Settings → Face store → Crown**, choose a design and tap **Install animation**. Aura Wear checks the connected watch and builds Four dials on the phone. The two upper indicators show the hour digits. The two lower indicators show the minute digits. Read each indicator clockwise from zero at the top. At 10:08 the pointers show 1, 0, 0 and 8.
 
-The watch selects a separate pointer drawing for each digit using its built-in clock. The background contains no recording of the time. Select **Playback → Original playback** if the watch rejects the 16-frame profile. Check the slot before confirming a transfer. Prefer an empty slot.
+The watch selects a separate pointer drawing for each digit using its built-in clock. The background contains no recording of the time. Under **Playback → Playback speed**, choose Smooth for 16 frames or Fluid for 20. If the watch rejects either, choose Original for ten frames. The phone can simulate these intervals using **Preview watch timing**. Check the slot before confirming a transfer. Prefer an empty slot.
 
 ## Why Classic is a separate preview
 
@@ -20,7 +20,7 @@ The seven known A9504 layouts store fonts. They cannot describe a live hour, min
 
 ## Verification
 
-- [Regulator tests](../tests/RegulatorTest.java) check 1,440 time combinations for the four indicators. [Playback tests](../tests/FlowTest.java) check the two formats and simulated transfers.
+- [Regulator tests](../tests/RegulatorTest.java) check 1,440 time combinations for the four indicators. [Playback tests](../tests/FlowTest.java) check all three formats and simulated transfers.
 - [Crown fixtures](../tests/CrownFaceTest.java) use synthetic stripes with artificial type values. They test resource preservation and rejection of invalid inputs. Never send a fixture to a watch.
 - The Android 14 workflow checks the default preview, disconnected install message and the separate Classic preview.
 - Physical checks remain open. For Four dials, verify the hour and minute pairs across a rollover and after waking the screen. For a previously saved layout, check the pivot and movement of each hand. Record the model, firmware and observations without personal identifiers.

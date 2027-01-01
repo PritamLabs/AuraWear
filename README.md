@@ -5,7 +5,7 @@
 **An Android companion for the Fastrack Optimus 2 Pro**
 
 [![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml)
-[![Pre-release](https://img.shields.io/badge/pre--release-0.1.71-BE9DFB)](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.71)
+[![Pre-release](https://img.shields.io/badge/pre--release-0.1.72-BE9DFB)](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.72)
 ![Android 12 and newer](https://img.shields.io/badge/Android-12%2B-8AE9BD)
 [![GPL version 3 only](https://img.shields.io/badge/license-GPL--3.0--only-9984CE)](LICENSE)
 
@@ -16,14 +16,14 @@
   <img src="docs/motion/PetalMoon.webp" width="23%" alt="Petal Moon, cherry blossoms and birds in flight">
 </p>
 
-[**Download the signed APK**](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.71/AuraWear-0.1.71.apk) · [Release notes](docs/0.1.71.md) · [Set up your watch](#connect-your-watch) · [Build and test](#build-and-test)
+[**Download the signed APK**](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.72/AuraWear-0.1.72.apk) · [Release notes](docs/0.1.72.md) · [Set up your watch](#connect-your-watch) · [Build and test](#build-and-test)
 
 </div>
 
-Explore 106 watch faces, put your own photos on the dial and keep activity history on your phone. Aura Wear connects over Bluetooth Low Energy and works offline. The four loops above show decoded animation frames with a sample clock. Actual playback depends on the watch firmware.
+Explore 106 watch faces, put your own photos on the dial and keep activity history on your phone. Aura Wear connects over Bluetooth Low Energy and works offline. The four loops above show decoded Fluid frames with a sample clock. Actual playback depends on the watch firmware.
 
 > [!IMPORTANT]
-> **0.1.71 is an experimental release.** The only supported watch is the Fastrack Optimus 2 Pro. The built-in Crown option uses four pointers. Single-centre Classic hands remain a phone preview on a clean install. The faster watch timing still needs hardware testing.
+> **0.1.72 is an experimental release.** The only supported watch is the Fastrack Optimus 2 Pro. The built-in Crown option uses four pointers. Single-centre Classic hands remain a phone preview on a clean install. The faster watch timing still needs hardware testing.
 
 ## Choose a face
 
@@ -37,14 +37,20 @@ Go to **Settings → Face store**. The gallery has 56 Digital and 50 Crown desig
 
 | Design | What you can change | What you need |
 | --- | --- | --- |
-| [13 new or reworked digital faces](docs/0.1.71.md) | Framing, size, position, colour and minute markers | Tap **Edit face** to change one design |
+| [13 digital faces with automatic framing](docs/0.1.72.md) | Framing, size, position, colour, lighting and motion | Tap **Edit face** to change one design |
 | Crown · Four dials | Animated background and live hour and minute pointers | Tap **Install animation** for the built-in version |
 | Crown · Classic | Three hands with one pivot | Phone preview on a clean install. A layout previously confirmed for this watch stays available. |
 | Custom photo | Picture, framing and clock colour | A camera shot, a selected image or studio art |
 
-**No template file is needed.** Aura Wear creates all seven clock layouts offline. The watch draws the time independently. On the 13 featured faces the numerals brighten and fade in the phone preview. The watch uses a fixed ink with animated highlights beside the clock. **Restore matched settings** brings back the default upper-centre position, framing and colours for one design.
+**No template file is needed.** Aura Wear builds all seven clock layouts offline. The watch draws the time independently. **Clock light** adds a moving gradient to the clock on the phone and a reflection behind the fixed-colour clock on the watch. **Fitted** framing adjusts the image to the subject and clock position. Use **Restore matched settings** to reset just the open design.
 
-**Playback** starts with 16 frames at a requested interval of 100 ms. Fitting more frames into the same storage budget can soften fine details. If the watch skips frames, rejects the package or looks less sharp, turn on **Original playback** for that face and reinstall. The original setting uses ten frames at 200 ms.
+**Playback speed** is saved per face. Open **Edit face**, **Clock & markers** or **Playback** to compare the options. **Preview watch timing** simulates the frame intervals on the phone. Install the face again to change the speed on your watch.
+
+| Mode | Frames per loop | Requested interval | When to use it |
+| --- | ---: | ---: | --- |
+| Smooth | 16 | 100 ms | Start here for a balance of motion and detail |
+| Fluid | 20 | 80 ms | Try a smoother loop if the watch can keep up |
+| Original | 10 | 200 ms | Try this if you see skips, lost detail or a rejected transfer |
 
 **Four dials** shows two hour digits above two minute digits. Each pointer moves clockwise from zero at the top. Choose **Preview classic hands** to see the phone version with three hands. [How Crown works](docs/classic.md).
 
@@ -58,7 +64,7 @@ Go to **Settings → Face store**. The gallery has 56 Digital and 50 Crown desig
   <img src="docs/screens/Connect.png" width="31%" alt="Watch search and Bluetooth diagnostics">
 </p>
 
-1. Download **AuraWear-0.1.71.apk** from the [release assets](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.71). Install the APK from your Android file manager. Builds signed with the release key since 0.1.25 can update in place. If Android reports a signature conflict, preserve the installed app and its data. [Check the signing identity](docs/release.md).
+1. Download **AuraWear-0.1.72.apk** from the [release assets](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.72). Install the APK from your Android file manager. Builds signed with the release key since 0.1.25 can update in place. If Android reports a signature conflict, preserve the installed app and its data. [Check the signing identity](docs/release.md).
 2. Open **Connect** and scan for your own Optimus 2 Pro. Confirm the device before pairing. Bluetooth calling uses a separate connection.
 3. Open **Fitness → Sync health** for saved activity, heart rate, oxygen and stress readings. Sleep duration has its own read command. History compares successive saves on the same watch and retains the last valid values after a failed read.
 4. Open **Device** to choose optional app alerts, quick replies and weather alerts. All three start off. Connecting and installing faces work without notification access.

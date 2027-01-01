@@ -267,7 +267,7 @@ jobs:
             fi
             adb exec-out screencap -p > "out/screens/$tab.png"
           done
-          screens=(Home Device SyncOptions Fitness Alerts Settings Crown FourDials Connect Sleep Features)
+          screens=(Home Device SyncOptions Fitness Alerts Settings Crown ClassicSetup FourDials Connect Sleep Features)
           for screen in "${screens[@]}"; do test -s "out/screens/$screen.png"; done
           test "$(sha256sum out/screens/*.png | cut -d' ' -f1 | sort -u | wc -l)" -eq "${#screens[@]}"
       - name: Verify disconnected lower button test

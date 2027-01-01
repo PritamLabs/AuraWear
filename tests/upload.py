@@ -36,7 +36,7 @@ import java.nio.*;
 import java.nio.file.*;
 import java.util.*;
 import android.bluetooth.*;
-final class Signature{static String[] names=new String[100];static{names[51]="Voyager";names[52]="Apollo";}}
+final class Signature{static String[] names=new String[100];static{names[5]="Moonrise";names[51]="Voyager";names[52]="Apollo";}}
 final class TgSession {
  boolean available(){return true;}
  int level=87;boolean fileSubscribed=true,locating;
@@ -94,8 +94,11 @@ class Simulate {
   assert w.tg.last[2]==1&&w.tg.last[7]==1&&A9504.buffer(w.tg.last).getInt(3)==target;
  }
  static void run(byte[] b,boolean second,boolean stall){
-  int id=second?52:51;
-  assert u.check()==null&&!w.busy&&!u.active();u.start(b,id);
+  run(b,second,stall,null);
+ }
+ static void run(byte[] b,boolean second,boolean stall,CrownFace donor){
+  int id=donor==null?(second?52:51):5;
+  assert u.check()==null&&!w.busy&&!u.active();u.start(b,id,null,donor);
   if(u.mtu==0)u.negotiated(185,0);
   assert w.busy&&u.active()&&u.flow.motion&&u.flow.confirmed==0;
   reply(profile);reply(second?active:clean);
@@ -112,6 +115,7 @@ class Simulate {
   assert !u.active()&&u.completed==null&&!w.busy&&w.timers.isEmpty()&&u.check()==null;
   String report=w.syncPrefs.getString("dialMotionReport","");
   assert report.contains(Signature.names[id])&&report.contains("FINISH 1")&&report.contains(second?"inactive":"active");
+  if(donor!=null)assert report.contains("Classic")&&!report.contains("Four dials");
   System.out.println("Saved result for "+Signature.names[id]+" • "+sent+" B • clean session");
  }
  static int stream(DialFlow f,byte[] b,boolean stall){
@@ -185,6 +189,14 @@ class Simulate {
   u.start(crown,51);assert !w.busy&&!u.active()&&w.tg.ops==0;
   u.start(crown,3);assert u.active()&&u.animation==3&&u.prepared==crown;
   u.stop("Cancelled before any file or slot command");
+  w=new WatchLink();u=new DialUpload(w);
+  CrownFace original=CrownFace.inspect(CrownFaceTest.fixture());
+  byte[] classic=original.animate(RepeatInstallTest.pixels(0),new int[262*262],RepeatInstallTest::pixels);
+  u.start(classic,5);assert !w.busy&&!u.active()&&w.tg.ops==0;
+  u.start(classic,51,null,original);assert !w.busy&&!u.active()&&w.tg.ops==0;
+  u.start(first,5,null,original);assert !w.busy&&!u.active()&&w.tg.ops==0;
+  u.start(crown,5,null,original);assert !w.busy&&!u.active()&&w.tg.ops==0;
+  run(classic,false,false,original);run(classic,true,false,original);
   w=new WatchLink();u=new DialUpload(w);
   byte[] photo=MotionFixture.still(false);
   u.start(photo,-1,"tiny");u.negotiated(185,0);reply(profile);reply(clean);
@@ -279,7 +291,7 @@ with TemporaryDirectory() as tmp:
         f.parent.mkdir(exist_ok=True, parents=True)
         f.write_text(source)
     files = ["A9504.java", "CrownFace.java", "OfflineFace.java", "Regulator.java", "DialFlow.java", "DialUpload.java", "DialFile.java",
-             "tests/MotionFixture.java", "tests/MotionTransferTest.java", "tests/ActiveSlotTest.java",
+             "tests/MotionFixture.java", "tests/CrownFaceTest.java", "tests/MotionTransferTest.java", "tests/ActiveSlotTest.java",
              "tests/DialTest.java", "tests/RepeatInstallTest.java"]
     run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-encoding", "UTF-8", "-d", tmp,
          *[str(root / f) for f in files], *stubs], cwd=tmp, check=True)

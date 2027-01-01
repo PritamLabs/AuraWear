@@ -6,9 +6,9 @@ Use [private vulnerability reporting](https://github.com/PritamLabs/AuraWear/sec
 
 ## What the app can access
 
-- Aura Wear 0.1.70 omits the Internet permission and disables Android app backup. Saved health history is stored locally by watch. Privileged processes may still be able to read phone data.
+- Aura Wear 0.1.71 omits the Internet permission and disables Android app backup. Saved health history is stored locally by watch. Privileged processes may still be able to read phone data.
 - **Device notifications**, **Quick replies** and **Weather sync** start off. Android notification access allows the listener to see notifications. App alerts forward a selected app’s name with a generic message. Quick replies require confirmation on the phone. Weather uses a selected app’s notification for temperature. Revoke access in Android settings to disable the listener.
-- File selection uses the Android document picker. Classic setup checks a file locally and keeps an approved copy in private storage for the connected watch. **Forget saved layout** removes that copy. Use only trusted layouts already tested on your watch. The parser cannot prove how a watch will interpret the file.
+- Digital, photo layouts and Crown use the built-in generator. Install animation never opens a file picker. Photo and artwork import still use the Android document picker. A previously confirmed Classic copy stays private to the paired watch. **Forget saved layout** removes the local copy.
 - Copied Bluetooth reports can include a watch name, address fragments and device status. Inspect reports before sharing. Never publish raw device logs, notification contents, personal measurements, private face files or signing credentials.
 
 ## Install a genuine release

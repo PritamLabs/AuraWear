@@ -1,17 +1,17 @@
 # Release checks
 
-**Aura Wear 0.1.70** · Android 12+ · `in.aurawear.lab` · version code 75
+**Aura Wear 0.1.71** · Android 12+ · `in.aurawear.lab` · version code 76
 
-Install [the signed APK](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.70) from the release assets. Download the companion checksum in the same directory to verify the exact file.
+Install [the signed APK](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.71) from the release assets. Download the companion checksum in the same directory to verify the exact file.
 
 ```sh
-sha256sum -c AuraWear-0.1.70.apk.sha256
-"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs AuraWear-0.1.70.apk
+sha256sum -c AuraWear-0.1.71.apk.sha256
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs AuraWear-0.1.71.apk
 ```
 
 | Check | SHA-256 |
 | --- | --- |
-| APK file for 0.1.70 | `03f79ff10e8092d17580c6dca070dc44c2b6e75e7b3fcb93321754019fea4f56` |
+| APK file for 0.1.71 | `8d42bf9d6c4221b5e4de4b6966ffbba33d218c9980e77ec17e57979ca31cbf70` |
 | Release signer since 0.1.25 | `0e0626183455f10bc34eddafbdbb48c922022d9fee25c52787535b56a9818a11` |
 
 A matching certificate is required for an in-place update. The archived 0.1.24 test certificate is different. If an update fails, preserve app data, compare the installed certificate and check the version code. Uninstalling or clearing storage can erase local history.

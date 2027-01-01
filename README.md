@@ -5,46 +5,48 @@
 **An Android companion for the Fastrack Optimus 2 Pro**
 
 [![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml)
-[![Pre-release](https://img.shields.io/badge/pre--release-0.1.70-BE9DFB)](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.70)
+[![Pre-release](https://img.shields.io/badge/pre--release-0.1.71-BE9DFB)](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.71)
 ![Android 12 and newer](https://img.shields.io/badge/Android-12%2B-8AE9BD)
 [![GPL version 3 only](https://img.shields.io/badge/license-GPL--3.0--only-9984CE)](LICENSE)
 
 <p>
   <img src="docs/motion/Phoenix.webp" width="23%" alt="Phoenix, gold clock above fiery wings">
-  <img src="docs/motion/Mahadev.webp" width="23%" alt="Mahadev, ice-blue time below the portrait">
-  <img src="docs/motion/Bamboo.webp" width="23%" alt="Bamboo, waving panda with a mint clock">
-  <img src="docs/motion/Ronin.webp" width="23%" alt="Ronin, peach clock over an eclipse">
+  <img src="docs/motion/ScarletSky.webp" width="23%" alt="Scarlet Sky, a traveller under a red moon">
+  <img src="docs/motion/PrismEyes.webp" width="23%" alt="Prism Eyes, colour-shifting eyes under a mint clock">
+  <img src="docs/motion/PetalMoon.webp" width="23%" alt="Petal Moon, cherry blossoms and birds in flight">
 </p>
 
-[**Download the signed APK**](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.70/AuraWear-0.1.70.apk) · [Release notes](docs/0.1.70.md) · [Set up your watch](#connect-your-watch) · [Build and test](#build-and-test)
+[**Download the signed APK**](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.71/AuraWear-0.1.71.apk) · [Release notes](docs/0.1.71.md) · [Set up your watch](#connect-your-watch) · [Build and test](#build-and-test)
 
 </div>
 
-Explore 103 watch faces, put your own photos on the dial and keep activity history on your phone. Aura Wear connects over Bluetooth Low Energy and works offline. The four loops above show decoded animation frames with a sample clock. Actual playback depends on the watch firmware.
+Explore 106 watch faces, put your own photos on the dial and keep activity history on your phone. Aura Wear connects over Bluetooth Low Energy and works offline. The four loops above show decoded animation frames with a sample clock. Actual playback depends on the watch firmware.
 
 > [!IMPORTANT]
-> **0.1.70 is an experimental release.** The only supported watch is the Fastrack Optimus 2 Pro. Classic three-hand installation still needs a compatible original layout and testing on a physical watch.
+> **0.1.71 is an experimental release.** The only supported watch is the Fastrack Optimus 2 Pro. The built-in Crown option uses four pointers. Single-centre Classic hands remain a phone preview on a clean install. The faster watch timing still needs hardware testing.
 
 ## Choose a face
 
 <p align="center">
-  <img src="docs/screens/Store.png" width="31%" alt="Digital gallery with Phoenix, Mahadev, Night Drive and Bamboo">
+  <img src="docs/screens/Store.png" width="31%" alt="Digital gallery with Phoenix, Scarlet Sky, Prism Eyes and Petal Moon">
   <img src="docs/screens/Live.png" width="31%" alt="Phoenix preview, face editor and Install animation button">
-  <img src="docs/screens/Crown.png" width="31%" alt="Moonrise with classic hands and the separate Four dials option">
+  <img src="docs/screens/FourDials.png" width="31%" alt="Moonrise with four pointers and the Install animation action">
 </p>
 
-Go to **Settings → Face store**. The gallery has 53 Digital and 50 Crown designs. A star saves a favourite in **My Watch faces**. Existing bookmarks still open the ten designs retired from Explore.
+Go to **Settings → Face store**. The gallery has 56 Digital and 50 Crown designs. A star saves a favourite in **My Watch faces**. Existing bookmarks still open the ten designs retired from Explore.
 
 | Design | What you can change | What you need |
 | --- | --- | --- |
-| [Ten new digital faces](docs/0.1.69.md) | Crop, clock size, position, colour and minute markers | Built-in layouts. No ZIP required. |
+| [13 new or reworked digital faces](docs/0.1.71.md) | Framing, size, position, colour and minute markers | Tap **Edit face** to change one design |
+| Crown · Four dials | Animated background and live hour and minute pointers | Tap **Install animation** for the built-in version |
+| Crown · Classic | Three hands with one pivot | Phone preview on a clean install. A layout previously confirmed for this watch stays available. |
 | Custom photo | Picture, framing and clock colour | A camera shot, a selected image or studio art |
-| Crown · Classic | Animated background with the original layout’s three hand layers | A compatible file already tested on this watch. Without it the phone preview still works. |
-| Crown · Four dials | Four live pointers that represent the four time digits | Select **Preview Four dials** explicitly. No ZIP required. |
 
-**Digital** uses ten 466 × 466 frames per scene. The watch draws the time separately. Open **Edit face** to adjust one design or **Restore matched settings** to recover its defaults. If the watch shows the wrong time, check **Settings → Watch date & time**.
+**No template file is needed.** Aura Wear creates all seven clock layouts offline. The watch draws the time independently. On the 13 featured faces the numerals brighten and fade in the phone preview. The watch uses a fixed ink with animated highlights beside the clock. **Restore matched settings** brings back the default upper-centre position, framing and colours for one design.
 
-**Classic** opens a local file check on the first **Install animation** tap. The check can reject broken or digital layouts. It cannot verify that the hands move. The app keeps a confirmed layout privately per watch and never converts a Classic selection to digits. [See the limits and test procedure](docs/classic.md).
+**Playback** starts with 16 frames at a requested interval of 100 ms. Fitting more frames into the same storage budget can soften fine details. If the watch skips frames, rejects the package or looks less sharp, turn on **Original playback** for that face and reinstall. The original setting uses ten frames at 200 ms.
+
+**Four dials** shows two hour digits above two minute digits. Each pointer moves clockwise from zero at the top. Choose **Preview classic hands** to see the phone version with three hands. [How Crown works](docs/classic.md).
 
 **Before a transfer**, check the selected slot ID. Prefer an empty slot. Confirming a replacement removes the previous face first, so an interrupted transfer can leave the slot empty.
 
@@ -56,7 +58,7 @@ Go to **Settings → Face store**. The gallery has 53 Digital and 50 Crown desig
   <img src="docs/screens/Connect.png" width="31%" alt="Watch search and Bluetooth diagnostics">
 </p>
 
-1. Download **AuraWear-0.1.70.apk** from the [release assets](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.70). Install the APK from your Android file manager. Builds signed with the release key since 0.1.25 can update in place. If Android reports a signature conflict, preserve the installed app and its data. [Check the signing identity](docs/release.md).
+1. Download **AuraWear-0.1.71.apk** from the [release assets](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.71). Install the APK from your Android file manager. Builds signed with the release key since 0.1.25 can update in place. If Android reports a signature conflict, preserve the installed app and its data. [Check the signing identity](docs/release.md).
 2. Open **Connect** and scan for your own Optimus 2 Pro. Confirm the device before pairing. Bluetooth calling uses a separate connection.
 3. Open **Fitness → Sync health** for saved activity, heart rate, oxygen and stress readings. Sleep duration has its own read command. History compares successive saves on the same watch and retains the last valid values after a failed read.
 4. Open **Device** to choose optional app alerts, quick replies and weather alerts. All three start off. Connecting and installing faces work without notification access.
@@ -72,10 +74,10 @@ Go to **Settings → Face store**. The gallery has 53 Digital and 50 Crown desig
 <p align="center">
   <img src="docs/screens/Fitness.png" width="31%" alt="Fitness tools before the first sync">
   <img src="docs/screens/Alerts.png" width="31%" alt="Walk mode and wrist reminders">
-  <img src="docs/screens/FourDials.png" width="31%" alt="Four dials preview">
+  <img src="docs/screens/Crown.png" width="31%" alt="Classic phone preview with a return to Four dials">
 </p>
 
-Captured on a clean emulator without a paired device or personal measurements. [Classic setup](docs/screens/ClassicSetup.png) · [Custom faces](docs/screens/Custom.png) · [Framing](docs/screens/Frame.png)
+Captured on a clean emulator without a paired device or personal measurements. [Install while disconnected](docs/screens/OfflineInstall.png) · [Custom faces](docs/screens/Custom.png) · [Framing](docs/screens/Frame.png)
 
 </details>
 
@@ -89,7 +91,7 @@ python3 tests/archive.py
 python3 tests/permissions.py
 ```
 
-For Android builds install SDK platform 35, Build Tools 35.0.0, Bash, zip, unzip and curl. Set `ANDROID_HOME` to the SDK directory, or set `ANDROID_JAR` and `BUILD_TOOLS` directly. Run `bash test.sh` to test, compile, align and verify `out/emulator-only.apk`. That build uses a disposable key. Release signing stays outside CI. The [verification workflow](.github/workflows/verify.yml) also checks in-place upgrades, renders 113 designs including saved legacy IDs and captures the Android 14 screens.
+For Android builds install SDK platform 35, Build Tools 35.0.0, Bash, zip, unzip and curl. Set `ANDROID_HOME` to the SDK directory, or set `ANDROID_JAR` and `BUILD_TOOLS` directly. Run `bash test.sh` to test, compile, align and verify `out/emulator-only.apk`. That build uses a disposable key. Release signing stays outside CI. The [verification workflow](.github/workflows/verify.yml) also checks in-place upgrades, renders 116 designs including saved legacy IDs and captures the Android 14 screens.
 
 ## Privacy and project direction
 

@@ -2,145 +2,101 @@
 
 # Aura Wear
 
-An open-source Android smartwatch companion developed by **PritamLabs**.
+**An Android companion for the Fastrack Optimus 2 Pro**
 
-Currently supports **Fastrack Optimus 2 Pro only**. Support for other smartwatch models and brands is planned for future updates.
+[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml)
+[![Pre-release](https://img.shields.io/badge/pre--release-0.1.70-BE9DFB)](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.70)
+![Android 12 and newer](https://img.shields.io/badge/Android-12%2B-8AE9BD)
+[![GPL version 3 only](https://img.shields.io/badge/license-GPL--3.0--only-9984CE)](LICENSE)
 
-[![Verify](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml/badge.svg)](https://github.com/PritamLabs/AuraWear/actions/workflows/verify.yml)
-[![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-8B5CF6)](LICENSE)
-![Android](https://img.shields.io/badge/Android-12%2B-3DDC84)
-![Source](https://img.shields.io/badge/source-0.1.69%20experimental-8B5CF6)
+<p>
+  <img src="docs/motion/Phoenix.webp" width="23%" alt="Phoenix, gold clock above fiery wings">
+  <img src="docs/motion/Mahadev.webp" width="23%" alt="Mahadev, ice-blue time below the portrait">
+  <img src="docs/motion/Bamboo.webp" width="23%" alt="Bamboo, waving panda with a mint clock">
+  <img src="docs/motion/Ronin.webp" width="23%" alt="Ronin, peach clock over an eclipse">
+</p>
 
-[Features](#features) · [Compatibility](#compatibility) · [Download](#download) · [Project direction](#project-direction) · [Build and test](#build-and-test) · [Contribute](CONTRIBUTING.md)
+[**Download the signed APK**](https://github.com/PritamLabs/AuraWear/releases/download/v0.1.70/AuraWear-0.1.70.apk) · [Release notes](docs/0.1.70.md) · [Set up your watch](#connect-your-watch) · [Build and test](#build-and-test)
 
 </div>
 
-Aura Wear explores local-first smartwatch interoperability over Bluetooth Low Energy (BLE), combining personal health history, device tools and expressive watch-face design in one Android app. It is independent of the manufacturer and does not include the manufacturer's APK.
+Explore 103 watch faces, put your own photos on the dial and keep activity history on your phone. Aura Wear connects over Bluetooth Low Energy and works offline. The four loops above show decoded animation frames with a sample clock. Actual playback depends on the watch firmware.
 
 > [!IMPORTANT]
-> Aura Wear is experimental. Recent source changes require physical watch validation. The archived APK is not the latest source build.
+> **0.1.70 is an experimental release.** The only supported watch is the Fastrack Optimus 2 Pro. Classic three-hand installation still needs a compatible original layout and testing on a physical watch.
 
-## Features
+## Choose a face
 
-| Area | Capabilities |
-| --- | --- |
-| Health | Saved activity, heart rate, SpO₂, sleep and experimental stress readings; local history and trends |
-| Connectivity | BLE pairing, reconnect handling, scheduled reads and battery refresh |
-| Watch faces | 103 gallery designs (50 Crown and 53 Digital), custom artwork, PNG and MP4 export |
-| A9504 experiments | Native digital clock on custom backgrounds; experimental ten-frame motion transfer |
-| Wrist tools | Walk sessions, reminders, test alerts and manual clock sync |
-| Interface | Material 3, violet glass navigation, live previews and reduced-motion support |
-| Privacy | Local per-watch records, diagnostic guidance and explicit confirmation for destructive face operations |
-
-## Compatibility
-
-The motion editor targets the Fastrack Optimus 2 Pro (FT_A9504) and its 466 × 466 round display. Go to **Settings → Face store → Digital**. The first ten designs use local WebP frames with an independent digital clock. [See the editor and transfer notes](docs/0.1.69.md).
-
-## Download
-
-The [GitHub releases page](https://github.com/PritamLabs/AuraWear/releases) lists published APKs. Branch versions can be newer. Only install an update signed with the same release certificate. The archived 0.1.24 test build has a different signer.
-
-## Project direction
-
-Aura Wear aims to provide a single Android companion for smartwatches from different manufacturers, with an emphasis on device interoperability, customization and local data management.
-
-Fastrack Optimus 2 Pro is the only currently supported model. Support for additional manufacturers and models is planned for future updates, subject to protocol compatibility and device testing.
-
-Long-term development priorities include:
-
-- Multi-brand device support through a modular integration architecture.
-- Custom watch faces, including digital and analog layouts, animated artwork, fonts and colours.
-- Device-specific customization of controls, complications and supported settings.
-- Consistent health data management, notifications and synchronization across supported devices.
-
-Compatibility and available features will vary by model and firmware. Universal support is the project's objective, not a claim of current compatibility.
-
-## Health history
-
-Open Fitness → History → View saved readings. Choose a metric and use Older readings to browse the full local list. Each entry compares with the previous save for the same watch and metric, including across pages. Step counts from different dates are separate totals. A failed sync retains the last valid saved reading with its date; it does not establish a fresh measurement. Reconnecting cannot import another installation’s private database. Keep older apps and their data until migration is available.
-
-## Interface archive
-
-<details>
-<summary>View historical screenshots and navigation reference</summary>
-
-
-<p>
-  <img src="docs/screens/Watch.png" width="31%" alt="My watch on a fresh installation">
-  <img src="docs/screens/Fitness.png" width="31%" alt="Fitness sync controls">
-  <img src="docs/screens/Alerts.png" width="31%" alt="Notification forwarding options">
+<p align="center">
+  <img src="docs/screens/Store.png" width="31%" alt="Digital gallery with Phoenix, Mahadev, Night Drive and Bamboo">
+  <img src="docs/screens/Live.png" width="31%" alt="Phoenix preview, face editor and Install animation button">
+  <img src="docs/screens/Crown.png" width="31%" alt="Moonrise with classic hands and the separate Four dials option">
 </p>
 
-Historical 0.1.24 screenshots, captured on an Android 14 emulator without a paired watch; they do not represent the latest interface. [Settings](docs/screens/Settings.png) · [Connection lab](docs/screens/Lab.png) · [Release notes](docs/0.1.24.md)
+Go to **Settings → Face store**. The gallery has 53 Digital and 50 Crown designs. A star saves a favourite in **My Watch faces**. Existing bookmarks still open the ten designs retired from Explore.
 
+| Design | What you can change | What you need |
+| --- | --- | --- |
+| [Ten new digital faces](docs/0.1.69.md) | Crop, clock size, position, colour and minute markers | Built-in layouts. No ZIP required. |
+| Custom photo | Picture, framing and clock colour | A camera shot, a selected image or studio art |
+| Crown · Classic | Animated background with the original layout’s three hand layers | A compatible file already tested on this watch. Without it the phone preview still works. |
+| Crown · Four dials | Four live pointers that represent the four time digits | Select **Preview Four dials** explicitly. No ZIP required. |
 
-| Tab | What you can do |
-| --- | --- |
-| Watch | Check battery and connection status, locate the watch and inspect calling setup. |
-| Fitness | Sync stored readings and browse per-watch history. Sleep duration has a separate read command. |
-| Alerts | Send a fixed test alert. |
-| Settings | Adjust supported watch controls after pairing. |
-| Lab | Find your watch, confirm its identity and diagnose the Bluetooth connection. |
+**Digital** uses ten 466 × 466 frames per scene. The watch draws the time separately. Open **Edit face** to adjust one design or **Restore matched settings** to recover its defaults. If the watch shows the wrong time, check **Settings → Watch date & time**.
+
+**Classic** opens a local file check on the first **Install animation** tap. The check can reject broken or digital layouts. It cannot verify that the hands move. The app keeps a confirmed layout privately per watch and never converts a Classic selection to digits. [See the limits and test procedure](docs/classic.md).
+
+**Before a transfer**, check the selected slot ID. Prefer an empty slot. Confirming a replacement removes the previous face first, so an interrupted transfer can leave the slot empty.
+
+## Connect your watch
+
+<p align="center">
+  <img src="docs/screens/Home.png" width="31%" alt="Home dashboard and quick actions">
+  <img src="docs/screens/Device.png" width="31%" alt="Device connection, gallery and optional alerts">
+  <img src="docs/screens/Connect.png" width="31%" alt="Watch search and Bluetooth diagnostics">
+</p>
+
+1. Download **AuraWear-0.1.70.apk** from the [release assets](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.70). Install the APK from your Android file manager. Builds signed with the release key since 0.1.25 can update in place. If Android reports a signature conflict, preserve the installed app and its data. [Check the signing identity](docs/release.md).
+2. Open **Connect** and scan for your own Optimus 2 Pro. Confirm the device before pairing. Bluetooth calling uses a separate connection.
+3. Open **Fitness → Sync health** for saved activity, heart rate, oxygen and stress readings. Sleep duration has its own read command. History compares successive saves on the same watch and retains the last valid values after a failed read.
+4. Open **Device** to choose optional app alerts, quick replies and weather alerts. All three start off. Connecting and installing faces work without notification access.
+
+<details>
+<summary>More screens from the Android 14 emulator</summary>
+
+<p align="center">
+  <img src="docs/screens/Studio.png" width="31%" alt="Watch face studio with clock controls">
+  <img src="docs/screens/Photo.png" width="31%" alt="Photo face preview with clock colour and position">
+  <img src="docs/screens/Settings.png" width="31%" alt="Settings with face store, time and motion options">
+</p>
+<p align="center">
+  <img src="docs/screens/Fitness.png" width="31%" alt="Fitness tools before the first sync">
+  <img src="docs/screens/Alerts.png" width="31%" alt="Walk mode and wrist reminders">
+  <img src="docs/screens/FourDials.png" width="31%" alt="Four dials preview">
+</p>
+
+Captured on a clean emulator without a paired device or personal measurements. [Classic setup](docs/screens/ClassicSetup.png) · [Custom faces](docs/screens/Custom.png) · [Framing](docs/screens/Frame.png)
 
 </details>
 
-See [device notes](docs/earlier-notes.md) for pairing behavior and known limitations.
-
-## Getting started
-
-- Only install a matching signed update over the existing app. The application ID is `in.aurawear.lab`. Do not uninstall or clear storage to solve an update error.
-- On first use, open Connect and select your own watch. Android Bluetooth calling is separate from the BLE data link.
-- In Fitness, choose **Sync health** for activity, heart rate, SpO₂ and stress. Use **Read sleep duration** separately. **Read saved stress** reads the most recent usable entry from a watch response. It does not start a sensor.
-- Consecutive identical snapshots are skipped. History is private to the installation, indexed by watch address. The watch record date and phone save time have different meanings. App data and personal measurements are not in this repository.
-
 ## Build and test
 
-For a quick check on Linux, install Python 3 and JDK 17 or 21. The first command runs Java suites and simulations covering Bluetooth sessions, persistence and SQLite history. The second checks archived APKs.
+Use Linux, Python 3 and JDK 17 or 21. The local suites cover session recovery, history, file validation and simulated Bluetooth transfers.
 
 ```sh
 bash tests/local.sh
 python3 tests/archive.py
+python3 tests/permissions.py
 ```
 
-### Android build
+For Android builds install SDK platform 35, Build Tools 35.0.0, Bash, zip, unzip and curl. Set `ANDROID_HOME` to the SDK directory, or set `ANDROID_JAR` and `BUILD_TOOLS` directly. Run `bash test.sh` to test, compile, align and verify `out/emulator-only.apk`. That build uses a disposable key. Release signing stays outside CI. The [verification workflow](.github/workflows/verify.yml) also checks in-place upgrades, renders 113 designs including saved legacy IDs and captures the Android 14 screens.
 
-Use Linux with Bash, zip, Python 3, JDK 17 or 21 including keytool, Android SDK platform 35 and Build Tools 35.0.0. Set ANDROID_HOME to the SDK directory. Alternatively set BUILD_TOOLS to the build tools directory and ANDROID_JAR to the platform jar. The workspace fallback uses sibling android-15 and android-35 folders.
+## Privacy and project direction
 
-```sh
-bash test.sh
-```
+History is local to the app and watch. Reconnecting cannot recover another installation’s private data. Review [privacy and reporting](SECURITY.md) before sharing diagnostics. The app does not perform firmware updates, factory resets or full watch backups.
 
-This runs the local tests, compiles Java and resources, packages the APK and verifies its signature. No Gradle or vendor APK is needed. The local test output is out/emulator-only.apk. Never distribute it. To build without running tests, use bash build.sh.
+PritamLabs is building support for more watches through separate, tested device profiles. Please include the app version, watch model, firmware and reproduction steps in [bug reports](https://github.com/PritamLabs/AuraWear/issues/new/choose).
 
-**Signing matters.** Fresh builds generate a new local test key. A different signing certificate cannot update the installed test app. Run `bash build.sh update` to produce the versioned update APK in `out/` and its checksum. A certificate mismatch stops the build. Use a protected copy of the 0.1.25 release PKCS12 with AURA_KEYSTORE and AURA_STORE_PASS in your local environment for compatible updates. Do not commit the key or password. Check the installed-build signer fingerprint against docs/continuity.md before distributing. The old test certificate is archived for reference.
+[Contributor guide](CONTRIBUTING.md) · [Device notes](docs/earlier-notes.md) · [Maintainer notes](docs/continuity.md) · [Release checks](docs/release.md)
 
-## Architecture
-
-- Main, Face, GlassPager and Swipe implement the interface. AudioPanel monitors Android call profiles.
-- WatchLink owns the foreground connection, retries and notification delivery. TgSession serializes requests. Health and Metric parse and format readings. HealthLog stores successful snapshots.
-- WatchSettings contains the user-confirmed controls. Relay handles opt-in Android notification forwarding. The historical AlertStore is excluded from the APK.
-- tests contains Java fixtures, simulated GATT tests and a SQLite reopen test. See [continuity notes](docs/continuity.md) and [historical notes](docs/earlier-notes.md).
-
-## Validation and limitations
-
-Status, stored SpO₂, heart rate, activity and calling worked in earlier device tests. Saved stress readings remain experimental. Check a fresh result on the watch, sync twice and confirm changed records after reopening. If the watch has no saved stress value, the app does not fabricate a score. This app does not perform firmware updates, resets, or full watch backups.
-
-## Privacy and security
-
-The app stores history on the phone. Treat copied Bluetooth reports as private. Read [security and privacy](SECURITY.md) before sharing diagnostic information.
-
-## Contributing
-
-Device compatibility reports, reproducible bug reports, documentation improvements and tested patches are welcome. Include the app version, watch model, firmware version if known, expected behavior and actual behavior. Remove personal readings and identifiers from diagnostics.
-
-[Contributor guide](CONTRIBUTING.md) · [Open an issue](https://github.com/PritamLabs/AuraWear/issues/new/choose) · [Release checklist](docs/release.md)
-
-## License and credits
-
-Copyright 2026 PritamLabs. Aura Wear is free software distributed under the [GNU General Public License, version 3 only](LICENSE) (SPDX `GPL-3.0-only`), without warranty. Product names belong to their respective owners. The [interoperability notes](docs/earlier-notes.md) describe how device behavior was investigated. The manufacturer’s app is excluded from this repository.
-
-<div align="center">
-
-**Aura Wear · PritamLabs**
-
-</div>
+Created by **Pritam Shil · PritamLabs**. Copyright 2026–2027 PritamLabs. Released under the [GNU General Public License, version 3 only](LICENSE) without warranty. Aura Wear is an independent project. Product names belong to their respective owners.

@@ -1,33 +1,37 @@
-name: Publish 0.1.24 pre-release
+name: Verify published pre-release
 on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency: publish-0-1-24
 jobs:
-  publish:
+  verify:
     if: github.repository == 'PritamLabs/AuraWear' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
-    permissions:
-      contents: write
+    env:
+      APK: AuraWear-0.1.70.apk
+      TAG: v0.1.70
+      EXPECTED: 03f79ff10e8092d17580c6dca070dc44c2b6e75e7b3fcb93321754019fea4f56
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with:
-          persist-credentials: false
-      - name: Check the frozen binary and source
-        run: |
-          set -eo pipefail
-          echo '53e9a7bb5f0895cc418ad472e3d44c3fdcf5298c8e6eab6e4da0c309e19df061  artifacts/AuraWear-0.1.24.apk' | sha256sum -c -
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
-          python3 tests/archive.py
-          bash tests/local.sh
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs artifacts/AuraWear-0.1.24.apk | grep -Fx 'Signer #1 certificate SHA-256 digest: 8ebd96e6075e051db3368db5d29e80cba25f3c54bb7fe1d927d9fd8a8850388e'
-      - name: Publish the checked development APK once
+      - name: Read release files from the public repository
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v0.1.24 >/dev/null 2>&1; then exit 0; fi
-          gh release create v0.1.24 --target "$GITHUB_SHA" --prerelease \
-            --title 'Aura Wear 0.1.24 · Saved stress readings' \
-            --notes-file docs/0.1.24.md artifacts/AuraWear-0.1.24.apk docs/APK-SHA256SUMS
+          set -euo pipefail
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$APK" --pattern "$APK.sha256"
+          printf '%s  %s\n' "$EXPECTED" "$APK" > expected.sha256
+          cmp expected.sha256 "$APK.sha256"
+          sha256sum -c expected.sha256
+      - name: Check the signed package
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          if [ ! -x "$bt/apksigner" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
+          fi
+          "$bt/zipalign" -c 4 "$APK"
+          "$bt/apksigner" verify --verbose --print-certs "$APK" > signers.txt
+          grep -Fx 'Number of signers: 1' signers.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 0e0626183455f10bc34eddafbdbb48c922022d9fee25c52787535b56a9818a11' signers.txt
+          "$bt/aapt2" dump badging "$APK" > manifest.txt
+          grep -F "package: name='in.aurawear.lab' versionCode='75' versionName='0.1.70'" manifest.txt

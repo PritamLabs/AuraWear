@@ -1,29 +1,27 @@
-# Release checklist
+# Release checks
 
-## Release series starting at 0.1.25
+**Aura Wear 0.1.70** · Android 12+ · `in.aurawear.lab` · version code 75
 
-The new signing certificate SHA-256 is `0e0626183455f10bc34eddafbdbb48c922022d9fee25c52787535b56a9818a11`. The package remains in.aurawear.lab. Starting in 0.1.66, Device offers optional Android notification access. All three features start off. No access is required to connect or install faces. It cannot update the old test installation in place. Uninstalling erases private data. Keep release credentials outside the repository and CI. The test certificate below applies only to archived builds.
-
-## 0.1.25 update
-
-Run `bash build.sh update` with the new release key configured locally. Only a matching single signer can produce the update. Verify the standalone APK with `cd out && sha256sum -c AuraWear-0.1.31.apk.sha256`. Do not install a source ZIP, CI archive, or HTML download page. Respect Play Protect warnings and submit incorrect detections to Google for review.
-
-## Existing 0.1.24 test builds
-
-The package is `in.aurawear.lab`, version code 25. For an in-place update, keep the same signing identity and increment the version code. A fresh checkout generates a different local test key. If Android rejects an update, stop and compare certificates. Clearing storage or uninstalling can erase the only copy of local history.
-
-Run these checks from the repository root with Android SDK Build Tools 35.0.0 installed.
+Install [the signed APK](https://github.com/PritamLabs/AuraWear/releases/tag/v0.1.70) from the release assets. Download the companion checksum in the same directory to verify the exact file.
 
 ```sh
-python3 tests/archive.py
-"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs artifacts/AuraWear-0.1.24.apk
+sha256sum -c AuraWear-0.1.70.apk.sha256
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs AuraWear-0.1.70.apk
 ```
 
-Compare the signer SHA-256 with [the recorded fingerprint](continuity.md). For a compatible local build set AURA_KEYSTORE to the protected original PKCS12 path and supply AURA_STORE_PASS privately through the environment. Never print credentials or commit a keystore.
+| Check | SHA-256 |
+| --- | --- |
+| APK file for 0.1.70 | `03f79ff10e8092d17580c6dca070dc44c2b6e75e7b3fcb93321754019fea4f56` |
+| Release signer since 0.1.25 | `0e0626183455f10bc34eddafbdbb48c922022d9fee25c52787535b56a9818a11` |
 
-## Before a stable release
+A matching certificate is required for an in-place update. The archived 0.1.24 test certificate is different. If an update fails, preserve app data, compare the installed certificate and check the version code. Uninstalling or clearing storage can erase local history.
 
-- Choose a dedicated production identity, keep an encrypted offline backup and test recovery. Plan a separate app ID or supported migration before changing the signer. Keep the test and production identities separate.
-- Run the complete Android build and tests on a clean checkout. Verify the final signed package and publish its specific checksum alongside matching source. CI builds use temporary keys and must stay out of distribution.
-- On a supported watch, compare saved readings with the watch, sync twice, reopen history and verify changed entries. Test empty history and a lost connection. Record firmware and pass/fail only.
-- Check notification opt-in and revocation, reconnect, disconnection and update from a prior build with disposable data. Keep experimental features marked until hardware checks pass.
+## Maintainer checklist
+
+1. Increment the manifest version and version code. Update the version labels, signing check, emulator upgrade baseline and release notes.
+2. Run `bash test.sh`, `python3 tests/permissions.py` and `python3 tests/archive.py`. Inspect the **Verify** run on the exact source. It exercises a clean Android 14 emulator, test-key upgrade, gallery, transfer simulations and screenshots. Review the captures before publishing.
+3. Configure `AURA_KEYSTORE` and `AURA_STORE_PASS` privately on a trusted build machine. Run `bash build.sh update`. The script checks for a single matching signer, package, version, alignment and ZIP integrity. Keep signing material and private backups out of Git and CI.
+4. Verify the resulting APK and checksum in `out/`. Publish the signed file and its checksum as a pre-release against the reviewed source commit. Keep any publishing workflow separate from the release tag. Verify the tag, asset size and digest afterwards.
+5. Before calling a build stable, test connection recovery, alert opt-in and revocation, repeated health reads, persistent history, first installation and a face change on the target hardware. Check [Classic hands](classic.md) separately. Record each unresolved device-specific limitation.
+
+The historical APKs in `artifacts/` are retained for archive verification. Their [checksums](APK-SHA256SUMS) and [continuity notes](continuity.md) are separate from current release checks.

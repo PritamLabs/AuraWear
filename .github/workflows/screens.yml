@@ -1,4 +1,4 @@
-name: Capture app screens
+name: Capture current app screens
 on:
   workflow_dispatch:
 permissions:
@@ -12,6 +12,10 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
+      - name: Build the current checkout with a disposable key
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          bash build.sh
       - name: Boot a clean Android 14 emulator
         run: |
           set -eu
@@ -39,27 +43,26 @@ jobs:
           adb shell input keyevent 82
           adb shell wm size 720x1520
           adb shell wm density 280
-      - name: Exercise the archived build without personal data
+      - name: Exercise the current build without personal data
         run: |
           set -eu
-          python3 tests/archive.py
-          adb install -g artifacts/AuraWear-0.1.24.apk
+          adb install -g out/emulator-only.apk
           adb shell am start -W -n in.aurawear.lab/.Main
           sleep 3
-          mkdir -p docs/screens
-          for tab in Watch Fitness Alerts Settings Lab; do
+          mkdir -p out/screens
+          for tab in Home Fitness Alerts Settings Connect; do
             adb shell uiautomator dump /sdcard/view.xml
             adb exec-out cat /sdcard/view.xml > "$RUNNER_TEMP/view.xml"
             python3 tests/tap.py "$RUNNER_TEMP/view.xml" "$tab"
             sleep 1
             adb shell dumpsys activity activities | grep -E 'ResumedActivity.*in.aurawear.lab|topResumedActivity.*in.aurawear.lab'
-            adb exec-out screencap -p > "docs/screens/$tab.png"
+            adb exec-out screencap -p > "out/screens/$tab.png"
           done
-          test "$(sha256sum docs/screens/*.png | cut -d' ' -f1 | sort -u | wc -l)" -eq 5
+          test "$(sha256sum out/screens/*.png | cut -d' ' -f1 | sort -u | wc -l)" -eq 5
       - name: Save emulator screenshots for review
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: android-14-screens
-          path: docs/screens/*.png
+          path: out/screens/*.png
           retention-days: 7
           if-no-files-found: error

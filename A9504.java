@@ -114,13 +114,33 @@ final class A9504 {
  static final int FRAMES=10, INTERVAL=200, STRIDE=198;
  static final int FRAME_SIZE=18+466*(2+STRIDE);
  static final int TABLE=16+4*FRAMES, TRAILER=8+TABLE+FRAMES*FRAME_SIZE;
+ // Both profiles use the same row grammar, absolute bank boundary and relative
+ // frame pointers. An extra six frames cost 132 bytes in the whole package.
+ enum Timing {
+  ORIGINAL(FRAMES,INTERVAL,STRIDE), FLOW(16,100,123);
+  final int count,period,stride,bytes,first,length;
+  Timing(int count,int period,int stride){
+   this.count=count;this.period=period;this.stride=stride;
+   bytes=18+466*(2+stride);first=24+4*count;length=first+count*bytes;
+  }
+ }
+ static Timing timing(byte[] data){
+  if(data==null||data.length<52)throw new IllegalArgumentException("Motion length");
+  int n=data.length-buffer(data).getInt(48);
+  if(n==Timing.FLOW.length)return Timing.FLOW;
+  if(n==Timing.ORIGINAL.length)return Timing.ORIGINAL;
+  throw new IllegalArgumentException("Unknown sample table");
+ }
  // A9504 motion section. Frame pointers are relative to the length word.
  static byte[] motion(byte[] still,java.util.function.IntFunction<int[]> render){
   return motion(still,render,null);
  }
  static byte[] motion(byte[] still,java.util.function.IntFunction<int[]> render,CrownFace crown){
+  return motion(still,render,crown,Timing.ORIGINAL);
+ }
+ static byte[] motion(byte[] still,java.util.function.IntFunction<int[]> render,CrownFace crown,Timing spec){
   check(still,crown);
-  int base=still.length,total=base+TRAILER;
+  int base=still.length,total=base+spec.length;
   if(total>1200000||total>(buffer(still).getShort(8)&65535)*1024||still[14]!=1)
    throw new IllegalArgumentException("Motion budget");
   byte[] data=Arrays.copyOf(still,total);
@@ -128,16 +148,16 @@ final class A9504 {
   data[14]|=2;
   // Retain the original end-of-banks pointer at +48. The transport
   // announces the complete size, and the WF checksum covers both parts.
-  b.putInt(base,TRAILER);b.putInt(base+4,0x2468);
-  b.putInt(base+8,(FRAMES<<15)|1);
-  b.putInt(base+12,(FRAMES-1)*INTERVAL);
+  b.putInt(base,spec.length);b.putInt(base+4,0x2468);
+  b.putInt(base+8,(spec.count<<15)|1);
+  b.putInt(base+12,(spec.count-1)*spec.period);
   int image=b.getInt(52);
-  for(int k=0;k<FRAMES;k++){
-   int pos=base+8+TABLE+k*FRAME_SIZE;
+  for(int k=0;k<spec.count;k++){
+   int pos=base+spec.first+k*spec.bytes;
    b.putInt(base+24+4*k,pos-base);
    System.arraycopy(still,image,data,pos,16);
-   b.putShort(pos+10,(short)STRIDE);
-   paint(b,pos,pos+FRAME_SIZE,render.apply(k));
+   b.putShort(pos+10,(short)spec.stride);
+   paint(b,pos,pos+spec.bytes,render.apply(k));
   }
   b.putInt(4,sum(data));checkMotion(data,base,crown);
   return data;
@@ -148,7 +168,8 @@ final class A9504 {
  }
  static void checkMotion(byte[] data,int base){checkMotion(data,base,null);}
  static void checkMotion(byte[] data,int base,CrownFace crown){
-  if(base<112||base!=data.length-TRAILER||data.length>1200000)
+  Timing spec=timing(data);
+  if(base<112||base!=data.length-spec.length||data.length>1200000)
    throw new IllegalArgumentException("Motion bounds");
   if(crown==null)checkBanks(data,base);
   else{
@@ -156,21 +177,21 @@ final class A9504 {
    crown.verify(data,base);
   }
   ByteBuffer b=buffer(data);
-  if(data[14]!=3||data.length>(b.getShort(8)&65535)*1024||b.getInt(base+8)!=((FRAMES<<15)|1)
-   ||b.getInt(base+12)!=(FRAMES-1)*INTERVAL||b.getLong(base+16)!=0
-   ||b.getInt(base)!=TRAILER||b.getInt(base+4)!=0x2468)
+  if(data[14]!=3||data.length>(b.getShort(8)&65535)*1024||b.getInt(base+8)!=((spec.count<<15)|1)
+   ||b.getInt(base+12)!=(spec.count-1)*spec.period||b.getLong(base+16)!=0
+   ||b.getInt(base)!=spec.length||b.getInt(base+4)!=0x2468)
    throw new IllegalArgumentException("Motion header");
   // Check encoded pixels rather than a moving preview clock or packet metadata.
-  int[] seen=new int[FRAMES];
-  for(int i=0;i<FRAMES;i++){
+  int[] seen=new int[spec.count];
+  for(int i=0;i<spec.count;i++){
    int off=base+b.getInt(base+24+4*i);
-   if(off!=base+8+TABLE+i*FRAME_SIZE)throw new IllegalArgumentException("Frame pointer");
-   if(b.getShort(off+10)!=STRIDE)throw new IllegalArgumentException("Frame stride");
-   checkImage(data,b,off,off+FRAME_SIZE,466);
+   if(off!=base+spec.first+i*spec.bytes)throw new IllegalArgumentException("Frame pointer");
+   if(b.getShort(off+10)!=spec.stride)throw new IllegalArgumentException("Frame stride");
+   checkImage(data,b,off,off+spec.bytes,466);
    int start=off+18+466*2;
    int hash=1;
-   for(int j=start;j<off+FRAME_SIZE;j++)hash=hash*31+data[j];
-   for(int j=0;j<i;j++)if(seen[j]==hash&&samePixels(data,start,off+FRAME_SIZE,(i-j)*FRAME_SIZE))
+   for(int j=start;j<off+spec.bytes;j++)hash=hash*31+data[j];
+   for(int j=0;j<i;j++)if(seen[j]==hash&&samePixels(data,start,off+spec.bytes,(i-j)*spec.bytes))
      throw new IllegalArgumentException("Duplicate animation frames");
    seen[i]=hash;
   }

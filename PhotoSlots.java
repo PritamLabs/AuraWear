@@ -73,7 +73,7 @@ final class PhotoSlots extends PhotoUi {
   status("Preparing photo…","",null);
   new Thread(()->{
    try{
-    A9504 pack=cached!=null?cached:a.studio.readPack(null);
+    A9504 pack=cached!=null?cached:a.studio.readPack();
     Bitmap small=Bitmap.createScaledBitmap(photo,262,262,true);
     byte[] file=pack.custom(layout,DialStudio.pixels(photo),DialStudio.pixels(small));
     A9504.numbersOnly(file);

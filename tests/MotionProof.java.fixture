@@ -18,11 +18,11 @@ public class MotionProof extends android.app.Activity {
   Calendar cal=Calendar.getInstance();cal.set(2026,6,18,10,8,25);
   Bitmap a=Bitmap.createBitmap(256,256,Bitmap.Config.ARGB_8888),b=a.copy(Bitmap.Config.ARGB_8888,true);
   Set<Integer> hashes=new HashSet<>(),fonts=new HashSet<>();
-  Bitmap review=Bitmap.createBitmap(1920,768,Bitmap.Config.ARGB_8888);
+  Bitmap review=Bitmap.createBitmap(1920,1152,Bitmap.Config.ARGB_8888);
   Canvas sheet=new Canvas(review);sheet.drawColor(0xff0c0d11);
-  int[] feature={103,104,105,106,107,108,109,110,111,112};
+  int[] feature={103,104,105,106,107,108,109,110,111,112,113,114,115};
   int[] px=new int[256*256];
-  if(Signature.names.length!=113||new HashSet<>(Arrays.asList(Signature.names)).size()!=113)throw new AssertionError();
+  if(Signature.names.length!=116||new HashSet<>(Arrays.asList(Signature.names)).size()!=116)throw new AssertionError();
   Bitmap stamp=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
   Canvas stampCanvas=new Canvas(stamp);
   stampCanvas.translate(233,233);
@@ -43,17 +43,18 @@ public class MotionProof extends android.app.Activity {
    if(a.sameAs(b)||!hashes.add(Arrays.hashCode(px)))throw new AssertionError("Static or duplicate "+i);
    try(FileOutputStream out=new FileOutputStream(new File(dir,"face"+(100+i)+".png"))){a.compress(Bitmap.CompressFormat.PNG,100,out);}
   }
-  System.out.println("113 unique moving faces passed");
+  System.out.println("116 unique moving faces passed");
   // Use generated banks from a clean install. No Bluetooth or physical playback.
   Bitmap frame=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
   int[] rgb=new int[466*466];
   Canvas canvas=new Canvas(frame);
+  A9504.Timing mode=A9504.Timing.FLOW;
   A9504 fresh=A9504.local(null,new Signature(50)::glyph);
   int[] thumb=new int[262*262];
   try(MotionCanvas renderer=new MotionCanvas();PrintWriter report=new PrintWriter(new File(dir,"voyager.txt"))){
    int[] reference=new int[rgb.length],next=new int[rgb.length];
    int minPixels=rgb.length;
-   report.println("791 transparent overlays passed");
+   report.println("812 transparent overlays passed");
    for(int id=0;id<Signature.names.length;id++){
     Signature art=new Signature(id);
     if(art.frames!=null)art.frames.load(source,1,()->false);
@@ -61,8 +62,8 @@ public class MotionProof extends android.app.Activity {
     int layout=id<50?6:art.layout();
     // Test background motion by itself. A ticking phone clock must not
     // make the animation look valid when the underlying frames are static.
-    int ink=art.frames!=null?art.frames.theme.ink:art.ember==null?art.a:Color.WHITE;
-    int[] pristine=renderer.render(art,0,layout,ink,false).clone();
+    int ink=id<50?WatchArt.mix(art.a,-1,.22f):art.frames!=null?art.frames.theme.ink:art.ember==null?art.a:Color.WHITE;
+    int[] pristine=renderer.render(art,0,layout,ink,false,false,mode).clone();
     byte[] seed=fresh.custom(layout,pristine,thumb);
     A9504.numbersOnly(seed);
     if(id>=50){
@@ -76,16 +77,17 @@ public class MotionProof extends android.app.Activity {
      }
      if(!fonts.add(shape))throw new AssertionError("Duplicate numeral set "+id);
     }
-    if(id<50)seed=A9504.clock(seed,Color.WHITE,Regulator::pixels);
+    if(id<50)seed=A9504.clock(seed,ink,Regulator::pixels);
     try(FileOutputStream out=new FileOutputStream(new File(dir,"raw"+id+".png"))){
      renderer.frame.compress(Bitmap.CompressFormat.PNG,100,out);
     }
-    byte[] wf=A9504.motion(seed,k->k==0?pristine:renderer.render(art,k,layout,ink,false));
+    byte[] wf=A9504.motion(seed,k->k==0?pristine:renderer.render(art,k,layout,ink,false,false,mode),null,mode);
     if(Regulator.matches(wf)!=(id<50))throw new AssertionError("Wrong clock "+id);
     MotionFixture.read(wf);
+    if(A9504.timing(wf)!=mode||wf.length>1200000)throw new AssertionError("Profile "+id);
     MotionFixture.decode(wf,0,reference);
     if(id>=Ember.NIGHT){
-     for(int k=0;k<A9504.FRAMES;k++){
+     for(int k=0;k<mode.count;k++){
       MotionFixture.decode(wf,k,next);
       frame.setPixels(next,0,466,0,0,466,466);
       art.overlay(canvas,466,466,layout,ink,false,cal,true);
@@ -96,7 +98,7 @@ public class MotionProof extends android.app.Activity {
     }
     Set<Integer> encoded=new HashSet<>();encoded.add(Arrays.hashCode(reference));
     int most=0;
-    for(int k=1;k<A9504.FRAMES;k++){
+    for(int k=1;k<mode.count;k++){
      MotionFixture.decode(wf,k,next);
      if(!encoded.add(Arrays.hashCode(next)))throw new AssertionError("Duplicate decoded image "+id);
      int changed=0;
@@ -111,7 +113,7 @@ public class MotionProof extends android.app.Activity {
     for(int j=0;j<feature.length;j++)if(feature[j]==id){
      frame.setPixels(reference,0,466,0,0,466,466);
      canvas.save();canvas.translate(233,233);art.lettering.clock(canvas,layout,ink,cal,true);canvas.restore();
-     int x=j%5*384+12,y=j/5*384+12;
+     int x=j%5*384+12+(j>=10?384:0),y=j/5*384+12;
      sheet.save();Path cut=new Path();cut.addCircle(x+180,y+180,180,Path.Direction.CW);
      sheet.clipPath(cut);sheet.drawBitmap(frame,null,new Rect(x,y,x+360,y+360),new Paint(3));sheet.restore();
     }
@@ -132,11 +134,11 @@ public class MotionProof extends android.app.Activity {
      art.frames.clear();
     }
     if(Signature.names[id].equals("Voyager"))
-     report.println("Voyager • offline WF • "+A9504.FRAMES+" frames • animation starts at "+A9504.buffer(wf).getInt(48)+" of "+wf.length+" bytes");
+     report.println("Voyager • offline WF • "+mode.count+" frames • animation starts at "+A9504.buffer(wf).getInt(48)+" of "+wf.length+" bytes");
    }
    report.println("Digit banks "+fonts.size()+" • least peak pixel change "+minPixels);
    try(FileOutputStream out=new FileOutputStream(new File(dir,"DigitalGallery.png"))){review.compress(Bitmap.CompressFormat.PNG,100,out);}
-   report.println("113 motion packages • 10 samples each • no phone clock in the frame data");
+   report.println("116 motion packages • 16 samples each • no phone clock in the frame data");
   }
   if(Ember.open(.5f)!=0||Ember.open(0)!=1||Ember.open(1)!=1)throw new AssertionError("Blink");
   LoopVideo.encode(51,new File(dir,"voyager.mp4"),true,n->{});

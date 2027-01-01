@@ -10,7 +10,7 @@ import java.time.*;
 import java.time.format.DateTimeFormatter;
 
 final class DialStudio {
- static final int PHOTO=701,PNG=702,CSV=703,PACK=704,ART=705;
+ static final int PHOTO=701,PNG=702,CSV=703,ART=705;
  int zoom=0,panX=50,panY=50,shade;
  boolean ticks;
  static final String[] layouts={"Upper left","Lower left","Upper centre","Lower centre","Upper right","Lower right","Stacked"};
@@ -76,11 +76,17 @@ final class DialStudio {
  // Isolate a gallery install from the user's unfinished Custom design.
 
  Signature gallery;
+ A9504.Timing timing=A9504.Timing.FLOW;
+ void timing(boolean original){
+  timing=original?A9504.Timing.ORIGINAL:A9504.Timing.FLOW;
+  prefs.edit().putBoolean("face."+gallery.id+".original",original).apply();
+ }
  // One preset for the gallery, both install modes, and the encoded WF banks.
  void preset(Signature sig){
   gallery=sig;signature=prefs.getString("label",DialMark.AURA);
   analog=false;zoom=0;shade=12;
-  if(sig.id<50){layoutIndex=6;clockTone=0;ticks=false;return;}
+  timing=prefs.getBoolean("face."+sig.id+".original",false)?A9504.Timing.ORIGINAL:A9504.Timing.FLOW;
+  if(sig.id<50){layoutIndex=6;clockTone=0;ticks=false;inks=new int[]{WatchArt.mix(sig.a,Color.WHITE,.22f)};return;}
   color=new int[]{0,2,1,3,4,1,2,0,4,3}[Signature.hue(sig.id)];
   ticks=false;
   layoutIndex=sig.layout();
@@ -101,14 +107,13 @@ final class DialStudio {
   if(savedTone>=0&&savedTone<inks.length)clockTone=savedTone;
   ticks=prefs.getBoolean(key+"ticks",ticks);
  }
- final Calendar galleryTime=Calendar.getInstance();
- void liveDigital(Canvas c,int w,int h,float phase){
+ void liveDigital(Canvas c,int w,int h,float phase,Calendar galleryTime,boolean format24,boolean animate){
   if(w<=0||h<=0)return;
-  galleryTime.setTimeInMillis(System.currentTimeMillis());
   gallery.background(c,w,h,phase,layoutIndex,inks[clockTone],ticks);
-  boolean format24=android.text.format.DateFormat.is24HourFormat(a);
-  if(gallery.id<50)gallery.indicators(c,w,h,galleryTime,format24);
-  else gallery.overlay(c,w,h,layoutIndex,inks[clockTone],false,galleryTime,format24);
+  int ink=inks[clockTone];
+  if(animate&&(gallery.id<50||gallery.frames==null||clockTone==STANDARD_INKS.length))ink=WatchArt.breathing(ink,phase);
+  if(gallery.id<50)gallery.indicators(c,w,h,galleryTime,format24,ink);
+  else gallery.overlay(c,w,h,layoutIndex,ink,false,galleryTime,format24);
  }
  // Only the ring, numerals and animated art are rendered into these frames.
  // Live hands must come from the owner's original clock records.
@@ -117,11 +122,11 @@ final class DialStudio {
   try(MotionCanvas renderer=new MotionCanvas()){
    java.util.function.IntFunction<int[]> render=k->{
     if(cancelled.getAsBoolean())throw new java.util.concurrent.CancellationException();
-    return renderer.render(gallery,k,6,Color.WHITE,false,true);
+    return renderer.render(gallery,k,6,Color.WHITE,false,true,timing);
    };
    int[] first=render.apply(0);
    Bitmap thumb=Bitmap.createScaledBitmap(renderer.frame,262,262,true);
-   try{return source.animate(first,pixels(thumb),render);}finally{thumb.recycle();}
+   try{return source.animate(first,pixels(thumb),render,timing);}finally{thumb.recycle();}
   }
  }
  byte[] animation(A9504 source,java.util.function.BooleanSupplier cancelled){
@@ -132,7 +137,7 @@ final class DialStudio {
   try(MotionCanvas renderer=new MotionCanvas()){
    if(cancelled.getAsBoolean())throw new java.util.concurrent.CancellationException();
    int tint=inks[clockTone];
-   int[] first=renderer.render(sig,0,layoutIndex,tint,ticks);
+   int[] first=renderer.render(sig,0,layoutIndex,tint,ticks,false,timing);
    Bitmap thumb=Bitmap.createScaledBitmap(renderer.frame,262,262,true);
    byte[] base;
    try{base=source.custom(layoutIndex,first,pixels(thumb));}finally{thumb.recycle();}
@@ -140,8 +145,8 @@ final class DialStudio {
    base=A9504.clock(base,tint,four?Regulator::pixels:sig::glyph);
    byte[] motion=A9504.motion(base,k->{
     if(cancelled.getAsBoolean())throw new java.util.concurrent.CancellationException();
-    return k==0?first:renderer.render(sig,k,layoutIndex,tint,ticks);
-   });
+    return k==0?first:renderer.render(sig,k,layoutIndex,tint,ticks,false,timing);
+   },null,timing);
    if(!A9504.isMotion(motion)||four!=Regulator.matches(motion))throw new IllegalArgumentException("Wrong clock");
    return motion;
   }
@@ -214,8 +219,6 @@ final class DialStudio {
   LinearLayout tools=a.disclosure(box,"Watch & template settings");
   a.button(tools,"Check watch faces",this::inspect);
   a.txt(tools,"Optimus 2 Pro layouts are built in. No download needed.",14,a.gray);
-  if(packFile().isFile())a.button(tools,"Preview original template",()->{if(analog){note("Select Digital first");return;}prepare(false);});
-  a.button(tools,"Use a saved layout pack (optional)",()->{pending=0;pickPack();});
   a.button(tools,"Last install report",this::lastReport);
   a.button(tools,"Export a gallery video",()->new AlertDialog.Builder(a).setTitle("Save a preview video")
     .setItems(Arrays.stream(MotionTheme.GALLERY).mapToObj(i->Signature.names[i]).toArray(String[]::new),
@@ -261,82 +264,40 @@ final class DialStudio {
    public void onStopTrackingTouch(SeekBar b){prefs.edit().putInt("shade",shade).apply();}
   });
  }
- void pickPack(){
-  launch(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-    .putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/zip","application/x-zip-compressed","application/octet-stream"}),PACK);
- }
- java.io.File packFile(){return new java.io.File(a.getNoBackupFilesDir(),"a9504.zip");}
- int pending;
- synchronized A9504 readPack(Uri uri)throws Exception{
-    if(uri==null)return A9504.local(packFile(),(d,w,h)->raster(0,d,w,h));
-    byte[] bytes;
-    try(java.io.InputStream in=a.getContentResolver().openInputStream(uri)){
-     bytes=A9504.read(in,1600000);
-    }
-    A9504 loaded=new A9504(bytes);
-    if(uri!=null){
-     android.util.AtomicFile dest=new android.util.AtomicFile(packFile());
-     java.io.FileOutputStream out=dest.startWrite();
-     try{out.write(bytes);dest.finishWrite(out);}catch(Exception ex){dest.failWrite(out);throw ex;}
-    }
-    return loaded;
- }
- void loadPack(Uri uri){
-  final Dialog owner=editor;final int action=pending;pending=0;
-  new Thread(()->{
-   try{
-    A9504 loaded=readPack(uri);
-    a.ui.post(()->{if(!a.isDestroyed()&&!a.isFinishing()){pack=loaded;if(editor==owner&&owner.isShowing()&&!analog&&action!=0)confirmPack(pack,layoutIndex,action==1);else note("Template ready");}});
-   }catch(Exception ex){a.ui.post(()->{if(!a.isDestroyed())note(uri==null?"Could not prepare this layout. Try again.":"Unrecognised pack. Your current layout is unchanged.");});}
-  },"Aura-import").start();
- }
- void transfer(){if(!analog)prepare(true);}
- void prepare(boolean custom){
+ A9504 readPack(){return A9504.local(null,(d,w,h)->raster(0,d,w,h));}
+ void transfer(){
+  if(analog)return;
   WatchLink link=WatchLink.current;
   if(link!=null&&link.dial.active()){progress(link);return;}
-  if(pack==null){
-   pending=custom?1:2;
-   loadPack(null);
-   return;
-  }
-  confirmPack(pack,layoutIndex,custom);
+  if(pack==null)pack=readPack();
+  confirmPack(pack,layoutIndex);
  }
  static int[] pixels(Bitmap b){
   int w=b.getWidth();int[] px=new int[w*w];b.getPixels(px,0,w,0,0,w,w);return px;
  }
- void confirmPack(A9504 source,int index,boolean custom){
-  if(!custom&&source.builtIn()){note("No verified original pack. Built-in layouts are ready.");return;}
+ void confirmPack(A9504 source,int index){
   WatchLink link=WatchLink.current;
   android.bluetooth.BluetoothGatt original=link==null?null:link.gatt;
   Bitmap base=Bitmap.createBitmap(466,466,Bitmap.Config.ARGB_8888);
   Canvas canvas=new Canvas(base);canvas.drawColor(Color.BLACK);
-  Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
-  Rect square=new Rect(0,0,466,466);
-  if(custom){
-   backgroundOnly=true;
-   try{paint(canvas,466,466);}finally{backgroundOnly=false;}
-  }else{
-   byte[] image=source.background;
-   canvas.drawBitmap(BitmapFactory.decodeByteArray(image,0,image.length),null,square,brush);
-  }
+  backgroundOnly=true;
+  try{paint(canvas,466,466);}finally{backgroundOnly=false;}
   Bitmap sample=base.copy(Bitmap.Config.ARGB_8888,true);
-  byte[] image=source.styles[index];
   final int type=faceFont,tint=inks[clockTone];
   final Dialog origin=editor;
-  final boolean styled=custom&&(type!=0||tint!=Color.WHITE);
-  if(custom)paint(new Canvas(sample),466,466);
-  else new Canvas(sample).drawBitmap(BitmapFactory.decodeByteArray(image,0,image.length),null,square,brush);
+  final boolean styled=type!=0||tint!=Color.WHITE;
+  paint(new Canvas(sample),466,466);
   ScrollView scroll=new ScrollView(a);
   LinearLayout body=new LinearLayout(a);body.setOrientation(1);
   body.setPadding(a.dp(18),a.dp(6),a.dp(18),a.dp(10));scroll.addView(body);
   ImageView preview=new ImageView(a);preview.setImageBitmap(sample);
   preview.setContentDescription("Approximate template preview");body.addView(preview,-1,a.dp(200));
-  a.txt(body,layouts[index]+"  ·  "+(custom?fontNames[type]:"Original")+" clock",16,a.paper);
+  a.txt(body,layouts[index]+"  ·  "+fontNames[type]+" clock",16,a.paper);
   a.txt(body,styled?"Experimental font or colour. Appearance and installation on this watch are unverified. Check the clock on your watch after installing.":"The watch controls the time format. Position is approximate.",14,styled?a.accent:a.gray);
   a.button(a.disclosure(body,"Save for Fastrack"),"Save background PNG",()->saveForFastrack(base));
   String why=link==null?"Connect your Optimus 2 Pro first":link.dial.check();
   TextView availability=a.txt(body,why==null?"":why,15,a.paper);
-  AlertDialog prompt=new AlertDialog.Builder(a).setTitle(custom?"Install still image":"Original template").setView(scroll)
+  AlertDialog prompt=new AlertDialog.Builder(a).setTitle("Install still image").setView(scroll)
    .setPositiveButton("Check slot",null).setNegativeButton("Back",null).show();
   Button send=prompt.getButton(AlertDialog.BUTTON_POSITIVE);
   send.setEnabled(why==null);final boolean[] started={false};
@@ -353,8 +314,10 @@ final class DialStudio {
    started[0]=true;send.setEnabled(false);send.setText("Preparing…");
    new Thread(()->{
     try{
-     byte[] data=custom?source.custom(index,pixels(base),pixels(Bitmap.createScaledBitmap(base,262,262,true))):source.faces[index].clone();
-     if(custom)A9504.numbersOnly(data);
+     Bitmap thumb=Bitmap.createScaledBitmap(base,262,262,true);
+     byte[] data;
+     try{data=source.custom(index,pixels(base),pixels(thumb));}finally{thumb.recycle();}
+     A9504.numbersOnly(data);
      if(styled)data=A9504.clock(data,tint,type==0?null:(d,w,h)->raster(type,d,w,h));
      final byte[] ready=data;
      A9504.check(ready);
@@ -630,7 +593,6 @@ final class DialStudio {
     }catch(Exception e){note("No supported background. Choose a PNG or JPG instead.");}
    },"Aura-background").start();return;
   }
-  if(code==PACK){loadPack(uri);return;}
   if(code==CSV){
    if(watch==null||!watch.equals(a.savedAddress())){note("Watch changed. Export again.");return;}
    HealthLog.get(a).csv(watch,r,uri,this::note);return;
@@ -657,7 +619,7 @@ final class DialStudio {
  }
  final class Dial extends View{
   Dial(){super(a);setContentDescription("Watch face preview");}
-  protected void onDraw(Canvas c){paint(c,getWidth(),getHeight());if(isShown())postInvalidateDelayed(analog&&a.motion()?50:1000);}
+  protected void onDraw(Canvas c){paint(c,getWidth(),getHeight());if(isShown()&&hasWindowFocus()){if(analog&&a.motion())postInvalidateOnAnimation();else postInvalidateDelayed(1000);}}
  }
  private String signature=DialMark.AURA;
  private final Paint brush=new Paint();

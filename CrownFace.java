@@ -93,11 +93,14 @@ final class CrownFace {
  }
  void save(OutputStream out)throws IOException{out.write(source);}
  byte[] animate(int[] art,int[] thumbnail,java.util.function.IntFunction<int[]> render){
+  return animate(art,thumbnail,render,A9504.Timing.ORIGINAL);
+ }
+ byte[] animate(int[] art,int[] thumbnail,java.util.function.IntFunction<int[]> render,A9504.Timing timing){
   byte[] base=source.clone();ByteBuffer b=A9504.buffer(base);
   A9504.paint(b,b.getInt(52),b.getInt(72),art);
   A9504.paint(b,b.getInt(72),b.getInt(92),thumbnail);
   b.putInt(4,A9504.sum(base));
-  return A9504.motion(base,render,this);
+  return A9504.motion(base,render,this,timing);
  }
  void verify(byte[] data,int end){
   if(end!=source.length||data.length<end)throw new IllegalArgumentException("Crown length");

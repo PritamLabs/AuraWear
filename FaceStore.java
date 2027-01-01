@@ -170,8 +170,8 @@ final class FaceStore {
   final DialStudio digital;boolean four;
   Live(int id,boolean large){
    super(a);face=new Signature(id);big=large;
-   digital=id>=50||big?new DialStudio(a):null;
-   if(digital!=null)digital.preset(face);format24=android.text.format.DateFormat.is24HourFormat(a);
+   four=id<50;digital=new DialStudio(a);
+   digital.preset(face);format24=android.text.format.DateFormat.is24HourFormat(a);
    setContentDescription(Signature.names[id]+" live "+(id<50?"Crown":"Digital"));
   }
   volatile int loadId;
@@ -206,18 +206,21 @@ final class FaceStore {
    }
    boolean animate=a.motion();long ms=System.currentTimeMillis();
    clock.setTimeInMillis(animate?ms:ms/1000*1000);
-   int period=face.period();float phase=animate?(ms%period)/(float)period:0;
-   if(face.id>=50||four)digital.liveDigital(c,getWidth(),getHeight(),phase);
+   int period=digital.timing.count*digital.timing.period;
+   long playback=android.os.SystemClock.uptimeMillis();
+   float phase=animate?(playback%period)/(float)period:0;
+   if(face.id>=50||four)digital.liveDigital(c,getWidth(),getHeight(),phase,clock,format24,animate);
    else face.draw(c,getWidth(),getHeight(),phase,clock,format24);
    if(isShown()&&hasWindowFocus()&&getLocalVisibleRect(visible)){
-    long delay=face.frames!=null?A9504.INTERVAL-ms%A9504.INTERVAL:(big?40:100);
-    postInvalidateDelayed(animate?delay:1000-ms%1000);
+    if(!animate)postInvalidateDelayed(1000-ms%1000);
+    else if(big)postInvalidateOnAnimation();
+    else postInvalidateDelayed(32);
    }
   }
   public void onVisibilityAggregated(boolean visible){super.onVisibilityAggregated(visible);if(visible)invalidate();else stop();}
   public void onWindowFocusChanged(boolean focus){
    super.onWindowFocusChanged(focus);
-   if(focus){if(digital!=null)digital.preset(face);invalidate();}
+   if(focus){if(!big)digital.preset(face);invalidate();}
   }
  }
  void showLive(int id){
@@ -227,32 +230,39 @@ final class FaceStore {
   boolean crown=id<50;
   LinearLayout body=new LinearLayout(a);body.setOrientation(1);int pad=a.dp(18);body.setPadding(pad,a.dp(4),pad,0);
   Live face=new Live(id,true);
-  face.setContentDescription(crown?"Live analog hands":"Live digital time");
+  face.setContentDescription(crown?"Four live pointers":"Live digital time");
   body.addView(face,-1,a.dp(Math.min(268,a.getResources().getConfiguration().screenHeightDp/3)));
-  TextView mode=a.txt(body,crown?"Analog   ·   Live preview":"Digital   ·   10 animated frames",15,a.accent);
+  TextView mode=a.txt(body,"",15,a.accent);
   mode.setGravity(Gravity.CENTER);
+  Runnable caption=()->mode.setText(crown?(face.four?"Four dials   ·   Built in":"Classic hands   ·   Phone preview"):
+    "Digital   ·   "+face.digital.timing.count+" animated frames");
+  caption.run();
   if(crown){
-   mode.setText("Classic hands   ·   Live preview");
-   String info="Needs a tested three-hand layout for this watch. The original hands may differ from the preview.";
-   TextView help=a.txt(body,info,14,a.gray);help.setGravity(Gravity.CENTER);
+   String guide="Top pair for hours, bottom pair for minutes. Count clockwise from 0 at the top. No file needed.";
+   TextView help=a.txt(body,guide,14,a.gray);help.setGravity(Gravity.CENTER);
    Button install=a.button(body,"Install animation",()->{
     if(face.four)a.motionInstall.open(face.digital,true);
     else a.classic.open(face.digital);
    });
    install.setTextColor(Violet.INK);install.setBackground(a.shape(a.accent,26));
-   Button action=a.button(body,"Preview Four dials",()->{});
+   Button action=a.button(body,"Preview classic hands",()->{});
    action.setOnClickListener(v->{
     face.four=!face.four;
-    face.setContentDescription(face.four?"Four live pointers":"Live analog hands");face.invalidate();
-    mode.setText(face.four?"Four dials   ·   Experimental":"Classic hands   ·   Live preview");
-    help.setText(face.four?"Hours above, minutes below. Each pointer shows one digit, clockwise from 0. This separate layout needs no file.":info);
-    action.setText(face.four?"Back to classic hands":"Preview Four dials");
+    boolean saved=!face.four&&a.classic.saved();
+    face.setContentDescription(face.four?"Four live pointers":"Live analog hands");
+    caption.run();face.invalidate();
+    install.setVisibility(face.four||saved?View.VISIBLE:View.GONE);
+    install.setText(face.four?"Install animation":"Install saved hands");
+    if(saved)mode.setText("Classic hands   ·   Saved layout");
+    help.setText(face.four?guide:saved?"Uses the hands confirmed on this watch. They may differ from this preview.":
+      "Classic hands need native watch support. Switch back to install Four dials without a file.");
+    action.setText(face.four?"Preview classic hands":"Back to Four dials");
    });
+   playback(a.disclosure(body,"Playback"),face,caption);
    if(a.classic.saved())a.button(body,"Forget saved layout",a.classic::forget);
-  }
-  else{
+  }else{
    LinearLayout options=a.disclosure(body,face.face.frames==null?"Clock & markers":"Edit face");
-   controls(options,face,id);
+   controls(options,face,id,caption);
    Button install=a.button(body,"Install animation",()->a.motionInstall.open(face.digital,false));
    install.setTextColor(Violet.INK);install.setBackground(a.shape(a.accent,26));
   }
@@ -260,7 +270,17 @@ final class FaceStore {
   new AlertDialog.Builder(a).setTitle(Signature.names[id]).setView(scroll).setPositiveButton("Done",null)
    .setOnDismissListener(d->{if(library)refresh();}).show();
  }
- void controls(LinearLayout options,Live face,int id){
+ void playback(LinearLayout options,Live face,Runnable caption){
+   Switch original=a.toggle();original.setText("Original playback");
+   original.setChecked(face.digital.timing==A9504.Timing.ORIGINAL);
+   original.setOnCheckedChangeListener((v,enabled)->{
+    face.digital.timing(enabled);caption.run();face.invalidate();
+   });
+   options.addView(original,-1,a.dp(48));
+   a.txt(options,"Smooth uses 16 frames and is experimental. If the watch skips or rejects it, use the original 10 frames.",13,a.gray);
+ }
+ void controls(LinearLayout options,Live face,int id){controls(options,face,id,()->{});}
+ void controls(LinearLayout options,Live face,int id,Runnable caption){
    DialStudio design=face.digital;
    String configKey="face."+id+".";
    MotionFrames art=face.face.frames;
@@ -282,11 +302,12 @@ final class FaceStore {
    Switch marks=a.toggle();marks.setText("Minute markers");marks.setChecked(design.ticks);
    marks.setOnCheckedChangeListener((v,on)->{design.ticks=on;design.prefs.edit().putBoolean(configKey+"ticks",on).apply();face.invalidate();});
    options.addView(marks,-1,a.dp(48));
+   playback(options,face,caption);
    if(art!=null)a.button(options,"Restore matched settings",()->{
     SharedPreferences.Editor edit=design.prefs.edit();
-    for(String field:new String[]{"layout","size","ink","crop","ticks"})edit.remove(configKey+field);
+    for(String field:new String[]{"layout","size","ink","crop","ticks","original"})edit.remove(configKey+field);
     edit.apply();design.preset(face.face);face.invalidate();
-    options.removeAllViews();controls(options,face,id);
+    caption.run();options.removeAllViews();controls(options,face,id,caption);
    });
  }
  void choose(long id){

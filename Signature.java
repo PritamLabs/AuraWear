@@ -34,7 +34,7 @@ final class Signature {
  boolean horizontalOnly(){return frames!=null||eyes();}
  int layout(){return frames!=null?frames.theme.layout:id>=Ember.NIGHT?2:LAYOUT[id%50];}
  boolean eyes(){return id==Ember.NIGHT||id==Ember.BLAZE;}
- int period(){return ember!=null||frames!=null?A9504.INTERVAL*A9504.FRAMES:6000;}
+ int period(){return ember!=null||frames!=null?A9504.Timing.FLOW.period*A9504.Timing.FLOW.count:6000;}
  int[] glyph(int digit,int w,int h){return lettering.glyphPixels(digit,w,h);}
  final Shader beam;
  final Typeface type;
@@ -64,7 +64,7 @@ final class Signature {
  void draw(Canvas c,int w,int h,float phase,Calendar now,boolean format24){
   if(frames!=null){
    frames.draw(c,w,h,phase,layout());
-   if(now!=null)overlay(c,w,h,layout(),frames.theme.ink,false,now,format24);
+   if(now!=null)overlay(c,w,h,layout(),WatchArt.breathing(frames.theme.ink,phase),false,now,format24);
    return;
   }
   c.save();c.translate(w*.5f,h*.5f);float k=min(w,h)/480f;c.scale(k,k);c.clipPath(mask);
@@ -92,7 +92,7 @@ final class Signature {
   background(c,w,h,phase,layout,ink,ticks,false);
  }
  void background(Canvas c,int w,int h,float phase,int layout,int ink,boolean ticks,boolean classic){
-  if(frames!=null)frames.draw(c,w,h,phase,layout);
+  if(frames!=null)frames.draw(c,w,h,phase,layout,ink);
   else{
    art.offset=layout==6?0:layout%2==0?93:-93;
    draw(c,w,h,phase,null,true);
@@ -102,10 +102,19 @@ final class Signature {
   c.clipPath(mask);
   pen(classic?0x44040710:0x50030710,0);c.drawCircle(0,0,240,p);
   crownScale(c,-1,classic);
+  if(!classic){
+   // Behind the native indicators only. No reading is baked into this layer.
+   float t=phase*TAU;
+   art.arc(c,194,t*360/TAU-27,32,alpha(ink,174),3.1f);
+   art.arc(c,194,t*360/TAU+153,32,alpha(ink,174),3.1f);
+   pen(0x92080516,0);c.drawRoundRect(-85,-133,85,84,38,38,p);
+   pen(alpha(ink,112),1.6f);c.drawLine(-26,-24,26,-24,p);
+  }
   c.restore();
  }
  private Bitmap[] gauges;
- void indicators(Canvas c,int w,int h,Calendar now,boolean format24){
+ void indicators(Canvas c,int w,int h,Calendar now,boolean format24){indicators(c,w,h,now,format24,Color.WHITE);}
+ void indicators(Canvas c,int w,int h,Calendar now,boolean format24,int ink){
   if(gauges==null)gauges=new Bitmap[10];
   c.save();c.translate(w*.5f,h*.5f);float k=min(w,h)/466f;c.scale(k,k);
   int hr=now.get(Calendar.HOUR_OF_DAY),minute=now.get(Calendar.MINUTE);
@@ -114,7 +123,11 @@ final class Signature {
   for(int i=0;i<4;i++){
    int value=i<2?hr:minute,d=(i&1)==0?value/10:value%10;
    int x=Regulator.W[d],y=Regulator.H[d];
-   if(gauges[d]==null)gauges[d]=Bitmap.createBitmap(Regulator.pixels(d,x,y),x,y,Bitmap.Config.ARGB_8888);
+   if(gauges[d]==null){
+    Bitmap mask=Bitmap.createBitmap(Regulator.pixels(d,x,y),x,y,Bitmap.Config.ARGB_8888);
+    gauges[d]=mask.extractAlpha();mask.recycle();
+   }
+   pen(ink,0);
    c.drawBitmap(gauges[d],((i&1)==0?-40:40)-x*.5f,(i<2?-83:36)-y*.5f,p);
   }
   c.restore();

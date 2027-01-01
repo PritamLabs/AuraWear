@@ -13,6 +13,7 @@ final class MotionInstaller {
  volatile boolean stopped;
  int frame,layout,tint,designCrop,designSize;
  boolean ticks;
+ A9504.Timing timing;
  private CrownFace crown;
  // Keep a single action in the same dialog while a health read is finishing.
  void retry(int tag,String why,Runnable run){
@@ -42,12 +43,12 @@ final class MotionInstaller {
   WatchLink link=WatchLink.current;
   if(link!=null&&link.dial.active()){a.studio.note("A watch transfer is already running");return;}
   crown=original;stopped=false;int tag=++generation;
-  frame=design.gallery.id;layout=design.layoutIndex;tint=design.clockTone;ticks=design.ticks;
+  timing=design.timing;frame=design.gallery.id;layout=design.layoutIndex;tint=design.clockTone;ticks=design.ticks;
   if(design.gallery.frames!=null){
    designCrop=design.gallery.frames.crop;designSize=design.gallery.frames.size;
   }
   dialog=new AlertDialog.Builder(a).setTitle(Signature.names[frame]+(four?" · Four dials":crown!=null?" · Classic hands":" · Animation"))
-   .setMessage("Preparing ten animation frames…").setNegativeButton("Cancel",null)
+   .setMessage("Preparing animation…").setNegativeButton("Cancel",null)
    .setPositiveButton("Try again",null).create();
   dialog.setOnDismissListener(d->{if(tag==generation){generation++;stopped=true;dialog=null;target=null;gatt=null;crown=null;}});
   dialog.show();
@@ -61,7 +62,7 @@ final class MotionInstaller {
  void build(int tag){
   if(!current(tag))return;
   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(android.view.View.GONE);
-  dialog.setMessage("Rendering ten frames on this phone…");
+  dialog.setMessage("Rendering "+timing.count+" frames on this phone…");
   if(target!=WatchLink.current||target.gatt!=gatt||!target.compatible()){
    dialog.setMessage("Watch connection changed. Reconnect, then start a new install.");return;
   }
@@ -70,7 +71,7 @@ final class MotionInstaller {
   final CrownFace donor=crown;
   final A9504 cached=a.studio.pack;
   final DialStudio worker=new DialStudio(a);
-  worker.preset(new Signature(id));worker.backgroundOnly=true;
+  worker.preset(new Signature(id));worker.backgroundOnly=true;worker.timing=timing;
   worker.layoutIndex=layout;worker.clockTone=tint;worker.ticks=ticks;
   if(worker.gallery.frames!=null){
    worker.gallery.frames.crop=designCrop;
@@ -82,7 +83,7 @@ final class MotionInstaller {
      worker.gallery.frames.load(a.getAssets(),1,()->stopped||generation!=tag);
      if(stopped||generation!=tag)return;
     }
-    A9504 pack=donor!=null||cached!=null?cached:a.studio.readPack(null);
+    A9504 pack=donor!=null||cached!=null?cached:a.studio.readPack();
     byte[] bytes=donor==null?worker.animation(pack,()->stopped||generation!=tag)
       :worker.classic(donor,()->stopped||generation!=tag);
     a.ui.post(()->{

@@ -1,30 +1,32 @@
 package in.aurawear.lab;
 
-/** Stable IDs. Archive only in Explore and export. Bookmarks and recent IDs still resolve. */
+/** IDs survive upgrades. All new designs share one time anchor on the round panel. */
 final class MotionTheme {
- static final int FIRST=103;
+ static final int FIRST=103, RASTER_COUNT=10;
  private static final int[] ARCHIVE={54,63,69,70,71,83,88,91,92,94};
  final String name,folder,tags;
- final int layout,ink,hue,style,shade;
+ final int layout=2,ink,hue,style,shade,accent,scene;
  final float width,height;
- private MotionTheme(String name,String folder,String tags,int layout,int ink,int hue,int style,int shade,float width,float height){
-  this.name=name;this.folder=folder;this.tags=tags;this.layout=layout;
+ private MotionTheme(int scene,String name,String folder,String tags,int ink,int accent,int hue,int style,int shade,float width,float height){
+  this.name=name;this.folder=folder;this.tags=tags;this.scene=scene;this.accent=accent;
   this.ink=ink;this.hue=hue;this.style=style;this.shade=shade;this.width=width;this.height=height;
  }
- // Layout is one of the six native horizontal clocks. Dimensions are fractions
- // of a digit's original bounding box, never a resize of the WF font bank.
  static final MotionTheme[] ALL={
-  new MotionTheme("Phoenix","phoenix","wings flame fire gold bird aag",2,0xffffe4ad,6,1,176,.91f,.88f),
-  new MotionTheme("Mahadev","mahadev","shiva trishul blue ice silver",3,0xffd3f1ff,9,2,160,.88f,.90f),
-  new MotionTheme("Night Drive","midnight","red car eyes headlights black",3,0xffffd4cf,8,4,130,.85f,.84f),
-  new MotionTheme("Bamboo","bamboo","panda wave green mint",3,0xffd8ffce,5,0,208,.90f,.82f),
-  new MotionTheme("Red Grin","grin","smile eyes blink black red",2,0xffffede9,8,5,105,.84f,.86f),
-  new MotionTheme("Ronin","ronin","samurai eclipse sword moon red",2,0xffffdfc5,8,6,148,.86f,.82f),
-  new MotionTheme("Neon Bones","groove","skeleton rainbow dance purple",3,0xffe2d5ff,0,7,151,.82f,.85f),
-  new MotionTheme("Sunlit Paws","canopy","cats kittens leaves yellow gold",3,0xffffedb6,1,3,203,.87f,.84f),
-  new MotionTheme("Redline","velocity","red sports car smoke racing",2,0xfffff2ea,8,9,135,.90f,.86f),
-  new MotionTheme("Phantom","phantom","eyes pink blink fangs black",2,0xffffcef0,4,2,143,.82f,.81f)
+  new MotionTheme(0,"Phoenix","phoenix","wings flame fire gold bird aag",0xffffce80,0xffff7625,6,1,184,.79f,.78f),
+  new MotionTheme(1,"Mahadev","mahadev","shiva trishul blue ice silver",0xffa6e4ff,0xff59bcef,9,2,206,.75f,.79f),
+  new MotionTheme(2,"Night Drive","midnight","red car eyes headlights black",0xffff9c96,0xffff382e,8,9,120,.74f,.74f),
+  new MotionTheme(3,"Bamboo","bamboo","panda wave green mint",0xffc2ffcf,0xff56db9a,2,0,225,.77f,.76f),
+  new MotionTheme(4,"Red Grin","grin","smile eyes blink black red",0xffff8389,0xffff2647,8,5,120,.73f,.75f),
+  new MotionTheme(5,"Ronin","ronin","samurai eclipse sword moon red",0xffffb499,0xfff14035,8,6,176,.75f,.80f),
+  new MotionTheme(6,"Neon Bones","groove","skeleton rainbow dance purple",0xffd6aaff,0xffac6eff,0,2,169,.72f,.78f),
+  new MotionTheme(7,"Sunlit Paws","canopy","cats kittens leaves yellow gold",0xffffe895,0xffe9b843,1,1,229,.78f,.77f),
+  new MotionTheme(8,"Redline","velocity","red sports car smoke racing",0xffff969c,0xffff2134,8,9,162,.77f,.74f),
+  new MotionTheme(9,"Phantom","phantom","eyes red blink fangs black",0xffff8dbe,0xfff3357d,4,2,173,.78f,.80f),
+  new MotionTheme(10,"Scarlet Sky",null,"red moon crow ninja clouds",0xffffb19d,0xffff342f,8,6,152,.78f,.78f),
+  new MotionTheme(11,"Prism Eyes",null,"cat eyes emerald amethyst amber blink",0xffb9fbdb,0xff51eaae,2,0,117,.72f,.75f),
+  new MotionTheme(12,"Petal Moon",null,"cherry blossom sakura birds pink purple",0xffffc8e4,0xffff81be,4,1,183,.73f,.77f)
  };
+ boolean procedural(){return folder==null;}
  static MotionTheme get(int id){return id<FIRST?null:ALL[id-FIRST];}
  static boolean archived(int id){
   for(int old:ARCHIVE)if(id==old)return true;
@@ -33,7 +35,10 @@ final class MotionTheme {
  static int[] gallery(){
   int[] ids=new int[FIRST+ALL.length-ARCHIVE.length];
   int k=0;
-  for(int id=FIRST;id<FIRST+ALL.length;id++)ids[k++]=id;
+  // Keep Phoenix on the first page with the three new drawn faces.
+  ids[k++]=FIRST;
+  for(int id=FIRST+RASTER_COUNT;id<FIRST+ALL.length;id++)ids[k++]=id;
+  for(int id=FIRST+1;id<FIRST+RASTER_COUNT;id++)ids[k++]=id;
   for(int id=100;id<FIRST;id++)ids[k++]=id;
   for(int id=50;id<100;id++)if(!archived(id))ids[k++]=id;
   for(int id=0;id<50;id++)ids[k++]=id;
@@ -46,8 +51,10 @@ final class MotionTheme {
   for(int i=0;i<ALL.length;i++)names[FIRST+i]=ALL[i].name;
   return names;
  }
- static int frame(float phase){
-  return Math.floorMod((int)Math.floor(phase*A9504.FRAMES+.00001f),A9504.FRAMES);
+ // One continuous excursion through a single gesture. Both turnarounds
+ // have zero velocity, including the join from the last frame to the first.
+ static float sample(float phase,int count){
+  return (float)(.5-.5*Math.cos(phase*2*Math.PI))*(count-1);
  }
  static final String[] SIZES={"Matched","Compact","Large"};
  static final String[] CROPS={"Fitted","Higher","Lower","Close-up"};

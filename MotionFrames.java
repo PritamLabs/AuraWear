@@ -5,22 +5,23 @@ import android.graphics.*;
 import java.io.*;
 import java.util.function.BooleanSupplier;
 
-/** A decoded loop belongs to a single visible view, encoder or export job. */
+/** Owns one visible gesture. No media player, decoder or file access during drawing. */
 final class MotionFrames {
  final MotionTheme theme;
+ final WatchArt art;
  private final Paint sample=new Paint(Paint.FILTER_BITMAP_FLAG|Paint.DITHER_FLAG);
  private final Paint shade=new Paint(Paint.ANTI_ALIAS_FLAG);
  private final RectF dest=new RectF();
  private final Path circle=new Path();
+ private static final Bitmap[] DRAWN=new Bitmap[0];
  private volatile Bitmap[] frames;
  int crop,size;
  MotionFrames(MotionTheme theme){
-  this.theme=theme;
+  this.theme=theme;art=new WatchArt(theme);
+  if(theme.procedural())frames=DRAWN;
   circle.addCircle(0,0,233,Path.Direction.CW);
-  // Gradual falloff on the artwork keeps bright details away from the
-  // native numerals without drawing any clock pixels into the background.
-  shade.setShader(new LinearGradient(0,-112,0,112,
-   new int[]{0,theme.shade<<24,theme.shade<<24,0},new float[]{0,.32f,.68f,1},Shader.TileMode.CLAMP));
+  shade.setShader(new LinearGradient(0,-133,0,101,
+   new int[]{0x79060811,theme.shade<<24|0x070712,theme.shade<<24|0x090915,0},new float[]{0,.38f,.64f,1},Shader.TileMode.CLAMP));
  }
  boolean ready(){return frames!=null;}
  interface Source { InputStream open(String path)throws IOException; }
@@ -28,12 +29,14 @@ final class MotionFrames {
   load(assets::open,sampleSize,cancel);
  }
  void load(Source source,int sampleSize,BooleanSupplier cancel)throws IOException{
+  if(theme.procedural())return;
   BitmapFactory.Options options=new BitmapFactory.Options();
   options.inSampleSize=sampleSize;options.inScaled=false;
-  Bitmap[] decoded=new Bitmap[A9504.FRAMES];
+  Bitmap[] decoded=new Bitmap[sampleSize==1?10:5];
   for(int k=0;k<decoded.length;k++){
    if(cancel.getAsBoolean())return;
-   try(InputStream in=source.open("motion/"+theme.folder+"/"+k+".webp")){
+   int index=Math.round(k*9f/(decoded.length-1));
+   try(InputStream in=source.open("motion/"+theme.folder+"/"+index+".webp")){
     Bitmap b=BitmapFactory.decodeStream(in,null,options);
     if(b==null||b.getWidth()!=466/sampleSize||b.getHeight()!=466/sampleSize)
      throw new IOException("Invalid frame in "+theme.name);
@@ -42,17 +45,35 @@ final class MotionFrames {
   }
   if(!cancel.getAsBoolean())frames=decoded;
  }
- void clear(){frames=null;}
- void draw(Canvas c,int w,int h,float phase,int layout){
+ void clear(){if(!theme.procedural())frames=null;}
+ void draw(Canvas c,int w,int h,float phase,int layout){draw(c,w,h,phase,layout,theme.ink);}
+ void draw(Canvas c,int w,int h,float phase,int layout,int tint){
   Bitmap[] loop=frames;
   if(loop==null)throw new IllegalStateException("Load motion artwork before rendering");
   c.save();c.translate(w*.5f,h*.5f);float k=Math.min(w,h)/466f;c.scale(k,k);c.clipPath(circle);
+  boolean upper=layout%2==0;
   float r=crop==0?233:crop==3?275:255;
   float y=crop==1?-22:crop==2?22:0;
+  if(!upper&&crop==0){r=270;y=-37;}
   dest.set(-r,y-r,r,y+r);
-  c.drawBitmap(loop[MotionTheme.frame(phase)],null,dest,sample);
-  c.translate(0,layout%2==0?-112:110);
-  c.drawRect(-233,-112,233,112,shade);
+  c.save();
+  if(loop.length==0){
+   c.translate(0,y);c.scale(r/233,r/233);
+   art.scene(c,phase);
+  }else{
+   float pos=MotionTheme.sample(phase,loop.length);
+   int i=(int)pos,alpha=Math.round(255*(pos-i));
+   sample.setAlpha(255);c.drawBitmap(loop[i],null,dest,sample);
+   if(alpha>0&&i+1<loop.length){
+    sample.setAlpha(alpha);c.drawBitmap(loop[i+1],null,dest,sample);sample.setAlpha(255);
+   }
+   c.translate(0,y);c.scale(r/233,r/233);
+   art.detail(c,phase);
+  }
+  c.restore();
+  c.save();c.translate(0,upper?-112:110);if(!upper)c.scale(1,-1);
+  c.drawRect(-233,-133,233,101,shade);c.restore();
+  art.rim(c,phase,layout,tint);
   c.restore();
  }
 }

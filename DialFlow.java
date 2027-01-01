@@ -158,7 +158,7 @@ final class DialFlow {
    (motionPin>0?"Locked ID "+motionPin:"No replacement selected")+"\n":"";
   if(motion&&target==0)return "Animation • no transfer started • 0 bytes sent\n"+lock+slotTrace();
   if(deleteOnly)return "Delete ID "+target+(removed?" · removal confirmed":stillListed?" · still listed":removeSent?" · check watch":" · stopped before removal");
-  String mode=motion?"Motion · 10 frames · type "+requestType()+" · WF "+A9504.buffer(file).getInt(48)+" + "+A9504.TRAILER+" B\n":"";
+  String mode=motion?"Motion · "+A9504.timing(file).count+" frames · type "+requestType()+" · WF "+A9504.buffer(file).getInt(48)+" + "+A9504.timing(file).length+" B\n":"";
   if(motion)mode+=lock+"Confirmed ID "+target+" • "+slotTrace()+"\nWF sum "+Integer.toHexString(A9504.buffer(file).getInt(4))+" · "+(replacement==0?"new slot":"existing slot")+"\n";
   if(motion&&replacement>0){
    mode+="Replace ID "+target+" · REMOVE "+(removeCode<0?"—":removeCode)+" · vacant "+(vacancy==null?"unconfirmed":"verified")+"\n";

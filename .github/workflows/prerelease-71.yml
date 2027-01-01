@@ -1,0 +1,54 @@
+name: Publish signed Aura Wear 0.1.71 pre-release
+on:
+  push:
+    branches: [publish/v0.1.71]
+permissions:
+  contents: read
+concurrency: aurawear-prerelease-71
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    if: github.repository == 'PritamLabs/AuraWear' && github.ref == 'refs/heads/publish/v0.1.71'
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    env:
+      SOURCE: "f39600a0aa358f6c26e190b99b85580200213057"
+      NAME: AuraWear-0.1.71.apk
+      CHECKSUM: "8d42bf9d6c4221b5e4de4b6966ffbba33d218c9980e77ec17e57979ca31cbf70"
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify version, source, alignment and offline signing identity
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$SOURCE"
+          git diff --exit-code "$SOURCE" HEAD -- docs/0.1.71.md
+          test -f "distribution/$NAME"
+          cd distribution
+          echo "$CHECKSUM  $NAME" > "$NAME.sha256"
+          sha256sum -c "$NAME.sha256"
+          unzip -tq "$NAME"
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          if [ ! -x "$bt/apksigner" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
+          fi
+          "$bt/zipalign" -c 4 "$NAME"
+          "$bt/apksigner" verify --verbose --print-certs "$NAME" > "$RUNNER_TEMP/signers"
+          grep -Fx 'Number of signers: 1' "$RUNNER_TEMP/signers"
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 0e0626183455f10bc34eddafbdbb48c922022d9fee25c52787535b56a9818a11' "$RUNNER_TEMP/signers"
+          "$bt/aapt2" dump badging "$NAME" > "$RUNNER_TEMP/manifest"
+          grep -F "package: name='in.aurawear.lab' versionCode='76' versionName='0.1.71'" "$RUNNER_TEMP/manifest"
+      - name: Publish only the new prerelease against the tested source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view v0.1.71 >/dev/null 2>&1; then echo "Release already exists"; exit 1; fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.1.71" >/dev/null 2>&1; then echo "Tag already exists"; exit 1; fi
+          gh release create v0.1.71 --prerelease --latest=false --target "$SOURCE" \
+            --title 'Aura Wear 0.1.71 · Pulse' --notes-file docs/0.1.71.md \
+            "distribution/$NAME" "distribution/$NAME.sha256"
+          gh release view v0.1.71 --json tagName,isPrerelease,isDraft,url
